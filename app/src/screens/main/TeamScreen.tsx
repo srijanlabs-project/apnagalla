@@ -192,36 +192,35 @@ export default function TeamScreen() {
             {team.members.map((m) => (
               <IonItemSliding key={m.userId} disabled={m.userId === me?.user.id}>
                 <IonItem lines="full">
-                  <IonLabel>
+                  <IonLabel className="ion-text-wrap">
                     <h2>{m.name ?? t('Not set')}</h2>
                     <p>
                       {formatIndianMobile(m.phone)} · {m.role === 'owner' ? t('Owner') : t('Staff')}
                       {!m.active && <span className="text-danger"> · {t('Paused')}</span>}
                     </p>
                     {perPerson && <p>{m.seriesCode ? t('Bill numbers with letter {letter}', { letter: m.seriesCode }) : t('Bill numbers without a letter')}</p>}
+                    {m.role !== 'owner' && (
+                      <div className="row-actions">
+                        {perPerson && m.seriesCode && (
+                          <IonButton size="small" fill="clear" onClick={() => changeLetter(m.userId, m.seriesCode, m.name ?? formatIndianMobile(m.phone))}>
+                            {t('Letter {letter}', { letter: m.seriesCode })}
+                          </IonButton>
+                        )}
+                        <IonButton size="small" fill="clear" onClick={() => setEditingPerms(m)}>
+                          {t('Permissions')}
+                        </IonButton>
+                        <IonButton
+                          size="small"
+                          fill="outline"
+                          color={m.active ? 'medium' : 'success'}
+                          disabled={toggling === m.userId}
+                          onClick={() => void toggleActive(m.userId, !m.active, m.name ?? formatIndianMobile(m.phone))}
+                        >
+                          {toggling === m.userId ? <IonSpinner name="dots" /> : m.active ? t('Pause') : t('Turn on')}
+                        </IonButton>
+                      </div>
+                    )}
                   </IonLabel>
-                  {perPerson && m.role !== 'owner' && m.seriesCode && (
-                    <IonButton slot="end" size="small" fill="clear" onClick={() => changeLetter(m.userId, m.seriesCode, m.name ?? formatIndianMobile(m.phone))}>
-                      {t('Letter {letter}', { letter: m.seriesCode })}
-                    </IonButton>
-                  )}
-                  {m.role !== 'owner' && (
-                    <IonButton slot="end" size="small" fill="clear" onClick={() => setEditingPerms(m)}>
-                      {t('Permissions')}
-                    </IonButton>
-                  )}
-                  {m.role !== 'owner' && (
-                    <IonButton
-                      slot="end"
-                      size="small"
-                      fill="outline"
-                      color={m.active ? 'medium' : 'success'}
-                      disabled={toggling === m.userId}
-                      onClick={() => void toggleActive(m.userId, !m.active, m.name ?? formatIndianMobile(m.phone))}
-                    >
-                      {toggling === m.userId ? <IonSpinner name="dots" /> : m.active ? t('Pause') : t('Turn on')}
-                    </IonButton>
-                  )}
                 </IonItem>
                 <IonItemOptions side="end">
                   <IonItemOption color="danger" onClick={() => confirm(t('Remove {name} from the team?', { name: m.name ?? formatIndianMobile(m.phone) }), () => api.removeMember(businessId!, m.userId))}>

@@ -39,37 +39,40 @@ export default function PaymentsList({ money, fail }: { money: ReturnType<typeof
                   {e.voidedByName ? t('Voided by {name}: {reason}', { name: e.voidedByName, reason: e.voidReason ?? '' }) : t('Voided: {reason}', { reason: e.voidReason ?? '' })}
                 </p>
               )}
+              {!e.voidedAt && (isOwner || (e.kind === 'payment' && e.mode !== 'advance' && e.mode !== 'creditnote')) && (
+                <div className="row-actions">
+                  {!e.voidedAt && e.kind === 'payment' && e.mode !== 'advance' && e.mode !== 'creditnote' && (
+                    <IonButton fill="clear" size="small" onClick={() => void receiptFor(e.id).then((d) => d && shareReceipt(d)).catch(fail)}>
+                      {t('Receipt')}
+                    </IonButton>
+                  )}
+                  {isOwner && !e.voidedAt && (
+                    <IonButton
+                      fill="clear"
+                      size="small"
+                      color="medium"
+                      onClick={() =>
+                        void alert({
+                          header: t('Void {amount} {mode}?', { amount: rupees(e.amount), mode: modeLabel(e.mode) }),
+                          message: t('Use this for a mistake. The entry stays in the history, crossed out.'),
+                          inputs: [{ name: 'reason', placeholder: t('Reason') }],
+                          buttons: [
+                            { text: t('Keep'), role: 'cancel' },
+                            { text: t('Void'), role: 'destructive', handler: (v: { reason?: string }) => void voidPayment(actor, e.id, v.reason ?? '').catch(fail) },
+                          ],
+                        })
+                      }
+                    >
+                      {t('Void')}
+                    </IonButton>
+                  )}
+                </div>
+              )}
             </IonLabel>
             <IonNote slot="end" className={e.voidedAt ? 'voided' : e.kind === 'refund' ? 'text-danger' : undefined}>
               {e.kind === 'refund' ? '−' : ''}
               {rupees(e.amount)}
             </IonNote>
-            {!e.voidedAt && e.kind === 'payment' && e.mode !== 'advance' && e.mode !== 'creditnote' && (
-              <IonButton slot="end" fill="clear" size="small" onClick={() => void receiptFor(e.id).then((d) => d && shareReceipt(d)).catch(fail)}>
-                {t('Receipt')}
-              </IonButton>
-            )}
-            {isOwner && !e.voidedAt && (
-              <IonButton
-                slot="end"
-                fill="clear"
-                size="small"
-                color="medium"
-                onClick={() =>
-                  void alert({
-                    header: t('Void {amount} {mode}?', { amount: rupees(e.amount), mode: modeLabel(e.mode) }),
-                    message: t('Use this for a mistake. The entry stays in the history, crossed out.'),
-                    inputs: [{ name: 'reason', placeholder: t('Reason') }],
-                    buttons: [
-                      { text: t('Keep'), role: 'cancel' },
-                      { text: t('Void'), role: 'destructive', handler: (v: { reason?: string }) => void voidPayment(actor, e.id, v.reason ?? '').catch(fail) },
-                    ],
-                  })
-                }
-              >
-                {t('Void')}
-              </IonButton>
-            )}
           </IonItem>
         ))}
       {voided > 0 && (

@@ -392,10 +392,18 @@ ion-chip ion-label { white-space: normal; }
 
 /* Fixed bottom bar with a screen's main actions. */
 .action-footer ion-toolbar, .action-footer { --background: var(--app-surface); background: var(--app-surface); }
-.action-bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--app-border); }
-.action-bar ion-button { margin: 0; height: 52px; font-size: 0.95rem; }
-.action-bar ion-button.main { grid-column: span 2; }
-.action-bar .more-btn { --padding-start: 0; --padding-end: 0; }
+/* No button cuts its words. With three buttons beside the main one, or with large phone text (the bar
+   is narrow for its font), the main button takes its own row and the rest share the next. */
+.action-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--app-border); container-type: inline-size; }
+.action-bar > * { flex: 1 1 0; min-width: min-content; }
+.action-bar ion-button { margin: 0; min-height: 52px; font-size: 0.95rem; --padding-start: 10px; --padding-end: 10px; white-space: normal; line-height: 1.15; }
+.action-bar ion-button.main, .action-bar .main-wrap { flex-grow: 2; }
+.action-bar .main-wrap ion-button { width: 100%; }
+.action-bar .more-btn { flex: 0 0 52px; min-width: 52px; --padding-start: 0; --padding-end: 0; }
+.action-bar:has(> :nth-child(4)) > :is(.main, .main-wrap) { flex-basis: 100%; }
+@container (max-width: 19em) {
+  .action-bar > :is(.main, .main-wrap) { flex-basis: 100%; }
+}
 
 /* Grouped action sheet. */
 .action-menu-title { font-size: 1.05rem; font-weight: 700; margin: 18px 20px 4px; }
@@ -440,3 +448,7 @@ ion-button.fab-new { height: 56px; --border-radius: 16px; --box-shadow: 0 6px 16
 /* Labels sit above the box: long translated labels wrap without overlapping the value. */
 ion-input.sc-ion-input-md-h.input-label-placement-stacked .label-text-wrapper,
 ion-select.select-label-placement-stacked .label-text-wrapper { transform: none; margin-bottom: 4px; }
+
+/* List rows: buttons sit under the text, so a long name or large phone text never squeezes it. */
+.row-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; }
+.row-actions ion-button { margin: 0; }

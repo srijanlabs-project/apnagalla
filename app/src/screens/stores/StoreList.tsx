@@ -75,19 +75,21 @@ export default function StoreList({ onSwitched }: { onSwitched?: () => void }) {
           </IonListHeader>
           {me.invites.map((inv) => (
             <IonItem key={inv.id} lines="full">
-              <IonLabel>
+              <IonLabel className="ion-text-wrap">
                 <h2>{inv.businessName}</h2>
                 <p>
                   {inv.role === 'owner' ? t('Join as owner') : t('Join as staff')}
                   {inv.invitedByName ? ` · ${t('invited by {name}', { name: inv.invitedByName })}` : ''}
                 </p>
+                <div className="row-actions">
+                  <IonButton size="small" disabled={!!busy} onClick={() => void run(inv.id, () => acceptInvite(inv.id))}>
+                    {busy === inv.id ? <IonSpinner name="dots" /> : t('Join')}
+                  </IonButton>
+                  <IonButton size="small" fill="clear" color="medium" disabled={!!busy} onClick={() => void run(inv.id + 'd', () => declineInvite(inv.id))}>
+                    {t('Decline')}
+                  </IonButton>
+                </div>
               </IonLabel>
-              <IonButton slot="end" size="small" fill="clear" color="medium" disabled={!!busy} onClick={() => void run(inv.id + 'd', () => declineInvite(inv.id))}>
-                {t('Decline')}
-              </IonButton>
-              <IonButton slot="end" size="small" disabled={!!busy} onClick={() => void run(inv.id, () => acceptInvite(inv.id))}>
-                {busy === inv.id ? <IonSpinner name="dots" /> : t('Join')}
-              </IonButton>
             </IonItem>
           ))}
         </IonList>

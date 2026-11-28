@@ -111,15 +111,17 @@ export function RecipesScreen() {
               <p>
                 {t('Makes {n}', { n: r.yieldQty })} · {r.inputs.map((i) => `${i.name} ${i.qty}`).join(', ')} · {t('cost {amount} each', { amount: rupees(cost) })}
               </p>
+              <div className="row-actions">
+                <IonButton size="small" onClick={() => make(r)}>
+                  {t('Made today')}
+                </IonButton>
+                {isOwner && (
+                  <IonButton size="small" fill="clear" onClick={() => setDraft(r)}>
+                    {t('Edit')}
+                  </IonButton>
+                )}
+              </div>
             </IonLabel>
-            <IonButton slot="end" size="small" onClick={() => make(r)}>
-              {t('Made today')}
-            </IonButton>
-            {isOwner && (
-              <IonButton slot="end" size="small" fill="clear" onClick={() => setDraft(r)}>
-                {t('Edit')}
-              </IonButton>
-            )}
           </IonItem>
         ))}
       </IonList>
