@@ -105,7 +105,23 @@ test('4. add a customer', async () => {
   await expect(page.getByText(CUSTOMER)).toBeVisible();
 });
 
-test('5. counter sale, cash with change given back', async () => {
+test('5. billing waits for the morning cash count; opening the store lets it start', async () => {
+  await go('/tabs/sale');
+  const gate = page.getByText(/the store is not opened today/i);
+  const counter = page.getByPlaceholder(/search item or type barcode/i);
+  await expect(gate.or(counter).first()).toBeVisible({ timeout: 15_000 });
+  if (await gate.isVisible()) {
+    await tap(/^\s*open the store\s*$/i);
+    await expect(page).toHaveURL(/cash-book/);
+    await fill(/cash in the counter now/i, '0');
+    await tap(/open the day/i);
+    await expect(page.getByText(/opened by/i)).toBeVisible();
+    await go('/tabs/sale');
+  }
+  await expect(counter).toBeVisible();
+});
+
+test('6. counter sale, cash with change given back', async () => {
   await go('/tabs/sale');
   const search = page.getByPlaceholder(/search item or type barcode/i);
   await search.fill(ITEM);
@@ -120,14 +136,14 @@ test('5. counter sale, cash with change given back', async () => {
   await expect(page.getByText(/give back|change/i).first()).toBeVisible({ timeout: 15_000 });
 });
 
-test('6. sell by amount ("20 rice") offers the right line', async () => {
+test('7. sell by amount ("20 rice") offers the right line', async () => {
   // Rice is per pcs by default in a new store, so the by-amount row must NOT appear for it.
   await go('/tabs/sale');
   await page.getByPlaceholder(/search item or type barcode/i).fill(`20 ${ITEM}`);
   await expect(page.getByText(/sell "20/i)).toBeVisible();
 });
 
-test('7. credit bill to a customer, then receive the payment from To collect', async () => {
+test('8. credit bill to a customer, then receive the payment from To collect', async () => {
   await go('/tabs/sale');
   await page.locator('.sale-top ion-chip').first().click();
   await page.getByText(CUSTOMER).first().click();
@@ -143,7 +159,7 @@ test('7. credit bill to a customer, then receive the payment from To collect', a
   await expect(page.getByText(/oldest bills marked paid/i)).toBeVisible();
 });
 
-test('8. bill detail opens, More menu lists the actions', async () => {
+test('9. bill detail opens, More menu lists the actions', async () => {
   await go('/tabs/invoices');
   await page.locator('ion-item').filter({ hasText: CUSTOMER }).first().click();
   await expect(page.getByText(/history/i).first()).toBeVisible();
@@ -153,7 +169,7 @@ test('8. bill detail opens, More menu lists the actions', async () => {
   await page.keyboard.press('Escape');
 });
 
-test('9. return items makes a credit note draft', async () => {
+test('10. return items makes a credit note draft', async () => {
   await page.locator('.action-bar .more-btn:visible').last().click();
   const ret = page.getByText(/return items/i).first();
   await expect(ret).toBeVisible();
@@ -161,7 +177,7 @@ test('9. return items makes a credit note draft', async () => {
   await expect(page).toHaveURL(/credit-notes\/.+\/edit/);
 });
 
-test('10. estimate: create and see it in the list', async () => {
+test('11. estimate: create and see it in the list', async () => {
   await go('/tabs/estimates/new');
   await page.locator('.party-card').click();
   await page.getByText(CUSTOMER).first().click();
@@ -171,7 +187,7 @@ test('10. estimate: create and see it in the list', async () => {
   await expect(page.getByText(/estimates/i).first()).toBeVisible();
 });
 
-test('11. expense from Home opens the form and saves', async () => {
+test('12. expense from Home opens the form and saves', async () => {
   await go('/tabs/expenses?add=1');
   await expect(page.getByText(/add expense/i)).toBeVisible();
   await fill(/amount/i, '25');
@@ -179,21 +195,21 @@ test('11. expense from Home opens the form and saves', async () => {
   await expect(page.getByText(/₹25/).first()).toBeVisible();
 });
 
-test('12. cash book: formula help and day-end count', async () => {
+test('13. cash book: formula help and day-end count', async () => {
   await go('/tabs/cash-book');
   await page.getByText(/how is this worked out/i).click();
   await expect(page.locator('.cash-formula')).toBeVisible();
   await expect(page.getByText(/day-end count/i)).toBeVisible();
 });
 
-test('13. reports: search and open the sales report', async () => {
+test('14. reports: search and open the sales report', async () => {
   await go('/tabs/reports');
   await page.getByPlaceholder(/search reports/i).fill('sales report');
   await page.getByText(/^sales report$/i).first().click();
   await expect(page).toHaveURL(/reports\/sales/);
 });
 
-test('14. More: search finds settings; Hindi screens render', async () => {
+test('15. More: search finds settings; Hindi screens render', async () => {
   await go('/tabs/more');
   await page.getByPlaceholder(/search settings and pages/i).fill('backup');
   await expect(page.getByText(/backup and restore/i)).toBeVisible();
@@ -209,7 +225,7 @@ test('14. More: search finds settings; Hindi screens render', async () => {
   await page.getByText('English').click().catch(() => undefined);
 });
 
-test('15. screens that load on demand open from inside the app (not a white page)', async () => {
+test('16. screens that load on demand open from inside the app (not a white page)', async () => {
   const shown = () => page.locator('ion-router-outlet .ion-page:not(.ion-page-hidden)').last();
   await go('/tabs/more');
   await page.getByPlaceholder(/search settings and pages/i).fill('field visits');
@@ -225,6 +241,6 @@ test('15. screens that load on demand open from inside the app (not a white page
   await expect(shown().getByText(/import items/i).first()).toBeVisible();
 });
 
-test('16. no screen threw an error', async () => {
+test('17. no screen threw an error', async () => {
   expect(errors, errors.join('\n')).toEqual([]);
 });

@@ -2576,5 +2576,11 @@
   "Note for this photo": "આ ફોટા માટે નોંધ",
   "Sent to the customer: cannot be removed": "ગ્રાહકને મોકલેલ: દૂર કરી શકાતો નથી",
   "+ Add note": "+ નોંધ ઉમેરો",
-  "Photos sent to the customer are locked. You can still add more.": "ગ્રાહકને મોકલેલા ફોટા લૉક છે. તમે વધુ ફોટા ઉમેરી શકો છો."
+  "Photos sent to the customer are locked. You can still add more.": "ગ્રાહકને મોકલેલા ફોટા લૉક છે. તમે વધુ ફોટા ઉમેરી શકો છો.",
+  "Open the store first": "પહેલાં દુકાન ખોલો",
+  "The store is not opened today": "આજે દુકાન હજી ખોલી નથી",
+  "Count the cash in the counter before the first sale. It takes a minute.": "પહેલી વેચાણ પહેલાં કાઉન્ટરની રોકડ ગણો. તેમાં એક મિનિટ લાગે છે.",
+  "Opened on another phone? Sync now": "બીજા ફોન પર ખોલી? હમણાં સિંક કરો",
+  "Open the store: count the cash in the counter to start billing.": "દુકાન ખોલો: બિલિંગ શરૂ કરવા કાઉન્ટરની રોકડ ગણો.",
+  "At this time the phone reminds you to open the store and count the cash in the counter. Billing starts after that count, unless you chose “Only remind”.": "આ સમયે ફોન યાદ અપાવે છે કે દુકાન ખોલો અને કાઉન્ટરની રોકડ ગણો. આ ગણતરી પછી જ બિલિંગ શરૂ થાય છે, સિવાય કે તમે “ફક્ત યાદ અપાવો” પસંદ કર્યું હોય."
 }

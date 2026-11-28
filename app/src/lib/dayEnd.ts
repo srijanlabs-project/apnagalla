@@ -81,6 +81,15 @@ export async function billingBlocked(businessId: string, settings: BusinessSetti
   return null;
 }
 
+/**
+ * Billing waits for today's day-start cash count (the first bill of the day needs it, whatever the
+ * time). Stores that chose "Only remind" for day-end, or turned day-end off, are only reminded.
+ */
+export async function openingBlocked(businessId: string, settings: BusinessSettings, now = new Date()): Promise<boolean> {
+  if (!dayEndOn(settings) || dayEndModeOf(settings) === 'remind') return false;
+  return !(await dayOpened(businessId, todayISO(now)));
+}
+
 /** After closing time: today had business and isn't closed yet (a reminder, not a block). */
 export async function closingDue(businessId: string, settings: BusinessSettings, now = new Date()): Promise<boolean> {
   if (!dayEndOn(settings)) return false;

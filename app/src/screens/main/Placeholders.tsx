@@ -5,7 +5,7 @@ import type { BillingStatusDto } from '@invoice/shared';
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { billingBlocked, closingDue, dayToClose, openingDue } from '../../lib/dayEnd';
+import { billingBlocked, closingDue, dayToClose, openingBlocked, openingDue } from '../../lib/dayEnd';
 import { addOutline, cartOutline, clipboardOutline, walletOutline } from 'ionicons/icons';
 import { useHomeCards, type HomeCard } from '../../lib/homeCards';
 import PageShell from '../../components/PageShell';
@@ -50,6 +50,7 @@ export function HomeScreen() {
     if (!billsHere) return null;
     const blocked = await billingBlocked(actor.businessId, settings);
     if (blocked) return { date: blocked.date, block: true };
+    if (await openingBlocked(actor.businessId, settings)) return { date: todayISO(), block: true, open: true };
     const pending = await dayToClose(actor.businessId, settings);
     if (pending) return { date: pending, block: false, remind: true };
     if (await closingDue(actor.businessId, settings)) return { date: todayISO(), block: false };
@@ -103,7 +104,9 @@ export function HomeScreen() {
       {dayEnd && (
         <IonRouterLink routerLink={`/tabs/cash-book?date=${dayEnd.date}`}>
           <p className={dayEnd.block ? 'renew-banner' : 'day-end-banner'}>
-            {dayEnd.block
+            {dayEnd.block && 'open' in dayEnd
+              ? t('Open the store: count the cash in the counter to start billing.')
+              : dayEnd.block
               ? t('{date} is not closed. Close it to start billing today.', { date: dateIN(dayEnd.date) })
               : 'remind' in dayEnd
                 ? t('{date} is not closed: count the cash and close it.', { date: dateIN(dayEnd.date) })

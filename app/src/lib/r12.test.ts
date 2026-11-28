@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cashDay, openDay } from './cashbook';
 import { db } from './db';
-import { dayOpened, dayToClose, openingDue } from './dayEnd';
+import { dayOpened, dayToClose, openingBlocked, openingDue } from './dayEnd';
 import { ensureBusinessRecords, newInvoiceDraft, putRecord, recordPayments, saveInvoice, type Actor } from './repo';
 import { payWithVoucher, sellVoucher, usableVoucher, voucherLeft } from './retailExtras';
 
@@ -71,5 +71,19 @@ describe('Day start', () => {
     // The opening count is a record only: the day is not "closed" and the cash book is unchanged.
     expect((await cashDay('b1', D)).opening).toBe(before.opening);
     expect(await dayToClose('b1', s, new Date(2026, 10, 21, 10, 0))).toBeNull();
+  });
+});
+
+describe('Billing waits for the day-start count', () => {
+  it('blocks the first bill of the day, at any hour, until the counter cash is counted', async () => {
+    const s = (await db.settings.get('b1'))!;
+    const early = new Date(2026, 10, 20, 7, 30);
+    expect(await openingBlocked('b1', s, early)).toBe(true);
+    expect(await openingBlocked('b1', { ...s, dayEndMode: 'remind' }, early)).toBe(false);
+    expect(await openingBlocked('b1', { ...s, dayEndRequired: false }, early)).toBe(false);
+    await openDay(owner, D, 0, 0);
+    expect(await openingBlocked('b1', s, early)).toBe(false);
+    // A new day asks again.
+    expect(await openingBlocked('b1', s, new Date(2026, 10, 21, 10, 0))).toBe(true);
   });
 });
