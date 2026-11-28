@@ -378,6 +378,9 @@ ion-segment-button { text-transform: none; letter-spacing: 0; }
 /* No cut-off text: tabs, buttons and field labels wrap onto a second line instead of "…". */
 ion-segment-button { min-width: 0; --padding-start: 4px; --padding-end: 4px; }
 ion-segment-button ion-label { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; font-size: 0.8rem; }
+/* A segment that scrolls sideways keeps each label on one line (it has the room to scroll). */
+ion-segment.segment-scrollable ion-segment-button { min-width: max-content; --padding-start: 10px; --padding-end: 10px; }
+ion-segment.segment-scrollable ion-segment-button ion-label { white-space: nowrap; }
 .detail-actions ion-button, .filter-chips ion-button { white-space: normal; height: auto; min-height: 36px; --padding-top: 6px; --padding-bottom: 6px; }
 ion-input .label-text-wrapper, ion-select .label-text-wrapper, ion-textarea .label-text-wrapper { max-width: 100% !important; }
 ion-input .label-text, ion-select .label-text, ion-textarea .label-text { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.15; }
@@ -430,8 +433,9 @@ ion-chip.add-chip { --background: transparent; border: 1px dashed var(--ion-colo
 /* Customer page. */
 .party-card-big { display: flex; flex-direction: column; gap: 2px; }
 .party-due { font-size: 1.9rem; font-weight: 700; line-height: 1.1; }
-.party-contact { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.party-contact ion-button { margin: 0; }
+/* Call / WhatsApp / Remind: equal widths, but a button never cuts its word (they wrap to a new row instead). */
+.party-contact { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.party-contact ion-button { margin: 0; flex: 1 1 0; min-width: min-content; --padding-start: 10px; --padding-end: 10px; }
 .party-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 12px; }
 .party-main ion-button { margin: 0; height: 52px; }
 .party-links { display: flex; gap: 18px; padding: 10px 16px 6px; font-size: 0.9rem; }
