@@ -199,9 +199,9 @@ export function AddressFields(p: { value: Address; onChange: (patch: Partial<Add
   );
 }
 
-export function FormSection({ title, children, note }: { title?: string; children: ReactNode; note?: string }) {
+export function FormSection({ title, children, note, id }: { title?: string; children: ReactNode; note?: string; id?: string }) {
   return (
-    <section className="form-section">
+    <section className="form-section" id={id}>
       {title && <h3>{title}</h3>}
       {note && <p className="section-note">{note}</p>}
       {children}

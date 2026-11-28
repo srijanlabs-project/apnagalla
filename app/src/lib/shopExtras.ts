@@ -7,6 +7,7 @@ import { t } from './i18n';
  * turns it on in Invoice settings → Shop features, so a new shop starts simple: sale, bills, khata, cash book.
  */
 export const SHOP_EXTRAS = [
+  { key: 'onlineStore', label: () => t('Online store'), note: () => t('A web page where customers see your items and order.') },
   { key: 'jobs', label: () => t('Jobs and repairs'), note: () => t('Repair and job-work orders with stages and advances.') },
   { key: 'orders', label: () => t('Sales orders and challans'), note: () => t('Orders billed later, delivery challans, proforma and sale-or-return.') },
   { key: 'books', label: () => t('Books, loans and cheques'), note: () => t('Ledgers, balance sheet, loans and cheque tracking, for an accountant.') },
@@ -17,7 +18,6 @@ export const SHOP_EXTRAS = [
   { key: 'vouchers', label: () => t('Gift vouchers'), note: () => t('Sell gift vouchers and take them as payment.') },
   { key: 'rentals', label: () => t('Rentals'), note: () => t('Things given on rent by the day, with deposit and return.') },
   { key: 'loyalty', label: () => t('Loyalty points'), note: () => t('Points on every bill, used as payment later.') },
-  { key: 'onlineStore', label: () => t('Online store'), note: () => t('A web page where customers see your items and order.') },
 ] as const;
 export type ShopExtra = (typeof SHOP_EXTRAS)[number]['key'];
 

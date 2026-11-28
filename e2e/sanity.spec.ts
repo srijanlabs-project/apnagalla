@@ -105,18 +105,27 @@ test('4. add a customer', async () => {
   await expect(page.getByText(CUSTOMER)).toBeVisible();
 });
 
-test('5. billing waits for the morning cash count; opening the store lets it start', async () => {
-  await go('/tabs/sale');
-  const gate = page.getByText(/the store is not opened today/i);
+test('5. billing waits for past days to be closed and the store to be opened; then it starts', async () => {
+  const opening = page.getByText(/the store is not opened today/i);
+  const closing = page.getByText(/not closed yet/i);
   const counter = page.getByPlaceholder(/search item or type barcode/i);
-  await expect(gate.or(counter).first()).toBeVisible({ timeout: 15_000 });
-  if (await gate.isVisible()) {
-    await tap(/^\s*open the store\s*$/i);
-    await expect(page).toHaveURL(/cash-book/);
-    await fill(/cash in the counter now/i, '0');
-    await tap(/open the day/i);
-    await expect(page.getByText(/opened by/i)).toBeVisible();
+  for (let round = 0; round < 6; round++) {
     await go('/tabs/sale');
+    await expect(opening.or(closing).or(counter).first()).toBeVisible({ timeout: 15_000 });
+    if (await counter.isVisible()) break;
+    if (await closing.isVisible()) {
+      // A past day with sales is still open (the test store is not closed every night): close it.
+      await tap(/^\s*close \d/i);
+      await expect(page).toHaveURL(/cash-book/);
+      await tap(/close with expected amount/i);
+      await expect(page.getByText(/counted .* by/i)).toBeVisible();
+    } else {
+      await tap(/^\s*open the store\s*$/i);
+      await expect(page).toHaveURL(/cash-book/);
+      await fill(/cash in the counter now/i, '0');
+      await tap(/open the day/i);
+      await expect(page.getByText(/opened by/i)).toBeVisible();
+    }
   }
   await expect(counter).toBeVisible();
 });

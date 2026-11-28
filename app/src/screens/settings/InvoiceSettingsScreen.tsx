@@ -2,7 +2,8 @@ import { scaleOf } from '../../lib/scale';
 import { SHOP_EXTRAS, extraOn } from '../../lib/shopExtras';
 import { IonButton, IonChip, IonIcon, IonInput, IonLabel } from '@ionic/react';
 import { closeCircle } from 'ionicons/icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { FormSection, NumberField, SelectField, TextArea, TextField, ToggleRow } from '../../components/Fields';
 import FormPage from '../../components/FormPage';
 import { useBusiness } from '../../lib/business';
@@ -65,6 +66,14 @@ export default function InvoiceSettingsScreen() {
   const { settings, profile, actor, isOwner } = useBusiness();
   const { value: s, patch, setValue, save, saving } = useForm<BusinessSettings>(settings);
   const [customOpen, setCustomOpen] = useState(false);
+  // "Turn on more features" in More opens this page at Shop features.
+  const showFeatures = new URLSearchParams(useLocation().search).get('show') === 'features';
+  const loaded = !!s;
+  useEffect(() => {
+    if (!showFeatures || !loaded) return;
+    const id = setTimeout(() => document.getElementById('shop-features')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+    return () => clearTimeout(id);
+  }, [showFeatures, loaded]);
   if (!s) return null;
   const ro = !isOwner;
   const labels = [0, 1, 2].map((i) => s.customFieldLabels[i] ?? '');
@@ -354,7 +363,7 @@ export default function InvoiceSettingsScreen() {
         />
       </FormSection>
 
-      <FormSection title={t('Shop features')}>
+      <FormSection title={t('Shop features')} id="shop-features">
         <ToggleRow
           label={t('Manage stock')}
           note={t('Count stock in and out with purchases and sales. Off: the app doesn’t track stock (no stock counts, low-stock lists or stock warnings); bills and purchases work as usual.')}

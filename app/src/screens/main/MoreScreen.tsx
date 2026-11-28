@@ -75,7 +75,7 @@ export default function MoreScreen() {
       rows: [
         { label: on('orders') ? t('Estimates, work orders and challans') : t('Estimates'), icon: clipboardOutline, link: '/tabs/estimates' },
         { label: t('Field visits'), icon: locationOutline, link: '/tabs/customers/visits', show: on('visits') },
-        { label: t('Turn on more features'), icon: settingsOutline, link: '/tabs/more/invoice-settings', note: t('Orders, books, staff, visits, rentals, jewellery…') },
+        { label: t('Turn on more features'), icon: settingsOutline, link: '/tabs/more/invoice-settings?show=features', note: t('Online store, orders, books, staff, visits, rentals, jewellery…') },
         { label: t('Deliveries'), icon: carOutline, link: '/tabs/deliveries' },
         { label: t('Jobs and repairs'), icon: constructOutline, link: '/tabs/jobs', show: on('jobs') },
         { label: t('Gift vouchers'), icon: pricetagOutline, link: '/tabs/vouchers', show: on('vouchers') },
