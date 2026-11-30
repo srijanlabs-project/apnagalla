@@ -185,7 +185,8 @@ export const SERIES_CODE = /^[A-Z]{1,2}$/;
 export function nextSeriesCode(used: Iterable<string>): string {
   const taken = new Set(used);
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  for (const c of letters.slice(1)) if (!taken.has(c)) return c;
+  // W is kept for the owner's bills made on the web.
+  for (const c of letters.slice(1)) if (c !== 'W' && !taken.has(c)) return c;
   for (const a of letters) for (const b of letters) if (!taken.has(a + b)) return a + b;
   throw new Error('No series codes left');
 }

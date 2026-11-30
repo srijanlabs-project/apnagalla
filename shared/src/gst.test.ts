@@ -77,6 +77,8 @@ describe('series per person', () => {
   it('hands out letters B…Z, then two letters, never A', () => {
     expect(nextSeriesCode([])).toBe('B');
     expect(nextSeriesCode(['B', 'C', 'E'])).toBe('D');
+    // W is the owner's web letter, so staff never get it.
+    expect(nextSeriesCode('BCDEFGHIJKLMNOPQRSTUV'.split(''))).toBe('X');
     expect(nextSeriesCode('BCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''))).toBe('AA');
   });
   it('series keys round-trip', () => {

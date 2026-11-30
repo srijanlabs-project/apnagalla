@@ -104,7 +104,6 @@ export default function MainTabs() {
         <IonRouterOutlet>
           <Route path="home" element={<HomeOrDeliveries />} />
           <Route path="deliveries" element={<DeliveriesScreen />} />
-          {/* Invoices are made only in the phone app: on the web these open the "use the phone app" page. */}
           <Route path="sale" element={CAN_CREATE_INVOICES ? <DayEndGate><SaleScreen /></DayEndGate> : <Navigate to="/tabs/invoices/new" replace />} />
           <Route path="message-order" element={CAN_CREATE_INVOICES ? <MessageOrderScreen /> : <Navigate to="/tabs/invoices/new" replace />} />
 

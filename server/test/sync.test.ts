@@ -175,21 +175,20 @@ describe('sync push / pull', () => {
     expect((await pushOk(biz.id, oH, [{ table: 'invoices', id: 'inv1', data: invoice('inv1', { deleted: true, updatedAt: at(2) }) }]))[0]!.status).toBe('rejected');
   });
 
-  it('the web cannot create invoices but can record payments', async () => {
+  it('the web creates invoices and takes invoice numbers like the phone app', async () => {
     const owner = await login('9600000061');
     const oH = bearer(owner.accessToken);
     const biz = (await app.inject({ method: 'POST', url: '/v1/businesses', headers: oH, payload: { name: 'Web test' } })).json<{ id: string }>();
     const web = await login('9600000061', 'web');
     const wH = bearer(web.accessToken);
 
-    expect((await pushOk(biz.id, wH, [{ table: 'invoices', id: 'w1', data: invoice('w1') }]))[0]!.status).toBe('rejected');
+    expect((await pushOk(biz.id, wH, [{ table: 'invoices', id: 'w1', data: invoice('w1', { number: 'INV-W/26-27/0001' }) }]))[0]!.status).toBe('ok');
     await pushOk(biz.id, oH, [{ table: 'invoices', id: 'p1', data: invoice('p1', { updatedAt: at(-5) }) }]);
     const pay = await pushOk(biz.id, wH, [{ table: 'invoices', id: 'p1', data: invoice('p1', { payment: { status: 'paid', amountPaid: 10000 }, updatedAt: at(-1) }) }]);
     expect(pay[0]!.status).toBe('ok');
-    // Estimates are fine on the web; invoice numbers are not handed to the web.
-    expect((await pushOk(biz.id, wH, [{ table: 'estimates', id: 'e1', data: { id: 'e1', status: 'draft', updatedAt: at(0) } }]))[0]!.status).toBe('ok');
-    const r = await app.inject({ method: 'POST', url: `/v1/businesses/${biz.id}/numbers/reserve`, headers: wH, payload: { kind: 'invoice', period: '26-27', count: 1 } });
-    expect(r.statusCode).toBe(403);
+    const r = await app.inject({ method: 'POST', url: `/v1/businesses/${biz.id}/numbers/reserve`, headers: wH, payload: { kind: 'invoice', period: '26-27', count: 2 } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json<{ numbers: number[] }>().numbers).toHaveLength(2);
   });
 
   it('a paused staff member can neither push nor pull', async () => {
@@ -232,8 +231,9 @@ describe('invoice numbers', () => {
     expect((await reserve('invoice')).json()).toEqual({ numbers: [1] });
     expect((await reserve('bill')).json()).toEqual({ numbers: [1] });
     expect((await reserve('credit')).json()).toEqual({ numbers: [1] });
-    expect((await reserve('bill', wH)).statusCode).toBe(403);
-    expect((await reserve('credit', wH)).statusCode).toBe(403);
+    // The web takes numbers from the same counters.
+    expect((await reserve('bill', wH)).json()).toEqual({ numbers: [2] });
+    expect((await reserve('credit', wH)).json()).toEqual({ numbers: [2] });
 
     // A custom pattern can't be parsed, so the document says which series and number it used.
     await pushOk(biz.id, oH, [{ table: 'invoices', id: 'b9', data: invoice('b9', { number: 'BILL-2026-27-009', numberSeries: 'bill:26-27', numberSeq: 9 }) }]);
@@ -258,14 +258,13 @@ describe('credit notes', () => {
     ...extra,
   });
 
-  it('owner makes any, staff only returns, only on the phone, saved ones never deleted', async () => {
+  it('owner makes any, staff only returns, on the phone or the web, saved ones never deleted', async () => {
     const { biz, oH, sH, wH } = await setupStore('960000011');
     expect((await pushOk(biz.id, sH, [{ table: 'creditNotes', id: 'cn0', data: note('cn0', { reason: 'price' }) }]))[0]).toMatchObject({ status: 'rejected', reason: 'Only the owner can make this credit note' });
     // Staff may take a return on any bill.
     expect((await pushOk(biz.id, sH, [{ table: 'creditNotes', id: 'cn9', data: note('cn9', { reason: 'return', number: 'CN-B/26-27/0001', numberSeries: 'credit-B:26-27', numberSeq: 1 }) }]))[0]!.status).toBe('ok');
     expect((await pushOk(biz.id, sH, [{ table: 'creditNotes', id: 'cn9', data: note('cn9', { reason: 'return', status: 'cancelled', number: 'CN-B/26-27/0001', numberSeries: 'credit-B:26-27', numberSeq: 1, updatedAt: at(1) }) }]))[0]).toMatchObject({ reason: 'Only the owner can change a saved credit note' });
-    expect((await pushOk(biz.id, wH, [{ table: 'creditNotes', id: 'cn1', data: note('cn1') }]))[0]).toMatchObject({ status: 'rejected', reason: 'Credit notes are made in the phone app' });
-    expect((await pushOk(biz.id, oH, [{ table: 'creditNotes', id: 'cn1', data: note('cn1') }]))[0]!.status).toBe('ok');
+    expect((await pushOk(biz.id, wH, [{ table: 'creditNotes', id: 'cn1', data: note('cn1') }]))[0]!.status).toBe('ok');
     expect((await pushOk(biz.id, oH, [{ table: 'creditNotes', id: 'cn1', data: note('cn1', { deleted: true, updatedAt: at(1) }) }]))[0]).toMatchObject({
       status: 'rejected',
       reason: 'Only drafts can be deleted',

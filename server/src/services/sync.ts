@@ -266,7 +266,6 @@ export class SyncService {
     if (OWNER_ONLY_TABLES.includes(table) && actor.role !== 'owner') return 'Only the owner can change store details';
 
     if (table === 'creditNotes') {
-      if (actor.client === 'web' && !existing) return 'Credit notes are made in the phone app';
       if (data.deleted === true && existing && existing.status !== 'draft') return 'Only drafts can be deleted';
       if (actor.role !== 'owner') {
         // Staff take returns on any bill; price cuts, corrections and cancelling are the owner's.
@@ -306,16 +305,14 @@ export class SyncService {
 
     if (table === 'invoices') {
       const wasDraft = !existing || existing.status === 'draft';
-      if (actor.client === 'web' && !existing) return 'Invoices are created in the phone app';
       if (data.deleted === true && existing && existing.status !== 'draft') return 'Only drafts can be deleted';
-      const limited = actor.client === 'web' || (actor.role === 'staff' && !wasDraft);
+      // The web follows the same rules as the phone app.
+      const limited = actor.role === 'staff' && !wasDraft;
       if (limited && existing) {
-        // Staff the owner allows may cancel a saved bill (from the phone app).
-        const cancelling = actor.client !== 'web' && actor.role === 'staff' && actor.cancelBills === true && existing.status === 'saved' && data.status === 'cancelled';
+        // Staff the owner allows may cancel a saved bill.
+        const cancelling = actor.role === 'staff' && actor.cancelBills === true && existing.status === 'saved' && data.status === 'cancelled';
         const may = cancelling ? [...PAYMENT_FIELDS, 'status'] : PAYMENT_FIELDS;
-        if (stable(without(data, may)) !== stable(without(existing, may))) {
-          return actor.client === 'web' ? 'Invoices can only be edited in the phone app' : 'Only the owner can edit a saved invoice';
-        }
+        if (stable(without(data, may)) !== stable(without(existing, may))) return 'Only the owner can edit a saved invoice';
         if (actor.role === 'staff' && paid(data) < paid(existing)) return 'Only the owner can reduce a recorded payment';
       }
     }

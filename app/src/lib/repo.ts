@@ -1,4 +1,5 @@
 import { DEFAULT_NUMBER_PATTERN, calculateInvoice, financialYearLabel, formatNumber, gstinState, parseDocNumber, parseSeriesKey, seriesKey, resolvePlaceOfSupply, stateCode, todayISO, type GstType, type InvoiceTotals, type NumberSeries, type TaxMode, billLocked, type StaffAccess } from '@invoice/shared';
+import { CLIENT_KIND } from './platform';
 import type { Table } from 'dexie';
 import { t } from './i18n';
 import { buildLedger, moneyOf, type BillMoney } from './ledger';
@@ -267,8 +268,13 @@ export function seriesOf(kind: DocKind, taxMode: TaxMode | undefined, gstType: G
 /** True when this series is numbered per person on the phone. */
 export const isPersonalSeries = (s: BusinessSettings, series: NumberSeries) => s.numberingMode !== 'shared' && series !== 'estimate';
 
-/** The letter a person's numbers carry in this series ("" for the owner and for shared series). */
-export const codeFor = (s: BusinessSettings, series: NumberSeries, actor: Pick<Actor, 'seriesCode'>) => (isPersonalSeries(s, series) ? (actor.seriesCode ?? '') : '');
+/**
+ * The letter a person's numbers carry in this series ("" for shared series). The owner has no letter
+ * on the phone and "W" on the web, so the owner's phone and browser, each counting on its own, never
+ * give the same number (staff use their own letter in both; GST numbers have no room for more).
+ */
+export const codeFor = (s: BusinessSettings, series: NumberSeries, actor: Pick<Actor, 'seriesCode'>) =>
+  isPersonalSeries(s, series) ? actor.seriesCode || (CLIENT_KIND === 'web' ? 'W' : '') : '';
 
 export function prefixOf(s: BusinessSettings, series: NumberSeries): string {
   return { invoice: s.invoicePrefix, bill: s.billPrefix, estimate: s.estimatePrefix, credit: s.creditNotePrefix, challan: s.challanPrefix || 'DC', order: s.orderPrefix || 'SO', proforma: s.proformaPrefix || 'PI' }[series];

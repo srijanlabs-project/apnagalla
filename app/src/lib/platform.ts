@@ -11,10 +11,9 @@ export const CLIENT_KIND: ClientKind =
   Capacitor.isNativePlatform() || (import.meta.env.DEV && import.meta.env.VITE_DEV_CLIENT_KIND === 'mobile') ? 'mobile' : 'web';
 
 /**
- * Client rule: invoices are created and edited only in the phone app. The web is for viewing,
- * sharing, payments, estimates, reports and settings. VITE_ALLOW_WEB_INVOICING=true lifts this
- * for local testing in a browser.
+ * Invoices, sales and credit notes are made on the phone and on the web alike (same permissions).
+ * Kept as a switch so a build could still turn web invoicing off.
  */
-export const CAN_CREATE_INVOICES = CLIENT_KIND === 'mobile' || import.meta.env.VITE_ALLOW_WEB_INVOICING === 'true';
+export const CAN_CREATE_INVOICES = CLIENT_KIND === 'mobile' || import.meta.env.VITE_ALLOW_WEB_INVOICING !== 'false';
 
 export const webInvoiceNote = (): string => t('Invoices are created in the ApnaGalla phone app. On the web you can view, share and record payments.');

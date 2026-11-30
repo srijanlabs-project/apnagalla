@@ -31,3 +31,4 @@ e2e/.profile/
 e2e/.env.e2e
 app/android/keystore.properties
 !app/.env.android
+!app/.env.test
