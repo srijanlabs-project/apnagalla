@@ -244,10 +244,15 @@ test('16. screens that load on demand open from inside the app (not a white page
   await expect(shown().getByText(/check in at a customer/i).first()).toBeVisible();
   await go('/tabs/items');
   await page.getByRole('button', { name: /tools/i }).first().click();
-  await page.getByText(/^import$/i).first().click();
+  await page.getByText(/^import from excel$/i).first().click();
   await expect(page).toHaveURL(/items\/import/);
   await expect(shown()).not.toHaveClass(/ion-page-invisible/);
   await expect(shown().getByText(/import items/i).first()).toBeVisible();
+  // More search finds Excel import too.
+  await go('/tabs/more');
+  await page.getByPlaceholder(/search settings and pages/i).fill('excel');
+  await page.locator('ion-item:visible').filter({ hasText: /import from excel/i }).first().click();
+  await expect(page).toHaveURL(/items\/import/);
 });
 
 test('17. no screen threw an error', async () => {
