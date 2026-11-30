@@ -61,7 +61,7 @@ export default function ItemsScreen() {
         ...(isOwner
           ? [
               { text: t('Categories'), handler: () => router.push('/tabs/items/categories') },
-              { text: t('Import'), handler: () => router.push('/tabs/items/import') },
+              { text: t('Import from Excel'), handler: () => router.push('/tabs/items/import') },
               { text: t('Change prices'), handler: () => router.push('/tabs/items/bulk-price') },
               { text: t('Price list'), handler: () => sharePriceList() },
               { text: t('Offers'), handler: () => router.push('/tabs/items/offers') },

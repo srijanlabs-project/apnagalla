@@ -107,6 +107,7 @@ export default function MoreScreen() {
         { label: t('Store assets'), icon: cubeOutline, link: '/tabs/assets' },
         { label: t('Gold and silver rates'), icon: diamondOutline, link: '/tabs/more/jewellery', show: on('jewellery') },
         { label: t('Product list'), icon: listOutline, link: '/tabs/more/product-list', show: isOwner },
+        { label: t('Import from Excel'), icon: cloudUploadOutline, link: '/tabs/items/import', note: t('Items, customers, suppliers; from Vyapar, Khatabook or Tally'), show: isOwner },
       ],
     },
     {
