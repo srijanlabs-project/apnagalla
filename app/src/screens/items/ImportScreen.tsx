@@ -81,11 +81,14 @@ export default function ImportScreen() {
   }
 
   async function run() {
-    if (!preview || !onMatch) return;
+    if (!preview) return;
+    // The match question is asked only when some rows match; with none, nothing is updated anyway.
+    const hasMatches = preview.rows.some((r) => !r.errors.length && r.match);
+    if (hasMatches && !onMatch) return;
     setBusy(true);
     setProgress(0);
     try {
-      setResult(await applyImport(actor, preview, onMatch, { unit: settings.units[0] ?? 'pcs', taxPct: settings.defaultTaxPct }, setProgress));
+      setResult(await applyImport(actor, preview, onMatch ?? 'skip', { unit: settings.units[0] ?? 'pcs', taxPct: settings.defaultTaxPct }, setProgress));
     } catch (e) {
       void toast({ message: e instanceof Error ? e.message : t('Import failed'), duration: 3000, color: 'danger' });
     } finally {
@@ -149,7 +152,13 @@ export default function ImportScreen() {
             <IonButton onClick={() => input.current?.click()} disabled={busy}>
               {busy && !preview ? <IonSpinner name="dots" /> : <IonIcon icon={documentAttachOutline} slot="start" />} {t('Choose file')}
             </IonButton>
-            <input ref={input} type="file" accept=".xlsx,.csv,.xml,text/csv,text/xml,application/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(e) => void onFile(e.target.files?.[0])} />
+            <input ref={input} type="file" accept=".xlsx,.csv,.xml,text/csv,text/xml,application/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = ''; // so the same file, fixed and chosen again, is read again
+                void onFile(file);
+              }}
+            />
           </div>
 
           {preview && (
@@ -188,6 +197,7 @@ export default function ImportScreen() {
                       <IonLabel>{t('Skip it')}</IonLabel>
                     </IonSegmentButton>
                   </IonSegment>
+                  {!onMatch && <p className="section-note text-danger">{t('Choose one of the two above to import.')}</p>}
                 </>
               )}
 

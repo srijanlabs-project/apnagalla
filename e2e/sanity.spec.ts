@@ -255,6 +255,19 @@ test('16. screens that load on demand open from inside the app (not a white page
   await expect(page).toHaveURL(/items\/import/);
 });
 
-test('17. no screen threw an error', async () => {
+test('17. Excel / CSV import adds new items, then updates them', async () => {
+  const file = (rate: number) => ({ name: 'items.csv', mimeType: 'text/csv', buffer: Buffer.from(`Name,Price,Unit,GST %,Stock\nSanity Import ${stamp},${rate},pcs,18,5\n`) });
+  await go('/tabs/items/import');
+  await page.locator('input[type=file]').setInputFiles(file(30));
+  await tap(/^\s*import 1 items/i);
+  await expect(page.getByText(/1 added/i)).toBeVisible();
+  await tap(/import another file/i);
+  await page.locator('input[type=file]').setInputFiles(file(35));
+  await page.locator('ion-segment-button:visible').filter({ hasText: /update it from the file/i }).first().click();
+  await tap(/^\s*import 1 items/i);
+  await expect(page.getByText(/1 updated/i)).toBeVisible();
+});
+
+test('18. no screen threw an error', async () => {
   expect(errors, errors.join('\n')).toEqual([]);
 });
