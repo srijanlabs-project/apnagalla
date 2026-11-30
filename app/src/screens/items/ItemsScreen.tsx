@@ -1,13 +1,13 @@
 import { IonButton, IonChip, IonFab, IonIcon, IonItem, IonLabel, IonList, IonNote, IonSearchbar, IonThumbnail, useIonActionSheet, useIonRouter } from '@ionic/react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { add, chevronBackOutline, cubeOutline, chevronDownOutline } from 'ionicons/icons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import EmptyState from '../../components/EmptyState';
 import PageShell from '../../components/PageShell';
 import { useBusiness } from '../../lib/business';
 import { priceListTable } from '../../lib/catalogShare';
 import { shareTable } from '../../lib/exportTable';
-import { levelLabel } from '../../lib/pricing';
+import { levelLabel, repairVariantGroups } from '../../lib/pricing';
 import { db } from '../../lib/db';
 import { rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
@@ -17,6 +17,10 @@ import { isLow, qtyText, stockLevels, tracksStock } from '../../lib/stock';
 export default function ItemsScreen() {
   const router = useIonRouter();
   const { actor, isOwner, profile } = useBusiness();
+  // Items whose sizes / colours went missing from the list (an older bug) are put back.
+  useEffect(() => {
+    if (isOwner) void repairVariantGroups(actor).catch(() => undefined);
+  }, [actor, isOwner]);
   const [sheet] = useIonActionSheet();
   const sharePriceList = () =>
     void sheet({

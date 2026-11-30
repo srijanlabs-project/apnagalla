@@ -8,7 +8,7 @@ import { cheques, markBounced, markCleared } from './cheques';
 import { buildGstr1, uqcOf } from './gstr1';
 import { draftFromPaperBill } from './paperBill';
 import { PermissionError, biggestDiscountPct, newCreditNoteDraft as newNote, newEstimateDraft, recordPayments, saveCreditNote as saveNote, saveEstimate, billMoney, convertEstimate, ensureBusinessRecords, newInvoiceDraft, putRecord, saveInvoice, type Actor } from './repo';
-import { createVariants, priceFor, repriceLines, unitOptions, variantsOf } from './pricing';
+import { createVariants, priceFor, repairVariantGroups, repriceLines, unitOptions, variantsOf } from './pricing';
 import { newPurchaseDraft, purchaseLineFromItem, savePurchase } from './purchases';
 import { stockLevels, tracksStock } from './stock';
 import { serialEvents, serialText, serialsInStock, warrantyEnd } from './serials';
@@ -71,6 +71,17 @@ describe('items: variants, units, price levels', () => {
     // Asking again only adds what is new.
     expect((await createVariants(owner, group, ['M', 'XL'], ['Red'])).map((v) => v.variantLabel)).toEqual(['XL · Red']);
     expect((await variantsOf('shirt')).length).toBe(5);
+  });
+
+  it('puts back a group whose mark was lost when an open item form saved over it', async () => {
+    const kurta = await putRecord('items', owner, { id: 'kurta', name: 'Kurta', unit: 'pcs', rate: 90000, rateIncludesTax: false, taxPct: 5 } as Item);
+    await createVariants(owner, kurta, ['S', 'M'], []);
+    // The form still held the item from before the variants were made, and saved it.
+    await putRecord('items', owner, { ...kurta, rate: 95000 });
+    expect((await db.items.get('kurta'))!.hasVariants).toBeFalsy();
+    expect(await repairVariantGroups(owner)).toBe(1);
+    expect((await db.items.get('kurta'))!).toMatchObject({ hasVariants: true, rate: 95000 });
+    expect(await repairVariantGroups(owner)).toBe(0);
   });
 
   it('a box of 12 moves 12 pieces of stock; units and customer types set the price', async () => {

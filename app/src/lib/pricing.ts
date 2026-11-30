@@ -76,6 +76,22 @@ export async function createVariants(actor: Actor, parent: Item, sizes: string[]
   return made;
 }
 
+/**
+ * Groups whose "has sizes / colours" mark was lost (an item form open while variants were made saved
+ * over it): mark them again, so the group and its variants show. Returns how many were fixed.
+ */
+export async function repairVariantGroups(actor: Actor): Promise<number> {
+  const items = await db.items.where('businessId').equals(actor.businessId).filter((i) => !i.deleted).toArray();
+  const parents = new Set(items.filter((i) => i.variantOf).map((i) => i.variantOf!));
+  let fixed = 0;
+  for (const p of items)
+    if (parents.has(p.id) && !p.hasVariants) {
+      await putRecord('items', actor, { ...p, hasVariants: true });
+      fixed++;
+    }
+  return fixed;
+}
+
 /** Copies the group's price, tax, HSN and MRP to all its variants. */
 export async function applyToVariants(actor: Actor, parent: Item): Promise<number> {
   const list = await variantsOf(parent.id);

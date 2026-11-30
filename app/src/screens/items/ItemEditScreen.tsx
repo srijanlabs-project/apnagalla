@@ -20,7 +20,7 @@ import { useForm } from '../../lib/useForm';
 import { isLow, qtyText, setOpeningStock, stockLevels, tracksStock } from '../../lib/stock';
 import { scaleOf } from '../../lib/scale';
 import { BatchSection, PriceLevelsSection, ReturnSection, SerialSection, UnitsSection, VariantsSection } from './ItemExtras';
-import { withPriceHistory } from '../../lib/pricing';
+import { variantsOf, withPriceHistory } from '../../lib/pricing';
 import Fold from '../../components/Fold';
 import { extraOn } from '../../lib/shopExtras';
 
@@ -228,7 +228,9 @@ export default function ItemEditScreen() {
           ? () =>
               save(
                 async () => {
-                  const saved = await putRecord('items', actor, withPriceHistory(existing, { ...it, name: it.name.trim() }, actor.userName));
+                  // An item made into a group while this form was open stays a group.
+                  const grouped = it.hasVariants || existing?.hasVariants || (!isNew && (await variantsOf(it.id)).length > 0);
+                  const saved = await putRecord('items', actor, withPriceHistory(existing, { ...it, name: it.name.trim(), ...(grouped ? { hasVariants: true } : {}) }, actor.userName));
                   if (isNew && opening && tracksStock(saved)) await setOpeningStock(actor, saved, opening);
                   return saved;
                 },
@@ -320,7 +322,7 @@ export default function ItemEditScreen() {
         </FormSection>
       )}
       {!it.hasVariants && <ReturnSection it={it} patch={patch} disabled={priceLocked} />}
-      <VariantsSection it={it} saved={!isNew} />
+      <VariantsSection it={it} saved={!isNew} onGrouped={() => patch({ hasVariants: true })} />
       </Fold>
       {!isNew && isOwner && (
         <IonButton

@@ -52,13 +52,19 @@ export function UnitsSection({ it, patch, disabled }: { it: Item; patch: (p: Par
 }
 
 /** Sizes and colours: shows the variants of a group, or turns an item into one. */
-export function VariantsSection({ it, saved }: { it: Item; saved: boolean }) {
+/**
+ * Sizes and colours of an item. The list comes from the variants themselves (not only the form's copy
+ * of the item), so it shows as soon as they are made, and the form is told the item is now a group so
+ * Save keeps it one.
+ */
+export function VariantsSection({ it, saved, onGrouped }: { it: Item; saved: boolean; onGrouped?: () => void }) {
   const { actor, isOwner } = useBusiness();
   const [toast] = useIonToast();
   const [sizes, setSizes] = useState('');
   const [colours, setColours] = useState('');
   const [open, setOpen] = useState(false);
-  const variants = useLiveQuery(() => (it.hasVariants ? variantsOf(it.id) : Promise.resolve([] as Item[])), [it.id, it.hasVariants]);
+  const variants = useLiveQuery(() => (saved && !it.variantOf ? variantsOf(it.id) : Promise.resolve([] as Item[])), [it.id, saved, it.variantOf]);
+  const grouped = !!it.hasVariants || (variants?.length ?? 0) > 0;
   const stock = useLiveQuery(() => stockLevels(actor.businessId), [actor.businessId]);
   // An item that already has stock records can't become a group (its stock would be lost).
   const hasHistory = useLiveQuery(async () => ((await stockEvents(actor.businessId)).get(it.id)?.length ?? 0) > 0, [actor.businessId, it.id]);
@@ -74,7 +80,7 @@ export function VariantsSection({ it, saved }: { it: Item; saved: boolean }) {
       </FormSection>
     );
   }
-  if (!isOwner || (!it.hasVariants && hasHistory)) return null;
+  if (!isOwner || (!grouped && hasHistory)) return null;
 
   const make = async () => {
     const made = await createVariants(
@@ -86,12 +92,13 @@ export function VariantsSection({ it, saved }: { it: Item; saved: boolean }) {
     setSizes('');
     setColours('');
     setOpen(false);
+    onGrouped?.();
     void toast({ message: t('{count} variants added', { count: made.length }), duration: 1500, position: 'top', color: 'success' });
   };
 
   return (
     <FormSection title={t('Sizes and colours')}>
-      {it.hasVariants && (
+      {grouped && (
         <>
           <IonList className="flush-list">
             {(variants ?? []).map((v) => (
@@ -123,10 +130,10 @@ export function VariantsSection({ it, saved }: { it: Item; saved: boolean }) {
         </>
       ) : (
         <IonButton size="small" fill="outline" onClick={() => setOpen(true)}>
-          <IonIcon icon={addOutline} slot="start" /> {it.hasVariants ? t('Add sizes / colours') : t('This item comes in sizes / colours')}
+          <IonIcon icon={addOutline} slot="start" /> {grouped ? t('Add sizes / colours') : t('This item comes in sizes / colours')}
         </IonButton>
       )}
-      {!it.hasVariants && <p className="section-note">{t('Each size and colour becomes its own item with its own stock, barcode and price.')}</p>}
+      {!grouped && <p className="section-note">{t('Each size and colour becomes its own item with its own stock, barcode and price.')}</p>}
     </FormSection>
   );
 }
