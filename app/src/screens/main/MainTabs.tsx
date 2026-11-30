@@ -1,5 +1,6 @@
 import { HomeCardsScreen, ToCollectScreen, UrgentDeliveriesScreen } from './HomeExtras';
 import DayEndGate from '../../components/DayEndGate';
+import { CAN_CREATE_INVOICES } from '../../lib/platform';
 import SyncNotices from '../../components/SyncNotices';
 import { IonIcon, IonLabel, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react';
 import { cubeOutline, documentTextOutline, ellipsisHorizontal, homeOutline, peopleOutline } from 'ionicons/icons';
@@ -103,8 +104,9 @@ export default function MainTabs() {
         <IonRouterOutlet>
           <Route path="home" element={<HomeOrDeliveries />} />
           <Route path="deliveries" element={<DeliveriesScreen />} />
-          <Route path="sale" element={<DayEndGate><SaleScreen /></DayEndGate>} />
-          <Route path="message-order" element={<MessageOrderScreen />} />
+          {/* Invoices are made only in the phone app: on the web these open the "use the phone app" page. */}
+          <Route path="sale" element={CAN_CREATE_INVOICES ? <DayEndGate><SaleScreen /></DayEndGate> : <Navigate to="/tabs/invoices/new" replace />} />
+          <Route path="message-order" element={CAN_CREATE_INVOICES ? <MessageOrderScreen /> : <Navigate to="/tabs/invoices/new" replace />} />
 
           <Route path="invoices" element={<DocListScreen kind="invoice" />} />
           <Route path="invoices/new" element={<DayEndGate backHref="/tabs/invoices"><DocEditorScreen kind="invoice" /></DayEndGate>} />
