@@ -16,10 +16,16 @@ test('server and database are up', async ({ request }) => {
   expect(await r.json()).toMatchObject({ ok: true, db: 'postgres' });
 });
 
+test('the marketing page opens at the root', async ({ page }) => {
+  await page.goto(BASE);
+  await expect(page.getByText('A product of').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('link', { name: /log in/i }).first()).toHaveAttribute('href', '/app');
+});
+
 test('the web app opens to the login screen with no errors', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(BASE);
+  await page.goto(`${BASE}/app`);
   await expect(page.getByText('ApnaGalla').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByPlaceholder('98765 43210').or(page.getByText(/new sale|invoices/i)).first()).toBeVisible();
   expect(errors, errors.join('\n')).toEqual([]);
