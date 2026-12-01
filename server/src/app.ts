@@ -52,7 +52,8 @@ import type { Database } from './db/client';
 import type { Env } from './env';
 import { HttpError, badRequest, forbidden, tooMany, unauthorized } from './errors';
 import { ExportService } from './exports/exportService';
-import { BillingService } from './billing/billing';
+import { BillingService, TRIAL_LIMITS } from './billing/billing';
+import { homePage } from './marketing/home';
 import { CLOUD_PROVIDERS, emailReady, sendEmail, type CloudProvider } from './exports/delivery';
 import { ScanError, billScannerFromEnv, type BillScanner, type ScannedBill } from './scan/billScanner';
 import { AccountService } from './services/accounts';
@@ -755,13 +756,25 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
     return accounts.getMe(uid(req));
   });
 
+  // ApnaGalla's marketing page at the root; the web app opens at /app (and any other page).
+  app.get('/', async (_req, reply) => {
+    const page = homePage({
+      plans: await billing.listPlans(),
+      trialDays: env.TRIAL_DAYS,
+      trial: { bills: TRIAL_LIMITS.billsTotal ?? 0, items: TRIAL_LIMITS.items ?? 0, customers: TRIAL_LIMITS.customers ?? 0 },
+      supportPhone: env.APNAGALLA_SUPPORT_PHONE ?? null,
+    });
+    return reply.header('Cache-Control', 'public, max-age=300').type('text/html; charset=utf-8').send(page);
+  });
+
   // The web app (app/dist, built on Railway): same address as the API. Any other page
-  // (/admin, /items…) gets index.html; the app picks the screen.
+  // (/app, /admin, /items…) gets index.html; the app picks the screen.
   const webDir = env.WEB_DIR ? resolve(env.WEB_DIR) : join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'app', 'dist');
   if (existsSync(join(webDir, 'index.html'))) {
     await app.register(fastifyStatic, {
       root: webDir,
       wildcard: false,
+      index: false, // "/" is the marketing page
       setHeaders: (res, path) => res.header('Cache-Control', /[\\/]assets[\\/]/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache'),
     });
     app.setNotFoundHandler((req, reply) => {

@@ -101,7 +101,7 @@ export default function AdminScreen() {
             <IonButton onClick={() => setBilling(true)}>{t('Plans and codes')}</IonButton>
             <IonButton onClick={() => setCatalog(true)}>{t('Product list')}</IonButton>
             <IonButton onClick={() => setCrashes(true)}>{t('Crashes')}</IonButton>
-            <IonButton href="/">{t('Back to app')}</IonButton>
+            <IonButton href="/app">{t('Back to app')}</IonButton>
           </IonButtons>
         </IonToolbar>
         <IonToolbar>
