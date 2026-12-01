@@ -26,6 +26,7 @@ export class Msg91OtpSender implements OtpSender {
   constructor(
     private readonly authKey: string,
     private readonly templateId: string,
+    private readonly log?: FastifyBaseLogger,
   ) {}
 
   async sendOtp(phone: string, code: string) {
@@ -40,7 +41,19 @@ export class Msg91OtpSender implements OtpSender {
       body: JSON.stringify({}),
       signal: AbortSignal.timeout(10_000),
     });
-    const body = (await res.json().catch(() => ({}))) as { type?: string; message?: string };
+    const text = await res.text().catch(() => '');
+    let body: { type?: string; message?: string; request_id?: string } = {};
+    try {
+      body = JSON.parse(text) as typeof body;
+    } catch {
+      /* not JSON: logged as text below */
+    }
+    // What MSG91 said, so a code that never arrives can be looked up in MSG91 by its request id.
+    // Never the auth key or the code; the template id is quoted so a stray space shows.
+    this.log?.info(
+      { msg91: { status: res.status, type: body.type, message: body.message, requestId: body.request_id, reply: body.type ? undefined : text.slice(0, 200) }, template: JSON.stringify(this.templateId), to: `…${mobile.slice(-4)}` },
+      'MSG91 OTP reply',
+    );
     if (!res.ok || body.type === 'error') {
       throw new Error(`MSG91 send failed (${res.status}): ${body.message ?? 'unknown error'}`);
     }
@@ -48,6 +61,6 @@ export class Msg91OtpSender implements OtpSender {
 }
 
 export function createOtpSender(env: Env, log: FastifyBaseLogger): OtpSender {
-  if (env.OTP_PROVIDER === 'msg91') return new Msg91OtpSender(env.MSG91_AUTH_KEY!, env.MSG91_OTP_TEMPLATE_ID!);
+  if (env.OTP_PROVIDER === 'msg91') return new Msg91OtpSender(env.MSG91_AUTH_KEY!, env.MSG91_OTP_TEMPLATE_ID!, log);
   return new ConsoleOtpSender(log);
 }
