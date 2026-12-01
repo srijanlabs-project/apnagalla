@@ -77,7 +77,13 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => v === 'true'),
-  TRIAL_DAYS: z.coerce.number().int().min(0).default(30),
+  /** YYYY-MM-DD: limits start on this day (with PLANS_ENFORCED); stores made before it get EXISTING_SHOP_DAYS free. */
+  PLANS_LAUNCH: z
+    .string()
+    .optional()
+    .transform((v) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined)),
+  EXISTING_SHOP_DAYS: z.coerce.number().int().min(0).default(30),
+  TRIAL_DAYS: z.coerce.number().int().min(0).default(14),
   GRACE_DAYS: z.coerce.number().int().min(0).default(7),
   REFERRAL_DISCOUNT_PCT: z.coerce.number().min(0).max(100).default(10),
   /** On the GST invoice ApnaGalla gives each paying store. */
@@ -85,6 +91,10 @@ const schema = z.object({
   APNAGALLA_GSTIN: z.string().optional().transform((v) => (v ? v : undefined)),
   APNAGALLA_ADDRESS: z.string().default(''),
   PLAN_SAC: z.string().default('997331'),
+  /** Shops pay ApnaGalla here (UPI QR in More → Plan) until Razorpay is set up. */
+  APNAGALLA_UPI_ID: z.string().optional().transform((v) => (v ? v : undefined)),
+  /** ApnaGalla's WhatsApp number for payment screenshots and help. */
+  APNAGALLA_SUPPORT_PHONE: z.string().optional().transform((v) => (v ? v : undefined)),
   /** Run the nightly Excel job in this process (off in tests). */
   EXPORT_SCHEDULER: z
     .string()

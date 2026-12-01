@@ -1,10 +1,8 @@
+import PlanBanner from '../../components/PlanBanner';
 import DemoCard from '../../components/DemoCard';
 import { addDaysISO, todayISO } from '@invoice/shared';
 import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardSubtitle, IonCardTitle, IonIcon, IonItem, IonLabel, IonList, IonListHeader, IonRouterLink, useIonRouter } from '@ionic/react';
 import { ChooseProductListCard } from '../settings/ProductListScreen';
-import type { BillingStatusDto } from '@invoice/shared';
-import { useEffect, useState } from 'react';
-import { api } from '../../lib/api';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { billingBlocked, closingDue, dayToClose, openingBlocked, openingDue } from '../../lib/dayEnd';
 import { addOutline, cartOutline, clipboardOutline, walletOutline } from 'ionicons/icons';
@@ -34,14 +32,6 @@ export function HomeScreen() {
   const on = (k: HomeCard) => !!cards?.has(k);
   const { perms, ledger, isOwner } = useBusiness();
   const canBuy = perms.seeCost;
-  const [renew, setRenew] = useState<BillingStatusDto | null>(null);
-  useEffect(() => {
-    if (!isOwner) return;
-    void api
-      .billing(actor.businessId)
-      .then(({ status }) => setRenew((status.state === 'trial' || status.state === 'active' || status.state === 'grace') && (status.daysLeft ?? 99) <= 7 ? status : null))
-      .catch(() => setRenew(null));
-  }, [actor.businessId, isOwner]);
   const seesMoney = isOwner || perms.access === 'readonly';
   const { settings } = useBusiness();
   const billsHere = CAN_CREATE_INVOICES && perms.access !== 'readonly' && perms.access !== 'warehouse';
@@ -118,13 +108,7 @@ export function HomeScreen() {
           </p>
         </IonRouterLink>
       )}
-      {renew && (
-        <IonRouterLink routerLink="/tabs/more/plan">
-          <p className="renew-banner">
-            {renew.state === 'grace' ? t('Your ApnaGalla plan has ended. Renew in {n} days to keep it.', { n: renew.daysLeft ?? 0 }) : t('Your ApnaGalla plan ends in {n} days. Renew now.', { n: renew.daysLeft ?? 0 })}
-          </p>
-        </IonRouterLink>
-      )}
+      <PlanBanner />
       {today && (
         <div className="dash-grid">
           {on('sales') && (

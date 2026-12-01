@@ -197,6 +197,11 @@ export async function renderReceipt(input: ReceiptInput): Promise<HTMLCanvasElem
   }
   gap(4);
   text(L('Thank you! Visit again.'), { size: base - 2, align: 'center' });
+  // Trial and Free plan: one small line (a picture mark doesn't print well on thermal paper).
+  if (await (await import('../plan')).planWatermark(doc.businessId)) {
+    gap(2);
+    text('Made with ApnaGalla', { size: base - 5, align: 'center' });
+  }
   y += 10;
 
   const out = document.createElement('canvas');

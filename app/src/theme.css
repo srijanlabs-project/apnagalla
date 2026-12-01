@@ -456,3 +456,11 @@ ion-select.select-label-placement-stacked .label-text-wrapper { transform: none;
 /* List rows: buttons sit under the text, so a long name or large phone text never squeezes it. */
 .row-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; }
 .row-actions ion-button { margin: 0; }
+.plan-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--ion-color-primary-tint); color: var(--ion-color-primary-contrast); font-weight: 600; }
+.plan-banner.warn { background: var(--ion-color-warning); color: var(--ion-color-warning-contrast); }
+.plan-banner ion-router-link, .plan-banner a { --color: currentColor; color: inherit; text-decoration: underline; white-space: nowrap; }
+.plan-tag { margin-left: 6px; font-size: 0.7em; vertical-align: middle; }
+.plan-current { border: 2px solid var(--ion-color-primary); }
+.plan-lines ion-item { --min-height: 30px; font-size: 0.92em; }
+.pay-qr { text-align: center; }
+.pay-qr img { margin: 8px auto; display: block; }

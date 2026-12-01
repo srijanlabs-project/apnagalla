@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { normalizeIndianMobile } from './phone';
+import { PLAN_FEATURES, type PlanFeature } from './plans';
 
 export const ROLES = ['owner', 'staff'] as const;
 export type Role = (typeof ROLES)[number];
@@ -228,18 +229,29 @@ export interface ApiErrorBody {
 /* ---------- plans and billing (ApnaGalla charging stores) ---------- */
 
 export interface PlanLimits {
+  /** Stores one Dukan Pro plan covers (this one and the owner's others). */
   stores?: number;
   staff?: number;
   billsPerMonth?: number;
+  /** The trial: bills in all (not a month). */
+  billsTotal?: number;
+  items?: number;
+  customers?: number;
   scansPerDay?: number;
+  /** Features of PLAN_FEATURES this plan has; 'all' = every one. Missing = all (older plans). */
+  features?: PlanFeature[] | 'all';
+  /** PDFs and receipts carry the ApnaGalla mark. */
+  watermark?: boolean;
 }
 
 export interface PlanDto {
   id: string;
   name: string;
-  /** Before GST, paise. */
+  /** Before GST, paise. Legacy month / year prices. */
   priceMonthly: number;
   priceYearly: number;
+  /** Before GST, paise, per period in months ("6", "12", "36"). */
+  prices?: Partial<Record<string, number>>;
   limits: PlanLimits;
   active: boolean;
 }
@@ -257,6 +269,24 @@ export interface BillingStatusDto {
   referralCode: string;
   /** Online payment is set up. */
   canPay: boolean;
+  /** Features this store has now (resolved from limits.features). */
+  features?: PlanFeature[];
+  /** Bills counted for the limit: the trial's in all, else this month's (IST). */
+  billsUsed?: number;
+  /** Server time when this was worked out (the phone never goes by an earlier clock). */
+  serverTime?: string;
+  /** Days of grace after a paid plan ends. */
+  graceDays?: number;
+  /** What applies once `until` passes (trial or grace ending): the Free plan. */
+  after?: { planId: string; planName: string; limits: PlanLimits; features: PlanFeature[] } | null;
+  /** Dukan Pro paid on another store of the same owner covers this one. */
+  coveredBy?: string | null;
+  /** This (staff) login is beyond the plan's staff and is paused. */
+  staffPaused?: boolean;
+  /** Pay ApnaGalla by UPI (shown with a QR) while online payment is not set up. */
+  payUpi?: string | null;
+  /** ApnaGalla's WhatsApp for the payment screenshot. */
+  supportPhone?: string | null;
 }
 
 export interface PlatformInvoiceDto {
@@ -273,14 +303,26 @@ export interface PlatformInvoiceDto {
   buyer: { name: string; place: string };
 }
 
-export const payPlanBody = z.object({ planId: z.string().min(1), period: z.enum(['month', 'year']), code: z.string().trim().max(30).optional().nullable() });
+/** period: months ("6", "12", "36"); "month" / "year" are older plans. */
+export const payPlanBody = z.object({ planId: z.string().min(1), period: z.enum(['6', '12', '36', 'month', 'year']), code: z.string().trim().max(30).optional().nullable() });
 
 export const planBody = z.object({
   id: z.string().trim().regex(/^[a-z0-9-]{2,20}$/),
   name: z.string().trim().min(1).max(40),
   priceMonthly: z.number().int().min(0),
   priceYearly: z.number().int().min(0),
-  limits: z.object({ stores: z.number().int().min(0).optional(), staff: z.number().int().min(0).optional(), billsPerMonth: z.number().int().min(0).optional(), scansPerDay: z.number().int().min(0).optional() }),
+  prices: z.partialRecord(z.enum(['6', '12', '36']), z.number().int().min(0)).optional(),
+  limits: z.object({
+    stores: z.number().int().min(0).optional(),
+    staff: z.number().int().min(0).optional(),
+    billsPerMonth: z.number().int().min(0).optional(),
+    billsTotal: z.number().int().min(0).optional(),
+    items: z.number().int().min(0).optional(),
+    customers: z.number().int().min(0).optional(),
+    scansPerDay: z.number().int().min(0).optional(),
+    features: z.union([z.literal('all'), z.array(z.enum(PLAN_FEATURES))]).optional(),
+    watermark: z.boolean().optional(),
+  }),
   active: z.boolean(),
   sort: z.number().int().optional(),
 });

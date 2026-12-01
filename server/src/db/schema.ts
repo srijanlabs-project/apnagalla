@@ -244,6 +244,8 @@ export const plans = pgTable('plans', {
   name: text('name').notNull(),
   priceMonthly: integer('price_monthly').notNull().default(0),
   priceYearly: integer('price_yearly').notNull().default(0),
+  /** Before GST, paise, per period in months: { "6": …, "12": …, "36": … }. */
+  prices: jsonb('prices').$type<Record<string, number>>().notNull().default({}),
   limits: jsonb('limits').$type<Record<string, unknown>>().notNull().default({}),
   active: boolean('active').notNull().default(true),
   sort: integer('sort').notNull().default(0),

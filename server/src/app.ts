@@ -10,7 +10,7 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import { OnlineStoreService, onlineOrderBody } from './services/store';
 import { eInvoiceProviderFromEnv, type EInvoiceProvider } from './gst/einvoice';
-import { renderStorePage, storeNotFound } from './services/storePage';
+import { renderStorePage, storeClosed, storeNotFound } from './services/storePage';
 import { and, count, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import { auditLog, businesses, syncRecords, users } from './db/schema';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
@@ -394,6 +394,13 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
   app.get<{ Params: BizParams }>('/v1/admin/stores/:businessId/audit', adminOnly, async (req) => ({ entries: await admin.auditTrail(req.params.businessId) }));
 
   /** May this staff member see costs and purchases? Their own setting, else the store's. */
+  /** Staff beyond the plan's staff are paused until the owner upgrades. */
+  const planAllowsLogin = async (businessId: string, userId: string, role: string) => {
+    if (role === 'staff' && (await billing.isStaffPaused(businessId, userId))) {
+      throw new HttpError(402, 'plan_staff', 'This staff login is paused: the store’s plan has fewer staff logins. Ask the owner to upgrade in More → Plan.');
+    }
+  };
+
   const seesCost = async (businessId: string, userId: string) => {
     const p = await accounts.permissionsOf(businessId, userId);
     // The warehouse never sees cost prices or purchases.
@@ -405,22 +412,28 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
   app.post<{ Params: BizParams }>('/v1/businesses/:businessId/sync/push', { ...authed, bodyLimit: 8_000_000 }, async (req): Promise<SyncPushResponse> => {
     const role = await accounts.requireRole(uid(req), req.params.businessId);
     const { changes } = parse(syncPushBody, req.body);
-    if (!(await billing.writable(req.params.businessId))) throw new HttpError(402, 'plan_expired', 'Your ApnaGalla plan has ended. The owner can renew it in More → Plan.');
+    await planAllowsLogin(req.params.businessId, uid(req), role);
+    // The plan never refuses a bill from a phone (it may have been made offline); billing on a
+    // computer is online, so it is refused there when the plan has no web billing.
+    if (req.auth!.client === 'web' && !(await billing.allows(req.params.businessId, 'web'))) {
+      throw new HttpError(402, 'plan_feature', 'Billing on a computer comes with Dukan Pro. Upgrade in More → Plan, or use the phone app.');
+    }
     const seriesCode = await accounts.seriesCodeOf(req.params.businessId, uid(req));
     const hideCost = role === 'staff' && !(await seesCost(req.params.businessId, uid(req)));
-    const billsLeft = changes.some((c) => c.table === 'invoices') ? await billing.billsLeft(req.params.businessId) : undefined;
     const perms = role === 'staff' ? await accounts.permissionsOf(req.params.businessId, uid(req)) : null;
     const settings = await syncService.settingsData(req.params.businessId);
     const lock = { afterDays: typeof settings?.lockBillsAfterDays === 'number' ? settings.lockBillsAfterDays : null, until: typeof settings?.booksClosedUntil === 'string' ? settings.booksClosedUntil : null };
     const results = await syncService.push(
-      { businessId: req.params.businessId, userId: uid(req), role, client: req.auth!.client, seriesCode, hideCost, billsLeft, access: perms?.access ?? 'full', cancelBills: perms?.cancelBills === true, lock },
+      { businessId: req.params.businessId, userId: uid(req), role, client: req.auth!.client, seriesCode, hideCost, access: perms?.access ?? 'full', cancelBills: perms?.cancelBills === true, lock },
       changes,
     );
+    if (changes.some((c) => c.table === 'invoices')) billing.forget(req.params.businessId);
     return { results };
   });
 
   app.get<{ Params: BizParams; Querystring: { since?: string; schema?: string } }>('/v1/businesses/:businessId/sync/pull', authed, async (req) => {
     const role = await accounts.requireRole(uid(req), req.params.businessId);
+    await planAllowsLogin(req.params.businessId, uid(req), role);
     const since = Math.max(0, Number.parseInt(req.query.since ?? '0', 10) || 0);
     const schema = Number.parseInt(req.query.schema ?? '1', 10) || 1;
     const hideCost = role === 'staff' && !(await seesCost(req.params.businessId, uid(req)));
@@ -475,11 +488,14 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
     const page = await store.page(req.params.slug.toLowerCase());
     reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8');
     if (!page) return reply.status(404).send(storeNotFound());
+    if (!(await billing.allows(page.businessId, 'onlineStore'))) return reply.send(storeClosed(page.name));
     return reply.send(renderStorePage(page, req.params.slug.toLowerCase()));
   });
-  app.post<{ Params: { slug: string } }>('/v1/store/:slug/orders', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req, reply) =>
-    reply.status(201).send(await store.placeOrder(req.params.slug.toLowerCase(), parse(onlineOrderBody, req.body))),
-  );
+  app.post<{ Params: { slug: string } }>('/v1/store/:slug/orders', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req, reply) => {
+    const page = await store.page(req.params.slug.toLowerCase());
+    if (page && !(await billing.allows(page.businessId, 'onlineStore'))) throw new HttpError(404, 'not_found', 'This store is not taking orders online right now');
+    return reply.status(201).send(await store.placeOrder(req.params.slug.toLowerCase(), parse(onlineOrderBody, req.body)));
+  });
   app.get<{ Params: BizParams & { slug: string } }>('/v1/businesses/:businessId/store-slug/:slug', authed, async (req) => {
     await accounts.requireRole(uid(req), req.params.businessId, ['owner']);
     return { free: await store.slugFree(req.params.slug.toLowerCase(), req.params.businessId) };
@@ -688,7 +704,7 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
   await billing.seedPlans();
   app.get<{ Params: BizParams }>('/v1/businesses/:businessId/billing', authed, async (req) => {
     await accounts.requireRole(uid(req), req.params.businessId);
-    return { status: await billing.status(req.params.businessId), plans: await billing.listPlans() };
+    return { status: await billing.status(req.params.businessId, new Date(), uid(req)), plans: await billing.listPlans() };
   });
   app.post<{ Params: BizParams }>('/v1/businesses/:businessId/billing/quote', authed, async (req) => {
     await accounts.requireRole(uid(req), req.params.businessId, ['owner']);
@@ -719,9 +735,12 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
     await billing.createCoupon(parse(couponBody, req.body));
     return { coupons: await billing.listCoupons() };
   });
+  app.get('/v1/admin/billing/overview', adminOnly, async () => billing.overview());
   app.get<{ Params: BizParams }>('/v1/admin/stores/:businessId/billing', adminOnly, async (req) => ({ status: await billing.status(req.params.businessId) }));
-  app.post<{ Params: BizParams; Body: { planId?: string; days?: number } }>('/v1/admin/stores/:businessId/plan', adminOnly, async (req) => {
-    await billing.setPlan(uid(req), req.params.businessId, String(req.body?.planId ?? ''), Number(req.body?.days ?? 0));
+  app.post<{ Params: BizParams; Body: { planId?: string; days?: number; months?: number } }>('/v1/admin/stores/:businessId/plan', adminOnly, async (req) => {
+    const months = Number(req.body?.months ?? 0);
+    if (months && ![6, 12, 36].includes(months)) throw new HttpError(400, 'bad_request', 'Months must be 6, 12 or 36');
+    await billing.setPlan(uid(req), req.params.businessId, String(req.body?.planId ?? ''), { days: Number(req.body?.days ?? 0), months });
     return { status: await billing.status(req.params.businessId) };
   });
 

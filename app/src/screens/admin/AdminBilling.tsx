@@ -1,18 +1,19 @@
-import { IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel, IonList, IonListHeader, IonModal, IonNote, IonTitle, IonToggle, IonToolbar, useIonToast } from '@ionic/react';
-import type { PlanDto } from '@invoice/shared';
+import { IonButton, IonButtons, IonCheckbox, IonContent, IonHeader, IonItem, IonLabel, IonList, IonListHeader, IonModal, IonNote, IonTitle, IonToggle, IonToolbar, useIonToast } from '@ionic/react';
+import { FEATURE_LABEL, PLAN_FEATURES, type PlanDto, type PlanFeature } from '@invoice/shared';
 import { useEffect, useState } from 'react';
 import { MoneyField, NumberField, SelectField, TextField } from '../../components/Fields';
 import { api } from '../../lib/api';
-import { rupees } from '../../lib/format';
+import { dateIN, rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
 
 type Coupon = Awaited<ReturnType<typeof api.adminCoupons>>['coupons'][number];
 
-/** ApnaGalla team: plans (names, prices before GST, limits) and coupon / partner codes. */
+/** ApnaGalla team: plans (names, prices before GST per 6 / 12 / 36 months, limits, features), plans ending soon, and coupon / partner codes. */
 export default function AdminBilling({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const [toast] = useIonToast();
   const [plans, setPlans] = useState<PlanDto[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [overview, setOverview] = useState<Awaited<ReturnType<typeof api.adminBillingOverview>> | null>(null);
   const [code, setCode] = useState({ code: '', kind: 'pct' as 'pct' | 'amount' | 'days', value: 10, partner: '', maxUses: null as number | null });
   const fail = (e: unknown) => void toast({ message: (e as Error).message, duration: 2500, color: 'danger' });
 
@@ -20,13 +21,24 @@ export default function AdminBilling({ isOpen, onClose }: { isOpen: boolean; onC
     if (!isOpen) return;
     void api.adminPlans().then((r) => setPlans(r.plans)).catch(fail);
     void api.adminCoupons().then((r) => setCoupons(r.coupons)).catch(fail);
+    void api.adminBillingOverview().then(setOverview).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   const patch = (id: string, p: Partial<PlanDto>) => setPlans((list) => list.map((x) => (x.id === id ? { ...x, ...p } : x)));
-  const limit = (p: PlanDto, k: keyof PlanDto['limits'], label: string) => (
+  const limit = (p: PlanDto, k: 'stores' | 'staff' | 'billsPerMonth' | 'billsTotal' | 'items' | 'customers' | 'scansPerDay', label: string) => (
     <NumberField label={label} value={p.limits[k] ?? null} onChange={(n) => patch(p.id, { limits: { ...p.limits, [k]: n ?? undefined } })} min={0} helper={t('Empty = no limit')} />
   );
+  const price = (p: PlanDto, months: '6' | '12' | '36') => (
+    <MoneyField label={t('{n} months', { n: months })} value={p.prices?.[months] ?? null} onChange={(v) => patch(p.id, { prices: { ...p.prices, [months]: v ?? undefined } })} />
+  );
+  const featuresOf = (p: PlanDto): PlanFeature[] => (p.limits.features === undefined || p.limits.features === 'all' ? [...PLAN_FEATURES] : p.limits.features);
+  const toggleFeature = (p: PlanDto, f: PlanFeature, on: boolean) => {
+    const now = new Set(featuresOf(p));
+    if (on) now.add(f);
+    else now.delete(f);
+    patch(p.id, { limits: { ...p.limits, features: now.size === PLAN_FEATURES.length ? 'all' : PLAN_FEATURES.filter((x) => now.has(x)) } });
+  };
 
   return (
     <IonModal isOpen={isOpen} onDidDismiss={onClose}>
@@ -39,7 +51,35 @@ export default function AdminBilling({ isOpen, onClose }: { isOpen: boolean; onC
         </IonToolbar>
       </IonHeader>
       <IonContent className="ion-padding">
-        <p className="section-note">{t('Prices are before GST. Limits apply only when PLANS_ENFORCED is on in Railway.')}</p>
+        <p className="section-note">{t('Prices are before GST. Limits apply only when PLANS_ENFORCED is on and PLANS_LAUNCH has come (Railway).')}</p>
+        {overview && (overview.ending.length > 0 || overview.heavy.length > 0) && (
+          <IonList inset>
+            {overview.ending.length > 0 && (
+              <IonListHeader>
+                <IonLabel>{t('Plans ending in the next 7 days')}</IonLabel>
+              </IonListHeader>
+            )}
+            {overview.ending.map((e) => (
+              <IonItem key={e.businessId}>
+                <IonLabel>{e.name}</IonLabel>
+                <IonNote slot="end">
+                  {e.planId} · {dateIN(e.until.slice(0, 10))}
+                </IonNote>
+              </IonItem>
+            ))}
+            {overview.heavy.length > 0 && (
+              <IonListHeader>
+                <IonLabel>{t('Above fair use (bills in a year)')}</IonLabel>
+              </IonListHeader>
+            )}
+            {overview.heavy.map((h) => (
+              <IonItem key={h.businessId}>
+                <IonLabel>{h.name}</IonLabel>
+                <IonNote slot="end">{h.bills}</IonNote>
+              </IonItem>
+            ))}
+          </IonList>
+        )}
         {plans.map((p, i) => (
           <div key={p.id} className="admin-plan">
             <div className="field-row">
@@ -48,18 +88,37 @@ export default function AdminBilling({ isOpen, onClose }: { isOpen: boolean; onC
                 {t('On')}
               </IonToggle>
             </div>
-            <div className="field-row">
-              <MoneyField label={t('Monthly')} value={p.priceMonthly || null} onChange={(v) => patch(p.id, { priceMonthly: v ?? 0 })} />
-              <MoneyField label={t('Yearly')} value={p.priceYearly || null} onChange={(v) => patch(p.id, { priceYearly: v ?? 0 })} />
-            </div>
+            {p.id !== 'free' && (
+              <div className="field-row">
+                {price(p, '6')}
+                {price(p, '12')}
+                {price(p, '36')}
+              </div>
+            )}
             <div className="field-row">
               {limit(p, 'stores', t('Stores'))}
               {limit(p, 'staff', t('Staff'))}
+              {limit(p, 'scansPerDay', t('Bill scans a day'))}
             </div>
             <div className="field-row">
               {limit(p, 'billsPerMonth', t('Bills a month'))}
-              {limit(p, 'scansPerDay', t('Bill scans a day'))}
+              {limit(p, 'items', t('Items'))}
+              {limit(p, 'customers', t('Customers'))}
             </div>
+            <IonList lines="none">
+              {PLAN_FEATURES.map((f) => (
+                <IonItem key={f}>
+                  <IonCheckbox checked={featuresOf(p).includes(f)} onIonChange={(e) => toggleFeature(p, f, e.detail.checked)} labelPlacement="end" justify="start">
+                    {t(FEATURE_LABEL[f])}
+                  </IonCheckbox>
+                </IonItem>
+              ))}
+              <IonItem>
+                <IonToggle checked={p.limits.watermark === true} onIonChange={(e) => patch(p.id, { limits: { ...p.limits, watermark: e.detail.checked } })}>
+                  {t('ApnaGalla mark on PDFs')}
+                </IonToggle>
+              </IonItem>
+            </IonList>
             <IonButton size="small" onClick={() => void api.adminSavePlan({ ...p, sort: i }).then((r) => (setPlans(r.plans), toast({ message: t('Saved'), duration: 1200 }))).catch(fail)}>
               {t('Save plan')}
             </IonButton>

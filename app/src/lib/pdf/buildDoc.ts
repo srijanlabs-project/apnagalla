@@ -20,9 +20,13 @@ export interface PdfInput {
   bank?: BankAccount | null;
   upi?: UpiId | null;
   otherPaymentInstructions?: string;
+  /** Trial and Free plan: the ApnaGalla mark across the page and a line at the foot. */
+  madeWith?: boolean;
 }
 
 const money = (p: number) => formatPaise(p);
+/** The line at the foot of bills on the trial and Free plan. */
+export const MADE_WITH = 'Made with ApnaGalla · apnagalla.srijanlabs.in';
 const FONT_SIZES = { S: 8, M: 9, L: 10.5 } as const;
 
 /** UPI deep link; amount is pre-filled so the customer pays exactly the pending amount. */
@@ -339,9 +343,15 @@ export function buildDocDefinition(input: PdfInput, totals: InvoiceTotals): TDoc
       title: { fontSize: base + 8, bold: true, characterSpacing: 1 },
       label: { fontSize: base - 1.5, bold: true, characterSpacing: 0.6, margin: [0, 0, 0, 2] },
     },
-    watermark: doc.status === 'cancelled' ? { text: 'CANCELLED', color: '#d9480f', opacity: 0.12, bold: true } : undefined,
+    watermark:
+      doc.status === 'cancelled'
+        ? { text: 'CANCELLED', color: '#d9480f', opacity: 0.12, bold: true }
+        : input.madeWith
+          ? { text: 'ApnaGalla', color: '#3b5bdb', opacity: 0.08, bold: true }
+          : undefined,
     footer: (current: number, count: number) => {
-      const pageNo: Content = count > 1 ? { text: `Page ${current} of ${count}`, alignment: 'center', fontSize: 7, color: '#888888', margin: [0, banner ? 3 : 10, 0, 0] } : { text: '' };
+      const pageText = [count > 1 ? `Page ${current} of ${count}` : '', input.madeWith ? MADE_WITH : ''].filter(Boolean).join('   ·   ');
+      const pageNo: Content = pageText ? { text: pageText, alignment: 'center', fontSize: 7, color: '#888888', margin: [0, banner ? 3 : 10, 0, 0] } : { text: '' };
       if (!banner) return pageNo;
       const side = a5 ? 24 : 40;
       return {

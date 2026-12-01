@@ -2,6 +2,8 @@ import { HomeCardsScreen, ToCollectScreen, UrgentDeliveriesScreen } from './Home
 import DayEndGate from '../../components/DayEndGate';
 import { CAN_CREATE_INVOICES } from '../../lib/platform';
 import SyncNotices from '../../components/SyncNotices';
+import PlanLimitSheet from '../../components/PlanLimitSheet';
+import FeatureGate from '../../components/FeatureGate';
 import { IonIcon, IonLabel, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react';
 import { cubeOutline, documentTextOutline, ellipsisHorizontal, homeOutline, peopleOutline } from 'ionicons/icons';
 import { Navigate, Route } from 'react-router-dom';
@@ -100,15 +102,16 @@ export default function MainTabs() {
   return (
     <BusinessProvider>
       <SyncNotices />
+      <PlanLimitSheet />
       <IonTabs>
         <IonRouterOutlet>
           <Route path="home" element={<HomeOrDeliveries />} />
           <Route path="deliveries" element={<DeliveriesScreen />} />
-          <Route path="sale" element={CAN_CREATE_INVOICES ? <DayEndGate><SaleScreen /></DayEndGate> : <Navigate to="/tabs/invoices/new" replace />} />
+          <Route path="sale" element={CAN_CREATE_INVOICES ? <DayEndGate plan><SaleScreen /></DayEndGate> : <Navigate to="/tabs/invoices/new" replace />} />
           <Route path="message-order" element={CAN_CREATE_INVOICES ? <MessageOrderScreen /> : <Navigate to="/tabs/invoices/new" replace />} />
 
           <Route path="invoices" element={<DocListScreen kind="invoice" />} />
-          <Route path="invoices/new" element={<DayEndGate backHref="/tabs/invoices"><DocEditorScreen kind="invoice" /></DayEndGate>} />
+          <Route path="invoices/new" element={<DayEndGate plan backHref="/tabs/invoices"><DocEditorScreen kind="invoice" /></DayEndGate>} />
           <Route path="invoices/:id" element={<DocDetailScreen kind="invoice" />} />
           <Route path="invoices/:id/edit" element={<DocEditorScreen kind="invoice" />} />
           <Route path="estimates" element={<DocListScreen kind="estimate" />} />
@@ -177,9 +180,9 @@ export default function MainTabs() {
           <Route path="jobs/:id" element={<JobScreen />} />
           <Route path="reports" element={<ReportsScreen />} />
           <Route path="reports/gstr1" element={<Gstr1Screen />} />
-          <Route path="reports/gstr2b" element={<Gstr2bScreen />} />
-          <Route path="reports/tally" element={<TallyScreen />} />
-          <Route path="reports/custom/:id" element={<CustomReportScreen />} />
+          <Route path="reports/gstr2b" element={<FeatureGate feature="proReports" title={t('GSTR-2B')} backHref="/tabs/reports"><Gstr2bScreen /></FeatureGate>} />
+          <Route path="reports/tally" element={<FeatureGate feature="proReports" title={t('Tally export')} backHref="/tabs/reports"><TallyScreen /></FeatureGate>} />
+          <Route path="reports/custom/:id" element={<FeatureGate feature="proReports" title={t('Custom report')} backHref="/tabs/reports"><CustomReportScreen /></FeatureGate>} />
           <Route path="reports/:id" element={<ReportScreen />} />
 
           <Route path="more" element={<MoreScreen />} />
@@ -189,7 +192,7 @@ export default function MainTabs() {
           <Route path="more/staff" element={<EmployeesScreen />} />
           <Route path="more/deleted" element={<RecycleBinScreen />} />
           <Route path="more/full-backup" element={<FullBackupScreen />} />
-          <Route path="more/activity" element={<ActivityScreen />} />
+          <Route path="more/activity" element={<FeatureGate feature="team" title={t('Activity')} backHref="/tabs/more"><ActivityScreen /></FeatureGate>} />
           <Route path="more/staff/:id" element={<EmployeeScreen />} />
           <Route path="more/devices" element={<DevicesScreen />} />
           <Route path="more/printer" element={<PrinterScreen />} />

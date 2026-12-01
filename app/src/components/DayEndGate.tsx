@@ -1,9 +1,11 @@
 import { IonButton, IonIcon, IonSpinner } from '@ionic/react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { lockClosedOutline, syncOutline } from 'ionicons/icons';
+import { lockClosedOutline, ribbonOutline, syncOutline } from 'ionicons/icons';
 import { useState, type ReactNode } from 'react';
 import { useBusiness } from '../lib/business';
 import { billingBlocked, openingBlocked } from '../lib/dayEnd';
+import { billProblem } from '../lib/plan';
+import { usePlan } from '../lib/usePlan';
 import { todayISO } from '@invoice/shared';
 import { dateIN } from '../lib/format';
 import { t } from '../lib/i18n';
@@ -13,15 +15,33 @@ import PageShell from './PageShell';
 /**
  * Billing waits until the last business day is closed (day-end cash count), then until today's
  * day-start cash count is done. Shown in place of the counter and new-bill screens. The warehouse and accountant logins never bill, so never see it.
+ * With `plan`: also when the store's plan allows no more bills now (trial or Free plan used up).
  */
-export default function DayEndGate({ children, backHref = '/tabs/home' }: { children: ReactNode; backHref?: string }) {
-  const { actor, settings } = useBusiness();
+export default function DayEndGate({ children, backHref = '/tabs/home', plan = false }: { children: ReactNode; backHref?: string; plan?: boolean }) {
+  const { actor, settings, isOwner } = useBusiness();
   const [syncing, setSyncing] = useState(false);
+  const kept = usePlan(actor.businessId);
+  const planBlock = useLiveQuery(async () => (plan ? await billProblem(actor) : null), [actor, plan, kept]);
   const blocked = useLiveQuery(
     async () => (await billingBlocked(actor.businessId, settings)) ?? ((await openingBlocked(actor.businessId, settings)) ? ('open' as const) : false),
     [actor.businessId, settings],
   );
-  if (blocked === undefined) return null;
+  if (blocked === undefined || planBlock === undefined) return null;
+  if (planBlock)
+    return (
+      <PageShell title={t('Upgrade your plan')} backHref={backHref}>
+        <div className="day-end-gate">
+          <IonIcon icon={ribbonOutline} />
+          <h2>{t('Billing is paused')}</h2>
+          <p>{planBlock.message}</p>
+          {isOwner && (
+            <IonButton expand="block" routerLink="/tabs/more/plan">
+              {t('See plans')}
+            </IonButton>
+          )}
+        </div>
+      </PageShell>
+    );
   if (!blocked) return <>{children}</>;
   const opening = blocked === 'open';
   const pending = opening ? todayISO() : blocked.date;

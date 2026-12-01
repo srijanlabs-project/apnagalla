@@ -73,6 +73,11 @@ catch(err){m.textContent=err.message;}};
 </script></body></html>`;
 }
 
+/** The store's plan has no online store just now (it comes back when the shop renews). */
+export function storeClosed(name: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(name)}</title></head><body style="font:16px system-ui;padding:24px"><h1>${esc(name)}</h1><p>This store is closed online for now. Please call or visit the shop.</p></body></html>`;
+}
+
 export function storeNotFound(): string {
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Store not found</title></head><body style="font:16px system-ui;padding:24px"><h1>Store not found</h1><p>This store is not taking orders online.</p></body></html>';
 }

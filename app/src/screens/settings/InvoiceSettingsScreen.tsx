@@ -1,5 +1,7 @@
 import { scaleOf } from '../../lib/scale';
 import { SHOP_EXTRAS, extraOn } from '../../lib/shopExtras';
+import { FEATURE_OF_EXTRA, PlanLimitError, featureMessage, featurePlanName, hasFeature } from '../../lib/plan';
+import { usePlan } from '../../lib/usePlan';
 import { IonButton, IonChip, IonIcon, IonInput, IonLabel } from '@ionic/react';
 import { closeCircle } from 'ionicons/icons';
 import { useEffect, useState } from 'react';
@@ -64,6 +66,9 @@ const PATTERNS = [
 
 export default function InvoiceSettingsScreen() {
   const { settings, profile, actor, isOwner } = useBusiness();
+  const plan = usePlan(actor.businessId);
+  // A refused switch is drawn again so it shows off (the toggle flips itself on tap).
+  const [refused, setRefused] = useState(0);
   const { value: s, patch, setValue, save, saving } = useForm<BusinessSettings>(settings);
   const [customOpen, setCustomOpen] = useState(false);
   // "Turn on more features" in More opens this page at Shop features.
@@ -379,9 +384,26 @@ export default function InvoiceSettingsScreen() {
           disabled={ro}
         />
         <p className="section-note">{t('Turn on only what your shop uses; the rest stays out of menus, item forms and reports.')}</p>
-        {SHOP_EXTRAS.map((x) => (
-          <ToggleRow key={x.key} label={x.label()} note={x.note()} checked={extraOn(s, x.key)} onChange={(on) => patch({ extras: { ...s.extras, [x.key]: on } })} disabled={ro} />
-        ))}
+        {SHOP_EXTRAS.map((x) => {
+          // A feature the store's plan doesn't have: tagged, and switching it on asks to upgrade.
+          const need = FEATURE_OF_EXTRA[x.key];
+          const locked = !!plan && !!need && !hasFeature(plan, need) && !extraOn(s, x.key);
+          return (
+            <ToggleRow
+              key={`${x.key}-${locked ? refused : 0}`}
+              label={locked ? `${x.label()} · ${featurePlanName(need!)}` : x.label()}
+              note={x.note()}
+              checked={extraOn(s, x.key)}
+              onChange={(on) => {
+                if (on && locked) {
+                  new PlanLimitError(featureMessage(need!), need);
+                  setRefused((n) => n + 1);
+                } else patch({ extras: { ...s.extras, [x.key]: on } });
+              }}
+              disabled={ro}
+            />
+          );
+        })}
       </FormSection>
 
       <FormSection title={t('Units')}>

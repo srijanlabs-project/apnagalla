@@ -86,6 +86,8 @@ export async function putRecord<R extends { id: string; createdAt?: string }>(na
   if (actor.role !== 'owner' && actor.access === 'warehouse' && name !== 'invoices' && name !== 'estimates') throw new PermissionError(t('The warehouse login only marks deliveries'));
   const now = nowIso();
   const full = { ...record, createdAt: record.createdAt || now, businessId: actor.businessId, updatedAt: now, updatedBy: actor.userId } as R & SyncedRecord;
+  // The store's ApnaGalla plan: features it has, the trial's / Free plan's items and customers.
+  await (await import('./plan')).assertPlanAllows(name, actor, full as unknown as Record<string, unknown>);
   await db.transaction('rw', [tableOf(name), db.outbox], async () => {
     await tableOf(name).put(full);
     await enqueue(name, full.id, actor.businessId, 'upsert');
@@ -456,6 +458,8 @@ export async function saveInvoice(actor: Actor, inv: Invoice, opts: { finalize: 
 
   let next: Invoice = { ...inv, history: [...(existing?.history ?? inv.history ?? [])] };
   const finalizing = opts.finalize && next.status === 'draft';
+  // The trial's 100 bills / the Free plan's bills a month (checked before a number is taken).
+  if (finalizing) await (await import('./plan')).assertCanBill(actor, next);
   if (finalizing) next = await settleGst(actor.businessId, next);
   if (finalizing) next.lines = await (await import('./batches')).fillBatches(actor.businessId, next.lines);
   const totals = computeTotals(next);

@@ -7,6 +7,7 @@ import { db, type BusinessSettings, type Customer, type Item, type UpiId } from 
 import { t } from './i18n';
 import { blankSupplier, newPurchaseDraft, purchaseLineFromItem, savePurchase, supplierSnapshot, cancelPurchase } from './purchases';
 import { cancelInvoice, deleteRecord, newId, newInvoiceDraft, putRecord, recordPayments, saveInvoice, settingsOf, voidPayment, type Actor } from './repo';
+import { FEATURE_OF_EXTRA, currentPlan, hasFeature } from './plan';
 import { presetFor } from './shopExtras';
 import { setOpeningStock, voidStockMove } from './stock';
 
@@ -142,15 +143,22 @@ export async function seedDemo(actor: Actor, section: CatalogSection): Promise<D
     onlineStoreBefore: settings.onlineStore ?? null,
   };
 
-  // The shop's kind, its product list and the online store.
+  // The shop's kind, its product list and the online store (only what the store's plan has).
   const sections = [...new Set([...(settings.catalogSections ?? []), section])];
-  const slug = settings.onlineStore?.slug || (await freeSlug(businessId, profile?.name ?? 'my shop'));
+  const plan = await currentPlan(businessId);
+  const withStore = hasFeature(plan, 'onlineStore');
+  const extras = { ...settings.extras, ...presetFor(settings, sections).extras, ...(withStore ? { onlineStore: true } : {}) };
+  for (const [k, f] of Object.entries(FEATURE_OF_EXTRA)) {
+    const key = k as keyof typeof extras;
+    if (extras[key] && !settings.extras?.[key] && !hasFeature(plan, f)) delete extras[key];
+  }
+  const slug = withStore ? settings.onlineStore?.slug || (await freeSlug(businessId, profile?.name ?? 'my shop')) : '';
   settings = await putRecord('settings', actor, {
     ...settings,
     ...presetFor(settings, sections),
     catalogSections: sections,
-    extras: { ...settings.extras, ...presetFor(settings, sections).extras, onlineStore: true },
-    onlineStore: { ...settings.onlineStore, enabled: true, slug },
+    extras,
+    ...(withStore ? { onlineStore: { ...settings.onlineStore, enabled: true, slug } } : {}),
     demo: state,
   });
   if ((await refreshCatalog(true)) < 0 && !(await db.catalogItems.where('section').equals(section).count())) {
@@ -164,7 +172,7 @@ export async function seedDemo(actor: Actor, section: CatalogSection): Promise<D
   for (const row of pickProducts(await db.catalogItems.where('section').equals(section).toArray())) {
     const rate = demoPrice(row);
     const made = await addItemFromCatalog(actor, row, { rate, purchasePrice: Math.round(rate * 0.8), rateIncludesTax: true, defaultTaxPct: settings.defaultTaxPct, units: settings.units });
-    items.push(await putRecord('items', actor, { ...made, online: true, lowStock: 5 }));
+    items.push(await putRecord('items', actor, { ...made, online: true, lowStock: 5, sample: true }));
   }
   state.items = items.map((i) => i.id);
   state.categories = (await db.categories.where('businessId').equals(businessId).toArray()).filter((c) => !catsBefore.has(c.id)).map((c) => c.id);
@@ -191,7 +199,7 @@ export async function seedDemo(actor: Actor, section: CatalogSection): Promise<D
 
   // Customers.
   const customers: Customer[] = [];
-  for (const name of SAMPLE_CUSTOMERS) customers.push(await putRecord('customers', actor, { id: newId(), name, billingAddress: {}, openingBalance: 0 } as Customer));
+  for (const name of SAMPLE_CUSTOMERS) customers.push(await putRecord('customers', actor, { id: newId(), name, billingAddress: {}, openingBalance: 0, sample: true } as Customer));
   state.customers = customers.map((c) => c.id);
 
   // Today opened, so billing works straight away.
@@ -214,6 +222,7 @@ export async function seedDemo(actor: Actor, section: CatalogSection): Promise<D
       actor,
       {
         ...d,
+        sample: true,
         date: today,
         billTo: b.customer ? { customerId: b.customer.id, name: b.customer.name, address: {} } : d.billTo,
         lines: b.items.map((it, i) => ({ id: newId(), itemId: it.id, name: it.name, qty: 1 + (i % 2), unit: it.unit, rate: it.rate, rateIncludesTax: it.rateIncludesTax, taxPct: it.taxPct, hsn: it.hsn })),

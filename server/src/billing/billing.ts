@@ -1,15 +1,33 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { financialYearLabel, type BillingStatusDto, type PlanDto, type PlanLimits, type PlatformInvoiceDto } from '@invoice/shared';
-import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import {
+  DUKAN_FEATURES,
+  FAIR_USE_BILLS_A_YEAR,
+  PLAN_FEATURES,
+  financialYearLabel,
+  withGst,
+  type BillingStatusDto,
+  type PlanDto,
+  type PlanFeature,
+  type PlanLimits,
+  type PlatformInvoiceDto,
+} from '@invoice/shared';
+import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { DB } from '../db/client';
 import { businesses, coupons, memberships, plans, platformPayments, subscriptions } from '../db/schema';
 import { badRequest } from '../errors';
 import { audit } from '../services/audit';
 
 /**
- * ApnaGalla charging stores: plans (set by the client in the admin panel), a free trial, codes
- * (coupon, another store's referral code, a partner's code), payment by Razorpay payment link,
- * and a GST invoice for each payment. Limits apply only when PLANS_ENFORCED is on.
+ * ApnaGalla charging stores. A new store gets a 14-day trial (all features, 100 bills, 50 items,
+ * 25 customers), then the Free plan (30 bills a month), unless it pays for Dukan or Dukan Pro for
+ * 6, 12 or 36 months (prices before GST). A paid plan that ends has a few days of grace. Dukan Pro
+ * covers up to 3 stores of the same owner. Stores made before the launch get a free period from the
+ * launch day. Limits apply only when PLANS_ENFORCED is on and PLANS_LAUNCH has come.
+ *
+ * The server never refuses a bill or a record because of the plan: the phone checks before saving,
+ * so a bill made offline is never lost. The server refuses only what is online by nature: billing
+ * on the web without the feature, a paused staff login, an invite above the staff limit, and orders
+ * on a closed online store.
  */
 
 export interface BillingEnv {
@@ -17,111 +35,322 @@ export interface BillingEnv {
   RAZORPAY_KEY_SECRET?: string;
   RAZORPAY_WEBHOOK_SECRET?: string;
   PLANS_ENFORCED: boolean;
+  /** YYYY-MM-DD: limits start on this day; stores made before it get EXISTING_SHOP_DAYS free. */
+  PLANS_LAUNCH?: string;
+  EXISTING_SHOP_DAYS: number;
   TRIAL_DAYS: number;
   GRACE_DAYS: number;
   REFERRAL_DISCOUNT_PCT: number;
   APNAGALLA_LEGAL_NAME: string;
   APNAGALLA_GSTIN?: string;
   APNAGALLA_ADDRESS: string;
+  APNAGALLA_UPI_ID?: string;
+  APNAGALLA_SUPPORT_PHONE?: string;
   PLAN_SAC: string;
   PUBLIC_URL: string;
 }
 
 const DAY = 86_400_000;
 const GST_PCT = 18;
+const IST = 330 * 60_000;
 
-/** Placeholder plans until the client sets theirs in the admin panel. */
-const SEED: (PlanDto & { sort: number })[] = [
-  { id: 'free', name: 'Free', priceMonthly: 0, priceYearly: 0, limits: { stores: 1, staff: 1, billsPerMonth: 300, scansPerDay: 5 }, active: true, sort: 0 },
-  { id: 'basic', name: 'Basic', priceMonthly: 29900, priceYearly: 299900, limits: { stores: 1, staff: 3, scansPerDay: 30 }, active: true, sort: 1 },
-  { id: 'pro', name: 'Pro', priceMonthly: 59900, priceYearly: 599900, limits: { stores: 3, staff: 10, scansPerDay: 100 }, active: true, sort: 2 },
+/** The trial of a new store. */
+export const TRIAL_LIMITS: PlanLimits = { stores: 1, staff: 1, billsTotal: 100, items: 50, customers: 25, scansPerDay: 30, features: 'all', watermark: true };
+/** Stores made before the launch: everything, no counts, until their free period ends. */
+export const EXISTING_LIMITS: PlanLimits = { stores: 3, staff: 5, scansPerDay: 100, features: 'all', watermark: false };
+
+/** The plans (prices before GST, paise); the admin page can change them. */
+export const SEED: (PlanDto & { sort: number })[] = [
+  { id: 'free', name: 'Free', priceMonthly: 0, priceYearly: 0, prices: {}, limits: { stores: 1, staff: 0, billsPerMonth: 30, items: 50, customers: 25, scansPerDay: 5, features: [], watermark: true }, active: true, sort: 0 },
+  {
+    id: 'dukan',
+    name: 'Dukan',
+    priceMonthly: 16_667,
+    priceYearly: 200_000,
+    prices: { '6': 110_000, '12': 200_000, '36': 500_000 },
+    limits: { stores: 1, staff: 1, scansPerDay: 30, features: DUKAN_FEATURES, watermark: false },
+    active: true,
+    sort: 1,
+  },
+  {
+    id: 'pro',
+    name: 'Dukan Pro',
+    priceMonthly: 20_833,
+    priceYearly: 250_000,
+    prices: { '6': 140_000, '12': 250_000, '36': 650_000 },
+    limits: { stores: 3, staff: 5, scansPerDay: 100, features: 'all', watermark: false },
+    active: true,
+    sort: 2,
+  },
 ];
+
+export const featuresOf = (l: PlanLimits): PlanFeature[] => (l.features === undefined || l.features === 'all' ? [...PLAN_FEATURES] : l.features.filter((f) => (PLAN_FEATURES as readonly string[]).includes(f)));
+const isPaidPlan = (p: PlanDto | undefined) => !!p && p.id !== 'free' && (p.priceMonthly > 0 || Object.values(p.prices ?? {}).some((v) => (v ?? 0) > 0));
 
 /** A store's own referral code: other stores enter it to get a discount. */
 export const referralCodeOf = (businessId: string) => `AG${businessId.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
 
+function addMonths(from: Date, period: string): Date {
+  const end = new Date(from);
+  if (period === 'year') end.setFullYear(end.getFullYear() + 1);
+  else if (period === 'month') end.setMonth(end.getMonth() + 1);
+  else end.setMonth(end.getMonth() + Number(period));
+  return end;
+}
+
+const periodLabel = (period: string) => (period === 'year' ? '12 months' : period === 'month' ? '1 month' : `${period} months`);
+
 export class BillingService {
+  private cache = new Map<string, { at: number; value: BillingStatusDto }>();
+
   constructor(
     private readonly db: DB,
     private readonly env: BillingEnv,
   ) {}
 
+  /** Limits apply: switched on, and the launch day has come. */
+  enforced(now = new Date()): boolean {
+    const launch = this.launch();
+    return this.env.PLANS_ENFORCED && !!launch && now >= launch;
+  }
+
+  private launch(): Date | null {
+    const l = this.env.PLANS_LAUNCH;
+    return l && /^\d{4}-\d{2}-\d{2}$/.test(l) ? new Date(`${l}T00:00:00+05:30`) : null;
+  }
+
+  /** The plans as they first were, and the move from the older Free / Basic / Pro once. */
   async seedPlans(): Promise<void> {
-    const [row] = await this.db.select({ n: sql<number>`count(*)::int` }).from(plans);
-    if (Number(row?.n ?? 0) === 0) await this.db.insert(plans).values(SEED.map((p) => ({ ...p, limits: p.limits as Record<string, unknown> }))).onConflictDoNothing();
+    const [dukan] = await this.db.select({ id: plans.id }).from(plans).where(eq(plans.id, 'dukan')).limit(1);
+    if (dukan) return;
+    for (const p of SEED) await this.upsertPlan(p);
+    await this.db.update(plans).set({ active: false }).where(eq(plans.id, 'basic'));
+    await this.db.update(subscriptions).set({ planId: 'dukan' }).where(eq(subscriptions.planId, 'basic'));
   }
 
   async listPlans(all = false): Promise<PlanDto[]> {
     const rows = await this.db.select().from(plans).orderBy(asc(plans.sort));
-    return rows.filter((p) => all || p.active).map((p) => ({ id: p.id, name: p.name, priceMonthly: p.priceMonthly, priceYearly: p.priceYearly, limits: p.limits as PlanLimits, active: p.active }));
+    return rows
+      .filter((p) => all || p.active)
+      .map((p) => ({ id: p.id, name: p.name, priceMonthly: p.priceMonthly, priceYearly: p.priceYearly, prices: (p.prices ?? {}) as Record<string, number>, limits: p.limits as PlanLimits, active: p.active }));
   }
 
   async upsertPlan(p: PlanDto & { sort?: number }): Promise<void> {
+    const values = { name: p.name, priceMonthly: p.priceMonthly, priceYearly: p.priceYearly, prices: (p.prices ?? {}) as Record<string, number>, limits: p.limits as Record<string, unknown>, active: p.active };
     await this.db
       .insert(plans)
-      .values({ ...p, limits: p.limits as Record<string, unknown>, sort: p.sort ?? 0 })
-      .onConflictDoUpdate({ target: plans.id, set: { name: p.name, priceMonthly: p.priceMonthly, priceYearly: p.priceYearly, limits: p.limits as Record<string, unknown>, active: p.active } });
+      .values({ id: p.id, ...values, sort: p.sort ?? 0 })
+      .onConflictDoUpdate({ target: plans.id, set: { ...values, ...(p.sort != null ? { sort: p.sort } : {}) } });
+    this.cache.clear();
   }
 
-  /** The store's subscription row (made on first look: a trial of the top plan). */
+  /** The store's subscription row (made on first look). */
   private async sub(businessId: string) {
     const [row] = await this.db.select().from(subscriptions).where(eq(subscriptions.businessId, businessId)).limit(1);
     if (row) return row;
-    const [biz] = await this.db.select({ createdAt: businesses.createdAt }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
-    const top = (await this.listPlans()).filter((p) => p.priceMonthly > 0).pop();
-    const start = biz?.createdAt ?? new Date();
-    const [made] = await this.db
-      .insert(subscriptions)
-      .values({ businessId, planId: top?.id ?? 'free', trialEnd: new Date(start.getTime() + this.env.TRIAL_DAYS * DAY) })
-      .onConflictDoNothing()
-      .returning();
+    const [made] = await this.db.insert(subscriptions).values({ businessId, planId: 'free' }).onConflictDoNothing().returning();
     return made ?? (await this.db.select().from(subscriptions).where(eq(subscriptions.businessId, businessId)).limit(1))[0]!;
   }
 
-  async status(businessId: string, now = new Date()): Promise<BillingStatusDto> {
+  private async ownerOf(businessId: string): Promise<string | null> {
+    const [m] = await this.db
+      .select({ userId: memberships.userId })
+      .from(memberships)
+      .where(and(eq(memberships.businessId, businessId), eq(memberships.role, 'owner'), isNull(memberships.removedAt)))
+      .limit(1);
+    return m?.userId ?? null;
+  }
+
+  /** The owner's stores, oldest first. */
+  private async storesOfOwner(userId: string) {
+    return this.db
+      .select({ id: businesses.id, name: businesses.name, createdAt: businesses.createdAt })
+      .from(memberships)
+      .innerJoin(businesses, eq(businesses.id, memberships.businessId))
+      .where(and(eq(memberships.userId, userId), eq(memberships.role, 'owner'), isNull(memberships.removedAt)))
+      .orderBy(asc(businesses.createdAt));
+  }
+
+  /** The trial this store gets (none for an owner's second store: Dukan Pro covers more stores). */
+  private async trialOf(businessId: string, createdAt: Date): Promise<{ end: Date; limits: PlanLimits } | null> {
+    const launch = this.launch();
+    if (launch && createdAt < launch) return { end: new Date(launch.getTime() + this.env.EXISTING_SHOP_DAYS * DAY), limits: EXISTING_LIMITS };
+    const owner = await this.ownerOf(businessId);
+    if (owner) {
+      const later = (await this.storesOfOwner(owner)).filter((s) => !launch || s.createdAt >= launch);
+      if (later.length && later[0]!.id !== businessId) return null;
+    }
+    return { end: new Date(createdAt.getTime() + this.env.TRIAL_DAYS * DAY), limits: TRIAL_LIMITS };
+  }
+
+  /** Dukan Pro paid on another store of the same owner covers this one (up to its stores). */
+  private async coverOf(businessId: string, now: Date, all: PlanDto[]): Promise<{ until: Date; name: string; plan: PlanDto } | null> {
+    const owner = await this.ownerOf(businessId);
+    if (!owner) return null;
+    const stores = await this.storesOfOwner(owner);
+    if (stores.length < 2) return null;
+    const subs = await this.db.select().from(subscriptions).where(sql`${subscriptions.businessId} in (${sql.join(stores.map((s) => sql`${s.id}`), sql`, `)})`);
+    const activeOf = (id: string) => subs.find((s) => s.businessId === id && s.periodEnd && s.periodEnd > now);
+    for (const host of stores) {
+      const s = activeOf(host.id);
+      const plan = s && all.find((p) => p.id === s.planId);
+      const n = (plan?.limits.stores ?? 1) - 1;
+      if (!s || !plan || host.id === businessId || n <= 0) continue;
+      const covered = stores.filter((x) => x.id !== host.id && !activeOf(x.id)).slice(0, n);
+      if (covered.some((x) => x.id === businessId)) return { until: s.periodEnd!, name: host.name, plan };
+    }
+    return null;
+  }
+
+  /** Saved bills that count (cancelled ones too; sample shop bills never), since `from` (IST date). */
+  async billsSince(businessId: string, from: string | null): Promise<number> {
+    const rows = await this.db.execute<{ n: number }>(
+      sql`select count(*)::int as n from sync_records where business_id = ${businessId} and table_name = 'invoices' and deleted = false
+          and data->>'status' in ('saved', 'cancelled') and coalesce(data->>'sample', 'false') <> 'true'
+          ${from ? sql`and data->>'date' >= ${from}` : sql``}`,
+    );
+    return Number(rows.rows[0]?.n ?? 0);
+  }
+
+  async status(businessId: string, now = new Date(), userId?: string): Promise<BillingStatusDto> {
+    // Worked out at most every 30 s per store (sync asks often); a test's other "now" is never cached.
+    const live = Math.abs(now.getTime() - Date.now()) < 1000;
+    const hit = live ? this.cache.get(businessId) : undefined;
+    let base = hit && Date.now() - hit.at < 30_000 ? hit.value : undefined;
+    if (!base) {
+      base = await this.work(businessId, now);
+      if (live) this.cache.set(businessId, { at: Date.now(), value: base });
+    }
+    if (!userId) return base;
+    return { ...base, staffPaused: await this.staffPaused(businessId, userId, base) };
+  }
+
+  private async work(businessId: string, now: Date): Promise<BillingStatusDto> {
     const s = await this.sub(businessId);
     const all = await this.listPlans(true);
-    const plan = all.find((p) => p.id === s.planId) ?? all[0]!;
-    const free = all.find((p) => p.priceMonthly === 0);
-    let state: BillingStatusDto['state'];
+    const free = all.find((p) => p.id === 'free') ?? SEED[0]!;
+    const [biz] = await this.db.select({ createdAt: businesses.createdAt }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
+    const paid = s.periodEnd ? all.find((p) => p.id === s.planId) : undefined;
+    const graceEnd = s.periodEnd ? new Date(s.periodEnd.getTime() + this.env.GRACE_DAYS * DAY) : null;
+    const month = new Date(now.getTime() + IST).toISOString().slice(0, 7);
+
+    let state: BillingStatusDto['state'] = 'free';
+    let plan: PlanDto = free;
+    let limits = free.limits;
     let until: Date | null = null;
-    if (s.periodEnd && s.periodEnd > now) {
+    let coveredBy: string | null = null;
+    let billsUsed: number;
+    const cover = paid && s.periodEnd! > now ? null : await this.coverOf(businessId, now, all);
+    if (paid && isPaidPlan(paid) && s.periodEnd! > now) {
       state = 'active';
+      plan = paid;
+      limits = paid.limits;
       until = s.periodEnd;
-    } else if (s.trialEnd && s.trialEnd > now && !s.periodEnd) {
-      state = 'trial';
-      until = s.trialEnd;
-    } else {
-      const ended = s.periodEnd ?? s.trialEnd ?? now;
-      const graceEnd = new Date(ended.getTime() + this.env.GRACE_DAYS * DAY);
-      if (plan.priceMonthly > 0 && graceEnd > now) {
-        state = 'grace';
-        until = graceEnd;
-      } else state = plan.priceMonthly > 0 ? 'expired' : 'free';
+    } else if (cover) {
+      state = 'active';
+      plan = cover.plan;
+      limits = cover.plan.limits;
+      until = cover.until;
+      coveredBy = cover.name;
+    } else if (paid && isPaidPlan(paid) && graceEnd! > now) {
+      state = 'grace';
+      plan = paid;
+      limits = paid.limits;
+      until = graceEnd;
+    } else if (!s.periodEnd && biz) {
+      const trial = await this.trialOf(businessId, biz.createdAt);
+      const used = trial?.limits.billsTotal != null ? await this.billsSince(businessId, null) : 0;
+      if (trial && trial.end > now && (trial.limits.billsTotal == null || used < trial.limits.billsTotal)) {
+        state = 'trial';
+        plan = all.find((p) => p.id === 'pro') ?? SEED[2]!;
+        limits = trial.limits;
+        until = trial.end;
+      }
     }
-    // After the trial / grace, the store is on the free plan's limits.
-    const effective = state === 'expired' && free ? free : plan;
+    if (state === 'trial' && limits.billsTotal != null) billsUsed = await this.billsSince(businessId, null);
+    else if (state === 'free') billsUsed = await this.billsSince(businessId, `${month}-01`);
+    else billsUsed = await this.billsSince(businessId, new Date(now.getTime() + IST - 365 * DAY).toISOString().slice(0, 10));
+
     return {
       planId: plan.id,
       planName: plan.name,
       state,
       until: until?.toISOString() ?? null,
       daysLeft: until ? Math.max(0, Math.ceil((until.getTime() - now.getTime()) / DAY)) : null,
-      limits: effective.limits,
-      enforced: this.env.PLANS_ENFORCED,
+      limits,
+      features: featuresOf(limits),
+      billsUsed,
+      enforced: this.enforced(now),
       referralCode: referralCodeOf(businessId),
       canPay: !!(this.env.RAZORPAY_KEY_ID && this.env.RAZORPAY_KEY_SECRET),
+      serverTime: now.toISOString(),
+      graceDays: this.env.GRACE_DAYS,
+      after: state !== 'free' ? { planId: free.id, planName: free.name, limits: free.limits, features: featuresOf(free.limits) } : null,
+      coveredBy,
+      payUpi: this.env.APNAGALLA_UPI_ID ?? null,
+      supportPhone: this.env.APNAGALLA_SUPPORT_PHONE ?? null,
     };
   }
 
-  /** Price for a plan and period after a code; codes are checked, never trusted from the phone. */
-  async quote(businessId: string, planId: string, period: 'month' | 'year', code?: string | null): Promise<{ amount: number; gst: number; total: number; code: string | null; extraDays: number; note: string | null }> {
-    const plan = (await this.listPlans()).find((p) => p.id === planId);
-    if (!plan || plan.priceMonthly <= 0) throw badRequest('plan', 'Pick a paid plan');
-    let amount = period === 'year' ? plan.priceYearly || plan.priceMonthly * 12 : plan.priceMonthly;
+  /** Staff beyond the plan's staff (the latest to join first) can't use the store until it upgrades. */
+  private async staffPaused(businessId: string, userId: string, st: BillingStatusDto): Promise<boolean> {
+    if (!st.enforced || st.limits.staff == null) return false;
+    const staff = await this.db
+      .select({ userId: memberships.userId })
+      .from(memberships)
+      .where(and(eq(memberships.businessId, businessId), eq(memberships.role, 'staff'), isNull(memberships.removedAt)))
+      .orderBy(asc(memberships.createdAt));
+    const at = staff.findIndex((m) => m.userId === userId);
+    return at >= 0 && at >= st.limits.staff;
+  }
+
+  /** New bills or records arrived: count again next time. */
+  forget(businessId: string): void {
+    this.cache.delete(businessId);
+  }
+
+  async isStaffPaused(businessId: string, userId: string): Promise<boolean> {
+    return (await this.status(businessId, new Date(), userId)).staffPaused === true;
+  }
+
+  /** The store has this feature (always true while limits are off). */
+  async allows(businessId: string, feature: PlanFeature): Promise<boolean> {
+    const st = await this.status(businessId);
+    return !st.enforced || (st.features ?? []).includes(feature);
+  }
+
+  /** Price for a plan and period after a code (and the unused days of a smaller plan); codes are checked, never trusted from the phone. */
+  async quote(
+    businessId: string,
+    planId: string,
+    period: string,
+    code?: string | null,
+  ): Promise<{ amount: number; gst: number; total: number; code: string | null; extraDays: number; note: string | null; credit: number }> {
+    const all = await this.listPlans();
+    const plan = all.find((p) => p.id === planId);
+    if (!plan || !isPaidPlan(plan)) throw badRequest('plan', 'Pick a paid plan');
+    // Plans with prices per period are sold only for those; older plans by month or year.
+    const byPeriod = Object.keys(plan.prices ?? {}).length > 0;
+    let amount = byPeriod ? (plan.prices?.[period] ?? 0) : period === 'year' ? plan.priceYearly || plan.priceMonthly * 12 : period === 'month' ? plan.priceMonthly : 0;
+    if (!amount) throw badRequest('period', 'This plan is not sold for that period');
     let extraDays = 0;
     let used: string | null = null;
-    let note: string | null = null;
+    const notes: string[] = [];
+
+    // Moving up mid-period: the unused days of the current plan come off; moving down waits for the end.
+    let credit = 0;
+    const now = await this.status(businessId);
+    if (now.state === 'active' && !now.coveredBy && now.planId !== planId) {
+      const current = all.find((p) => p.id === now.planId);
+      const yearOf = (p: PlanDto | undefined) => p?.prices?.['12'] ?? p?.priceYearly ?? 0;
+      if (current && yearOf(current) > yearOf(plan)) throw badRequest('downgrade', `You can move to ${plan.name} when your ${current.name} plan ends.`);
+      if (current) {
+        credit = Math.min(amount, Math.round((yearOf(current) / 365) * (now.daysLeft ?? 0)));
+        amount -= credit;
+        if (credit) notes.push(`Unused ${current.name} days`);
+      }
+    }
+
     const c = code?.trim().toUpperCase();
     if (c) {
       const [coupon] = await this.db.select().from(coupons).where(eq(coupons.code, c)).limit(1);
@@ -131,7 +360,7 @@ export class BillingService {
         else if (coupon.kind === 'amount') amount = Math.max(0, amount - coupon.value);
         else extraDays = coupon.value;
         used = c;
-        note = coupon.kind === 'days' ? `${coupon.value} extra days` : `Code ${c}`;
+        notes.push(coupon.kind === 'days' ? `${coupon.value} extra days` : `Code ${c}`);
       } else if (/^AG[0-9A-F]{6}$/.test(c) && c !== referralCodeOf(businessId)) {
         const referrer = await this.db
           .select({ id: businesses.id })
@@ -141,15 +370,15 @@ export class BillingService {
         if (!referrer.length) throw badRequest('code', 'This code is not valid');
         amount = Math.round(amount * (1 - this.env.REFERRAL_DISCOUNT_PCT / 100));
         used = c;
-        note = `Referral ${c}`;
+        notes.push(`Referral ${c}`);
       } else throw badRequest('code', 'This code is not valid');
     }
-    const gst = Math.round((amount * GST_PCT) / 100);
-    return { amount, gst, total: amount + gst, code: used, extraDays, note };
+    const g = withGst(amount, GST_PCT);
+    return { ...g, code: used, extraDays, note: notes.join(' · ') || null, credit };
   }
 
   /** A Razorpay payment link for the plan; the webhook extends the plan when it is paid. */
-  async createPaymentLink(businessId: string, userId: string, planId: string, period: 'month' | 'year', code?: string | null): Promise<{ url: string }> {
+  async createPaymentLink(businessId: string, userId: string, planId: string, period: string, code?: string | null): Promise<{ url: string }> {
     if (!this.env.RAZORPAY_KEY_ID || !this.env.RAZORPAY_KEY_SECRET) throw badRequest('billing_off', 'Online payment is not set up yet. Please contact ApnaGalla.');
     const q = await this.quote(businessId, planId, period, code);
     const [biz] = await this.db.select({ name: businesses.name }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
@@ -160,7 +389,7 @@ export class BillingService {
       body: JSON.stringify({
         amount: q.total,
         currency: 'INR',
-        description: `ApnaGalla ${planId} (${period}) — ${biz?.name ?? ''}`.slice(0, 2048),
+        description: `ApnaGalla ${planId} (${periodLabel(period)}) — ${biz?.name ?? ''}`.slice(0, 2048),
         reference_id: payment!.id,
         notes: { businessId, paymentId: payment!.id, planId, period, userId },
         reminder_enable: true,
@@ -192,12 +421,13 @@ export class BillingService {
     await this.db.transaction(async (tx) => {
       const [p] = await tx.select().from(platformPayments).where(eq(platformPayments.linkId, linkId)).for('update').limit(1);
       if (!p || p.status === 'paid') return;
-      const fy = financialYearLabel(new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10));
+      const fy = financialYearLabel(new Date(now.getTime() + IST).toISOString().slice(0, 10));
       const [count] = await tx.select({ n: sql<number>`count(*)::int` }).from(platformPayments).where(and(isNotNull(platformPayments.invoiceNo), sql`${platformPayments.invoiceNo} like ${`AG/${fy}/%`}`));
       const invoiceNo = `AG/${fy}/${String(Number(count?.n ?? 0) + 1).padStart(5, '0')}`;
       await tx.update(platformPayments).set({ status: 'paid', paidAt: now, invoiceNo }).where(eq(platformPayments.id, p.id));
       const [s] = await tx.select().from(subscriptions).where(eq(subscriptions.businessId, p.businessId)).limit(1);
-      const from = s?.periodEnd && s.periodEnd > now ? s.periodEnd : now;
+      // Renewing the same plan adds to its end; moving up starts now (the unused days came off the price).
+      const from = s?.periodEnd && s.periodEnd > now && s.planId === p.planId ? s.periodEnd : now;
       let extra = 0;
       if (p.code) {
         const [c] = await tx.select().from(coupons).where(eq(coupons.code, p.code)).limit(1);
@@ -206,9 +436,7 @@ export class BillingService {
           if (c.kind === 'days') extra = c.value;
         }
       }
-      const end = new Date(from);
-      if (p.period === 'year') end.setFullYear(end.getFullYear() + 1);
-      else end.setMonth(end.getMonth() + 1);
+      const end = addMonths(from, p.period);
       end.setTime(end.getTime() + extra * DAY);
       const [partner] = p.code ? await tx.select({ partner: coupons.partner }).from(coupons).where(eq(coupons.code, p.code)).limit(1) : [];
       await tx
@@ -217,6 +445,7 @@ export class BillingService {
         .onConflictDoUpdate({ target: subscriptions.businessId, set: { planId: p.planId, periodEnd: end, updatedAt: now, ...(partner?.partner ? { partnerCode: partner.partner } : {}) } });
       await audit(tx as unknown as DB, { businessId: p.businessId, actorUserId: null, action: 'billing.paid', detail: { planId: p.planId, period: p.period, total: p.total, invoiceNo } });
     });
+    this.cache.clear();
   }
 
   /** The store's paid invoices from ApnaGalla, with what the GST invoice needs. */
@@ -248,48 +477,61 @@ export class BillingService {
     return (await this.db.select().from(coupons).orderBy(desc(coupons.createdAt))).map((c) => ({ ...c, validTo: c.validTo?.toISOString() ?? null, createdAt: c.createdAt.toISOString() }));
   }
 
-  /** Admin: put a store on a plan until a date (e.g. paid by cash or bank transfer). */
-  async setPlan(adminId: string, businessId: string, planId: string, days: number): Promise<void> {
-    await this.sub(businessId);
-    const end = new Date(Date.now() + days * DAY);
-    await this.db.update(subscriptions).set({ planId, periodEnd: days > 0 ? end : null, updatedAt: new Date() }).where(eq(subscriptions.businessId, businessId));
-    await audit(this.db, { businessId, actorUserId: adminId, action: 'billing.set_by_admin', detail: { planId, days } });
+  /**
+   * Admin: put a store on a plan (paid by UPI, cash or bank transfer). `months` adds to the end of the
+   * same plan still running; `days` sets the end that many days from now (0 = no paid plan).
+   */
+  async setPlan(adminId: string, businessId: string, planId: string, opts: { days?: number; months?: number }): Promise<void> {
+    const s = await this.sub(businessId);
+    if (!(await this.listPlans(true)).some((p) => p.id === planId)) throw badRequest('plan', 'No such plan');
+    const now = new Date();
+    let end: Date | null;
+    if (planId === 'free') end = now; // on Free from now: ends a trial too (a store that had a paid period gets no new trial)
+    else if (opts.months) end = addMonths(s.periodEnd && s.periodEnd > now && s.planId === planId ? s.periodEnd : now, String(opts.months));
+    else end = (opts.days ?? 0) > 0 ? new Date(now.getTime() + opts.days! * DAY) : null;
+    await this.db.update(subscriptions).set({ planId, periodEnd: end, updatedAt: now }).where(eq(subscriptions.businessId, businessId));
+    this.cache.clear();
+    await audit(this.db, { businessId, actorUserId: adminId, action: 'billing.set_by_admin', detail: { planId, ...opts } });
+  }
+
+  /** Admin: paid plans ending in the next week, and paid stores above fair use. */
+  async overview(now = new Date()): Promise<{ ending: { businessId: string; name: string; planId: string; until: string }[]; heavy: { businessId: string; name: string; bills: number }[] }> {
+    const soon = new Date(now.getTime() + 7 * DAY);
+    const ending = await this.db
+      .select({ businessId: subscriptions.businessId, name: businesses.name, planId: subscriptions.planId, until: subscriptions.periodEnd })
+      .from(subscriptions)
+      .innerJoin(businesses, eq(businesses.id, subscriptions.businessId))
+      .where(and(isNotNull(subscriptions.periodEnd), sql`${subscriptions.periodEnd} > ${now}`, sql`${subscriptions.periodEnd} <= ${soon}`))
+      .orderBy(asc(subscriptions.periodEnd));
+    const from = new Date(now.getTime() + IST - 365 * DAY).toISOString().slice(0, 10);
+    const heavy = await this.db.execute<{ business_id: string; name: string; bills: number }>(
+      sql`select r.business_id, b.name, count(*)::int as bills from sync_records r join businesses b on b.id = r.business_id
+          where r.table_name = 'invoices' and r.deleted = false and r.data->>'status' in ('saved', 'cancelled') and r.data->>'date' >= ${from}
+          group by r.business_id, b.name having count(*) > ${FAIR_USE_BILLS_A_YEAR} order by bills desc limit 50`,
+    );
+    return {
+      ending: ending.map((e) => ({ businessId: e.businessId, name: e.name, planId: e.planId, until: e.until!.toISOString() })),
+      heavy: heavy.rows.map((h) => ({ businessId: h.business_id, name: h.name, bills: Number(h.bills) })),
+    };
   }
 
   /* ---------- limits (only when enforced) ---------- */
 
   async checkStaff(businessId: string): Promise<void> {
-    if (!this.env.PLANS_ENFORCED) return;
-    const { limits } = await this.status(businessId);
-    if (!limits.staff) return;
+    const st = await this.status(businessId);
+    if (!st.enforced || st.limits.staff == null) return;
     const [row] = await this.db
       .select({ n: sql<number>`count(*)::int` })
       .from(memberships)
-      .where(and(eq(memberships.businessId, businessId), eq(memberships.role, 'staff'), sql`${memberships.removedAt} is null`));
-    if (Number(row?.n ?? 0) >= limits.staff) throw badRequest('plan_limit', `Your plan allows ${limits.staff} staff. Upgrade the plan to add more.`);
+      .where(and(eq(memberships.businessId, businessId), eq(memberships.role, 'staff'), isNull(memberships.removedAt)));
+    if (Number(row?.n ?? 0) >= st.limits.staff) {
+      throw badRequest('plan_limit', st.limits.staff === 0 ? 'Staff logins come with Dukan and Dukan Pro. Upgrade in More → Plan.' : `Your plan allows ${st.limits.staff} staff. Upgrade to Dukan Pro to add more.`);
+    }
   }
 
   async scansPerDay(businessId: string, fallback: number): Promise<number> {
-    if (!this.env.PLANS_ENFORCED) return fallback;
-    return Math.min(fallback, (await this.status(businessId)).limits.scansPerDay ?? fallback);
-  }
-
-  /** Plan limit: saved bills the store may still add this month (undefined = no limit). */
-  async billsLeft(businessId: string, now = new Date()): Promise<number | undefined> {
-    if (!this.env.PLANS_ENFORCED) return undefined;
-    const limit = (await this.status(businessId, now)).limits.billsPerMonth;
-    if (!limit) return undefined;
-    const month = new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 7);
-    const rows = await this.db.execute<{ n: number }>(
-      sql`select count(*)::int as n from sync_records where business_id = ${businessId} and table_name = 'invoices' and deleted = false and data->>'status' = 'saved' and data->>'date' like ${`${month}%`}`,
-    );
-    return Math.max(0, limit - Number(rows.rows[0]?.n ?? 0));
-  }
-
-  /** Expired plan with limits on: saving new work is stopped until it is paid (data stays readable). */
-  async writable(businessId: string): Promise<boolean> {
-    if (!this.env.PLANS_ENFORCED) return true;
-    const s = await this.status(businessId);
-    return s.state !== 'expired' || (s.limits.billsPerMonth ?? 1) > 0;
+    const st = await this.status(businessId);
+    if (!st.enforced) return fallback;
+    return Math.min(fallback, st.limits.scansPerDay ?? fallback);
   }
 }

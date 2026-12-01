@@ -15,6 +15,8 @@ export interface SyncedRecord {
   updatedAt: string;
   updatedBy: string;
   deleted?: boolean;
+  /** Made by "Try with a sample shop": never counts toward a plan's limits. */
+  sample?: boolean;
 }
 
 export interface Address {

@@ -22,7 +22,7 @@ import AdminCatalog from './AdminCatalog';
 import AdminCrashes from './AdminCrashes';
 import { formatIndianMobile, type AdminStoreDto, type AuditEntryDto } from '@invoice/shared';
 import { useCallback, useEffect, useState } from 'react';
-import { TextField } from '../../components/Fields';
+import { SelectField, TextField } from '../../components/Fields';
 import { api, errorMessage } from '../../lib/api';
 import { t } from '../../lib/i18n';
 
@@ -37,7 +37,7 @@ export default function AdminScreen() {
   const [catalog, setCatalog] = useState(false);
   const [crashes, setCrashes] = useState(false);
   const [planFor, setPlanFor] = useState<AdminStoreDto | null>(null);
-  const [planForm, setPlanForm] = useState({ planId: 'basic', days: 30 });
+  const [planForm, setPlanForm] = useState({ planId: 'dukan', months: 12, days: 30 });
   const [toast] = useIonToast();
   const [alert] = useIonAlert();
   const [q, setQ] = useState('');
@@ -167,15 +167,37 @@ export default function AdminScreen() {
         <IonModal isOpen={!!planFor} onDidDismiss={() => setPlanFor(null)} initialBreakpoint={0.6} breakpoints={[0, 0.6, 1]}>
           <IonContent className="ion-padding">
             <h2>{planFor?.name}</h2>
-            <p className="section-note">{t('For a store that paid another way (cash, bank). 0 days ends the paid period.')}</p>
-            <TextField label={t('Plan id (free, basic, pro…)')} value={planForm.planId} onChange={(planId) => setPlanForm((f) => ({ ...f, planId: planId.trim().toLowerCase() }))} />
-            <TextField label={t('Days from today')} inputmode="numeric" value={String(planForm.days)} onChange={(d) => setPlanForm((f) => ({ ...f, days: Number(d.replace(/\D/g, '')) || 0 }))} />
+            <p className="section-note">{t('For a store that paid by UPI, cash or bank. Months add to the end of the same plan if it is still running; days count from today (0 days ends the paid period).')}</p>
+            <SelectField
+              label={t('Plan')}
+              value={planForm.planId}
+              options={[
+                { value: 'dukan', label: t('Dukan') },
+                { value: 'pro', label: t('Dukan Pro') },
+                { value: 'free', label: t('Free') },
+              ]}
+              onChange={(planId) => setPlanForm((f) => ({ ...f, planId }))}
+            />
+            <SelectField
+              label={t('Paid for')}
+              value={String(planForm.months)}
+              options={[
+                { value: '6', label: t('6 months') },
+                { value: '12', label: t('12 months') },
+                { value: '36', label: t('36 months') },
+                { value: '0', label: t('Days from today') },
+              ]}
+              onChange={(m) => setPlanForm((f) => ({ ...f, months: Number(m) }))}
+            />
+            {planForm.months === 0 && (
+              <TextField label={t('Days from today')} inputmode="numeric" value={String(planForm.days)} onChange={(d) => setPlanForm((f) => ({ ...f, days: Number(d.replace(/\D/g, '')) || 0 }))} />
+            )}
             <IonButton
               expand="block"
               disabled={!planForm.planId}
               onClick={() =>
                 void api
-                  .adminSetStorePlan(planFor!.id, planForm.planId, planForm.days)
+                  .adminSetStorePlan(planFor!.id, planForm.planId, planForm.months ? { months: planForm.months } : { days: planForm.days })
                   .then((r) => toast({ message: t('{plan}: {state}, {n} days left', { plan: r.status.planName, state: r.status.state, n: r.status.daysLeft ?? 0 }), duration: 2500 }))
                   .then(() => setPlanFor(null))
                   .catch(fail)

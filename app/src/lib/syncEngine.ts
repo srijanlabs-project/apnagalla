@@ -96,12 +96,20 @@ export function syncNow(businessIds: string[], current: string | null): Promise<
         e instanceof NetworkError ? null : e instanceof ApiError ? e.message : e instanceof Error ? e.message : t('Sync failed');
       setState({ lastError: message });
     } finally {
+      // The store's plan (trial, limits, features), at most once a minute; a paused staff login
+      // shows up here too, so it is fetched even when the sync failed.
+      if (current && Date.now() - (planFetchedAt.get(current) ?? 0) > 60_000) {
+        planFetchedAt.set(current, Date.now());
+        await (await import('./plan')).refreshPlan(current);
+      }
       setState({ running: false });
       inFlight = null;
     }
   })();
   return inFlight;
 }
+
+const planFetchedAt = new Map<string, number>();
 
 async function pushStore(businessId: string) {
   for (;;) {

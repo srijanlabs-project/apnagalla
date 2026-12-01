@@ -39,6 +39,7 @@ export async function pdfInputFor(kind: DocKind, doc: Invoice | Estimate | Credi
     upi: upi && !upi.deleted ? upi : null,
     otherPaymentInstructions: settings.otherPaymentInstructions,
     money: kind === 'invoice' && doc.status === 'saved' ? await billMoney(doc.id) : null,
+    madeWith: await (await import('../plan')).planWatermark(doc.businessId),
   };
 }
 
