@@ -1,7 +1,8 @@
 import { openId } from './dayEnd';
 import { db, type DayClose } from './db';
 import { t } from './i18n';
-import { moneyEvents } from './money';
+import { ownerMoney } from './books';
+import { moneyEvents, saveMoneyMove } from './money';
 import { expenseLabel } from './purchases';
 import { putRecord, type Actor } from './repo';
 
@@ -74,18 +75,29 @@ async function cashEvents(businessId: string) {
     if (e.place !== 'cash' || (e.kind !== 'income' && e.kind !== 'loanIn' && e.kind !== 'loanOut' && e.kind !== 'interest' && e.kind !== 'move' && e.kind !== 'voucher')) continue;
     cash.push({ date: e.date, amount: e.amount, line: { label: e.label, amount: Math.abs(e.amount), href: e.href, at: e.at } });
   }
+  // Owner's money in / out and journals that use the cash drawer.
+  for (const j of await db.journals.where('businessId').equals(businessId).filter((x) => !x.deleted).toArray()) {
+    const amount = j.lines.filter((l) => l.account === 'cash').reduce((a, l) => a + l.debit - l.credit, 0);
+    if (!amount) continue;
+    const label = j.kind === 'drawings' ? t('Owner took money out') : j.kind === 'capital' ? t('Owner put money in') : t('Journal');
+    cash.push({ date: j.date, amount, line: { label: label + (j.note && j.note !== label ? ` · ${j.note}` : ''), amount: Math.abs(amount), href: `/tabs/books/journal/${j.id}`, at: j.createdAt } });
+  }
   return { cash, other, closes: new Map(closes.map((c) => [c.date, c])) };
 }
 
+/** Cash in / out entered after the day was counted (by when they were made). */
+const afterCount = (events: Event[], c: DayClose) => events.filter((e) => e.line.at > c.updatedAt).reduce((a, e) => a + e.amount, 0);
+
 export async function cashDay(businessId: string, date: string): Promise<CashDay> {
   const { cash, other, closes } = await cashEvents(businessId);
-  // Walk the days before this one: each day ends at its count if it was closed.
+  // Walk the days before this one: each day ends at its count if it was closed. Cash taken out
+  // (or put in) after the count, such as a bank deposit made after closing, still counts.
   const days = [...new Set([...cash.map((e) => e.date), ...closes.keys()])].filter((d) => d < date).sort();
   let running = 0;
   for (const d of days) {
-    running += cash.filter((e) => e.date === d).reduce((a, e) => a + e.amount, 0);
+    const ofDay = cash.filter((e) => e.date === d);
     const c = closes.get(d);
-    if (c) running = c.counted;
+    running = c ? c.counted + afterCount(ofDay, c) : running + ofDay.reduce((a, e) => a + e.amount, 0);
   }
   const today = cash.filter((e) => e.date === date);
   const cashIn = today.filter((e) => e.amount > 0).map((e) => e.line);
@@ -121,6 +133,28 @@ export async function openDay(actor: Actor, date: string, expected: number, coun
     note: [note?.trim(), counted !== expected ? `${counted > expected ? '+' : '−'}₹${(Math.abs(counted - expected) / 100).toFixed(2)}` : ''].filter(Boolean).join(' · ') || undefined,
     closedByName: actor.userName,
   } as DayClose);
+}
+
+/** Cash taken out of the counter at day-end: put in the bank, or taken home by the owner. */
+export interface TakeOut {
+  bank?: number;
+  /** Bank account the cash went to (none = no account set up). */
+  bankAccountId?: string | null;
+  home?: number;
+}
+
+/**
+ * Day-end with cash taken out after counting: the bank deposit and the owner's drawings are saved
+ * as their own entries (they show in the bank book and the books), then the day closes with what
+ * is left in the counter, which is where tomorrow starts.
+ */
+export async function closeDayTakingOut(actor: Actor, day: CashDay, counted: number, out: TakeOut, note?: string): Promise<DayClose> {
+  const bank = Math.max(0, out.bank ?? 0);
+  const home = Math.max(0, out.home ?? 0);
+  if (bank + home > counted) throw new Error(t('You can’t take out more than the cash counted'));
+  if (bank) await saveMoneyMove(actor, { kind: 'deposit', from: 'cash', to: out.bankAccountId ?? null, amount: bank, date: day.date, note: t('At day-end') });
+  if (home) await ownerMoney(actor, 'drawings', home, 'cash', day.date, t('At day-end'));
+  return closeDay(actor, { ...day, expected: day.expected - bank - home }, counted - bank - home, note);
 }
 
 export async function closeDay(actor: Actor, day: CashDay, counted: number, note?: string): Promise<DayClose> {

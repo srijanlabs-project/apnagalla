@@ -2586,5 +2586,12 @@
   "Online store, orders, books, staff, visits, rentals, jewellery…": "ઓનલાઇન દુકાન, ઓર્ડર, ચોપડા, સ્ટાફ, મુલાકાત, ભાડું, જ્વેલરી…",
   "Items, customers, suppliers; from Vyapar, Khatabook or Tally": "આઇટમ, ગ્રાહક, સપ્લાયર; Vyapar, Khatabook અથવા Tally માંથી",
   "Choose one of the two above to import.": "ઇમ્પોર્ટ કરવા ઉપરના બેમાંથી એક પસંદ કરો.",
-  "Saved. These lists have no products yet.": "સેવ થયું. આ યાદીઓમાં હજી કોઈ પ્રોડક્ટ નથી."
+  "Saved. These lists have no products yet.": "સેવ થયું. આ યાદીઓમાં હજી કોઈ પ્રોડક્ટ નથી.",
+  "At day-end": "દિવસ બંધ કરતી વખતે",
+  "Put in the bank": "બેંકમાં જમા કર્યા",
+  "Owner took home": "માલિક ઘરે લઈ ગયા",
+  "Taking cash out of the counter now? Enter it here, so tomorrow’s opening count matches.": "હમણાં ગલ્લામાંથી રોકડ કાઢો છો? અહીં લખો, જેથી કાલની શરૂઆતની ગણતરી મેળ ખાય.",
+  "Left in the counter for tomorrow: {amount}": "કાલ માટે ગલ્લામાં બાકી: {amount}",
+  "You can’t take out more than the cash counted": "ગણેલી રોકડથી વધુ કાઢી શકાય નહીં",
+  "Tomorrow starts with the cash left in the counter. Cash moved to the bank or taken out after closing is taken off too.": "કાલ ગલ્લામાં બાકી રોકડથી શરૂ થશે. દિવસ બંધ કર્યા પછી બેંકમાં જમા કે કાઢેલી રોકડ પણ બાદ થાય છે."
 }

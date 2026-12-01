@@ -5,10 +5,11 @@ import { chevronBackOutline, chevronForwardOutline } from 'ionicons/icons';
 import { useState } from 'react';
 import { dayOpened } from '../../lib/dayEnd';
 import { useLocation } from 'react-router-dom';
-import { FormSection, MoneyField, TextField } from '../../components/Fields';
+import { FormSection, MoneyField, SelectField, TextField } from '../../components/Fields';
 import PageShell from '../../components/PageShell';
 import { useBusiness } from '../../lib/business';
-import { cashDay, closeDay, type CashLine, openDay } from '../../lib/cashbook';
+import { cashDay, closeDay, closeDayTakingOut, type CashLine, openDay } from '../../lib/cashbook';
+import { accountName, bankAccountsOf } from '../../lib/money';
 import { dateIN, rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { modeLabel } from '../../lib/ledger';
@@ -55,7 +56,14 @@ export default function CashBookScreen() {
   const [openCount, setOpenCount] = useState<number | null>(null);
   const [counted, setCounted] = useState<number | null>(null);
   const [note, setNote] = useState('');
+  // Day-end: cash taken out of the counter after counting (to the bank, or home).
+  const [toBank, setToBank] = useState<number | null>(null);
+  const [toHome, setToHome] = useState<number | null>(null);
+  const [bankId, setBankId] = useState<string | null>(null);
+  const banks = useLiveQuery(() => bankAccountsOf(actor.businessId), [actor.businessId]) ?? [];
   if (!day) return null;
+  const takenOut = (toBank ?? 0) + (toHome ?? 0);
+  const left = counted != null ? counted - takenOut : null;
   const canClose = !day.close || isOwner;
   const others = Object.entries(day.otherModes).filter(([, v]) => v !== 0);
 
@@ -186,23 +194,45 @@ export default function CashBookScreen() {
                 {counted < day.expected ? t('Short {amount}', { amount: rupees(day.expected - counted) }) : t('Extra {amount}', { amount: rupees(counted - day.expected) })}
               </p>
             )}
+            {isOwner && counted != null && !day.close && (
+              <>
+                <p className="section-note">{t('Taking cash out of the counter now? Enter it here, so tomorrow’s opening count matches.')}</p>
+                <MoneyField label={t('Put in the bank')} value={toBank} onChange={setToBank} />
+                {!!toBank && banks.length > 1 && (
+                  <SelectField label={t('Bank account')} value={bankId ?? banks[0]!.id} options={banks.map((b) => ({ value: b.id, label: accountName(b) }))} onChange={setBankId} />
+                )}
+                <MoneyField label={t('Owner took home')} value={toHome} onChange={setToHome} />
+                {takenOut > 0 && left != null && (
+                  <p className={left < 0 ? 'text-danger' : ''}>
+                    <strong>{left < 0 ? t('You can’t take out more than the cash counted') : t('Left in the counter for tomorrow: {amount}', { amount: rupees(left) })}</strong>
+                  </p>
+                )}
+              </>
+            )}
             <TextField label={t('Note (optional)')} value={note} onChange={setNote} />
             <IonButton
               expand="block"
-              disabled={counted == null}
+              disabled={counted == null || (left != null && left < 0)}
               onClick={() =>
-                void closeDay(actor, day, counted!, note).then(() => {
-                  setCounted(null);
-                  setNote('');
-                  void toast({ message: t('Day closed'), duration: 1500, position: 'top', color: 'success' });
-                })
+                void (takenOut > 0 && !day.close
+                  ? closeDayTakingOut(actor, day, counted!, { bank: toBank ?? 0, bankAccountId: bankId ?? banks[0]?.id ?? null, home: toHome ?? 0 }, note)
+                  : closeDay(actor, day, counted!, note)
+                )
+                  .then(() => {
+                    setCounted(null);
+                    setNote('');
+                    setToBank(null);
+                    setToHome(null);
+                    void toast({ message: t('Day closed'), duration: 1500, position: 'top', color: 'success' });
+                  })
+                  .catch((e: Error) => void toast({ message: e.message, duration: 3000, position: 'top', color: 'danger' }))
               }
             >
               {day.close ? t('Count again') : t('Close the day')}
             </IonButton>
           </>
         )}
-        <p className="section-note">{t('Tomorrow starts with the counted cash.')}</p>
+        <p className="section-note">{t('Tomorrow starts with the cash left in the counter. Cash moved to the bank or taken out after closing is taken off too.')}</p>
       </FormSection>
     </PageShell>
   );
