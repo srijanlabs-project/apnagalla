@@ -127,6 +127,8 @@ export interface BusinessSettings extends SyncedRecord {
   manageStock?: boolean;
   /** Features only some shops need, switched on in Shop features (see lib/shopExtras.ts). */
   extras?: Partial<Record<import('./shopExtras').ShopExtra, boolean>>;
+  /** Sample shop filled in by "Try with a sample shop" (lib/demo.ts): what to remove later. */
+  demo?: import('./demo').DemoState | null;
   /** R9: the store's public order page at /s/<slug>. */
   onlineStore?: { enabled: boolean; slug: string; note?: string; minOrder?: number };
   /** R11 jewellery: the day's rates (paise per gram of 24K gold / 999 silver). */

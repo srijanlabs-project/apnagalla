@@ -1,3 +1,4 @@
+import DemoCard from '../../components/DemoCard';
 import { addDaysISO, todayISO } from '@invoice/shared';
 import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardSubtitle, IonCardTitle, IonIcon, IonItem, IonLabel, IonList, IonListHeader, IonRouterLink, useIonRouter } from '@ionic/react';
 import { ChooseProductListCard } from '../settings/ProductListScreen';
@@ -95,6 +96,7 @@ export function HomeScreen() {
       </div>
       {!CAN_CREATE_INVOICES && <p className="section-note">{webInvoiceNote()}</p>}
 
+      <DemoCard />
       <ChooseProductListCard />
       {(onlineOrders ?? 0) > 0 && (
         <IonRouterLink routerLink="/tabs/estimates">
