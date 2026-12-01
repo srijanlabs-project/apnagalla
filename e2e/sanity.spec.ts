@@ -170,6 +170,8 @@ test('8. credit bill to a customer, then receive the payment from To collect', a
 
 test('9. bill detail opens, More menu lists the actions', async () => {
   await go('/tabs/invoices');
+  // Earlier runs leave many bills on the same day; search so this run's bill is on screen.
+  await page.locator('ion-searchbar input').first().fill(CUSTOMER);
   await page.locator('ion-item').filter({ hasText: CUSTOMER }).first().click();
   await expect(page.getByText(/history/i).first()).toBeVisible();
   await page.locator('.action-bar .more-btn:visible').last().click();
