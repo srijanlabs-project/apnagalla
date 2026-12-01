@@ -1,3 +1,4 @@
+import { parseCsv, type Cell } from '@invoice/shared';
 import { checkGstin, checkHsn, normalizeIndianMobile, parseRupees, stateName } from '@invoice/shared';
 import { INDIAN_STATES } from './format';
 import { ensureCategoryPath } from './categories';
@@ -14,7 +15,7 @@ import { adjustStock, setOpeningStock, tracksStock } from './stock';
  */
 
 export type ImportKind = 'items' | 'customers' | 'suppliers';
-export type Cell = string | number | boolean | Date | null;
+export { parseCsv, type Cell };
 
 interface Column {
   key: string;
@@ -85,35 +86,6 @@ export function templateCsv(kind: ImportKind): string {
 
 function csvCell(v: string): string {
   return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-}
-
-/** Minimal CSV reader: commas or semicolons, quoted fields, "" inside quotes. */
-export function parseCsv(text: string): Cell[][] {
-  const t = text.replace(/^﻿/, '');
-  const firstLine = t.split(/\r?\n/, 1)[0] ?? '';
-  const sep = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ';' : ',';
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let quoted = false;
-  for (let i = 0; i < t.length; i++) {
-    const ch = t[i]!;
-    if (quoted) {
-      if (ch === '"' && t[i + 1] === '"') (cell += '"'), i++;
-      else if (ch === '"') quoted = false;
-      else cell += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === sep) row.push(cell), (cell = '');
-    else if (ch === '\n' || ch === '\r') {
-      if (ch === '\r' && t[i + 1] === '\n') i++;
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = '';
-    } else cell += ch;
-  }
-  if (cell !== '' || row.length) row.push(cell), rows.push(row);
-  return rows.filter((r) => r.some((c) => (c ?? '').trim() !== ''));
 }
 
 /**

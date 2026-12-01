@@ -1,5 +1,9 @@
 import {
   CATALOG_PAGE,
+  CATALOG_SECTIONS,
+  catalogRowBody,
+  parseCatalogSheet,
+  parseCsv,
   catalogId,
   type catalogAliasImportBody,
   type CatalogAliasDto,
@@ -11,6 +15,8 @@ import {
   type CatalogSectionStat,
 } from '@invoice/shared';
 import { and, asc, count, eq, gt, ilike, max, or, sql } from 'drizzle-orm';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { z } from 'zod';
 import type { DB } from '../db/client';
 import { catalogAliases, catalogItems } from '../db/schema';
@@ -166,6 +172,36 @@ export class CatalogService {
       }
       return res;
     });
+  }
+
+  /**
+   * Fills each section that has never had a product (and the other spellings, when there are none)
+   * from the starter sheets, so a new server's product list isn't empty. Sections the team has
+   * uploaded or emptied are left alone. Returns the rows added, by section.
+   */
+  async loadStarter(dir: string): Promise<Record<string, number>> {
+    const added: Record<string, number> = {};
+    if (!existsSync(dir)) return added;
+    const have = new Set((await this.db.selectDistinct({ section: catalogItems.section }).from(catalogItems)).map((r) => r.section));
+    for (const section of CATALOG_SECTIONS) {
+      const file = join(dir, `${section}.csv`);
+      if (have.has(section) || !existsSync(file)) continue;
+      const rows = parseCatalogSheet(parseCsv(readFileSync(file, 'utf8'))).rows.flatMap((r) => {
+        const ok = catalogRowBody.safeParse(r);
+        return ok.success ? [ok.data] : [];
+      });
+      if (rows.length) added[section] = (await this.import({ section, rows, replace: false })).added;
+    }
+    const aliasFile = join(dir, 'aliases.csv');
+    const [spellings] = await this.db.select({ n: count() }).from(catalogAliases);
+    if (!Number(spellings?.n) && existsSync(aliasFile)) {
+      const rows = parseCsv(readFileSync(aliasFile, 'utf8'))
+        .slice(1)
+        .map((r) => ({ word: String(r[0] ?? '').trim(), means: String(r[1] ?? '').trim() }))
+        .filter((r) => r.word && r.means);
+      if (rows.length) added.aliases = (await this.importAliases({ rows, replace: false })).added;
+    }
+    return added;
   }
 
   async allAliases(): Promise<{ word: string; means: string }[]> {

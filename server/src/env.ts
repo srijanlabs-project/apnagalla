@@ -14,6 +14,8 @@ const schema = z.object({
   DATABASE_URL: z.string().optional().transform((v) => (v ? v : undefined)),
   PGLITE_DIR: z.string().default('.data/pglite'),
   MIGRATIONS_DIR: z.string().default('drizzle'),
+  /** Starter product lists, loaded into sections that have never had any products. */
+  CATALOG_STARTER_DIR: z.string().default('catalog/starter'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   CORS_ORIGINS: z.string().default(''),
   /** Built web app to serve (default: app/dist next to the server). */

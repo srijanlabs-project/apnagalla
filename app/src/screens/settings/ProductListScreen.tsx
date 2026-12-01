@@ -11,21 +11,24 @@ import { db, type BusinessSettings } from '../../lib/db';
 import { t } from '../../lib/i18n';
 import { putRecord } from '../../lib/repo';
 
-/** Saves the store's product-list choice and downloads it. */
-export async function chooseSections(actor: Parameters<typeof putRecord>[1], settings: BusinessSettings, sections: CatalogSection[], suggest = settings.catalogSuggest !== false) {
+/** Saves the store's product-list choice and downloads it: the products now on the phone for it, or -1 when the download failed. */
+export async function chooseSections(actor: Parameters<typeof putRecord>[1], settings: BusinessSettings, sections: CatalogSection[], suggest = settings.catalogSuggest !== false): Promise<number> {
   // The shop type also switches on the features that kind of shop usually needs.
   await putRecord('settings', actor, { ...settings, ...presetFor(settings, sections), catalogSections: sections, catalogSuggest: suggest });
-  await refreshCatalog(true);
+  if ((await refreshCatalog(true)) < 0) return -1;
+  const counts = await catalogCounts();
+  return sections.reduce((n, s) => n + (counts[s] ?? 0), 0);
 }
 
-function SectionChecks({ value, onChange, counts }: { value: CatalogSection[]; onChange: (v: CatalogSection[]) => void; counts?: Record<string, number> }) {
+/** `counts` show only next to `saved` sections: a section just ticked has nothing downloaded until Save. */
+function SectionChecks({ value, onChange, counts, saved = [] }: { value: CatalogSection[]; onChange: (v: CatalogSection[]) => void; counts?: Record<string, number>; saved?: CatalogSection[] }) {
   return (
     <IonList>
       {CATALOG_SECTIONS.map((s) => (
         <IonItem key={s}>
           <IonCheckbox slot="start" checked={value.includes(s)} onIonChange={(e) => onChange(e.detail.checked ? [...value, s] : value.filter((x) => x !== s))} />
           <IonLabel>{SECTION_LABEL[s]()}</IonLabel>
-          {counts && value.includes(s) && <IonNote slot="end">{t('{count} products', { count: counts[s] ?? 0 })}</IonNote>}
+          {counts && value.includes(s) && saved.includes(s) && <IonNote slot="end">{t('{count} products', { count: counts[s] ?? 0 })}</IonNote>}
         </IonItem>
       ))}
     </IonList>
@@ -48,7 +51,7 @@ export default function ProductListScreen() {
         {t('Pick what your shop sells. When you add an item, the app suggests products (name, unit, HSN, GST) so you only type your price. Works offline after the first download.')}
       </p>
       <FormSection title={t('My shop sells')}>
-        <SectionChecks value={sections} onChange={setSections} counts={counts} />
+        <SectionChecks value={sections} onChange={setSections} counts={counts} saved={settings.catalogSections} />
         <ToggleRow
           label={t('Suggest products when adding items')}
           checked={suggest}
@@ -63,8 +66,10 @@ export default function ProductListScreen() {
         onClick={async () => {
           setBusy(true);
           try {
-            await chooseSections(actor, settings, sections);
-            void toast({ message: t('Saved'), duration: 1200, color: 'success' });
+            const got = await chooseSections(actor, settings, sections);
+            if (got < 0) void toast({ message: t("Can't reach the server. Check your internet connection."), duration: 3000, color: 'danger' });
+            else if (!got && sections.length) void toast({ message: t('Saved. These lists have no products yet.'), duration: 3000, color: 'warning' });
+            else void toast({ message: t('Saved'), duration: 1200, color: 'success' });
           } finally {
             setBusy(false);
           }

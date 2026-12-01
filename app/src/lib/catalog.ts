@@ -53,7 +53,8 @@ let running: Promise<number> | null = null;
 
 /**
  * Downloads what changed in the wanted sections (and drops sections no store wants any more).
- * At most every few hours unless `force`. Returns the number of rows that changed; never throws.
+ * At most every few hours unless `force`. Returns the number of rows that changed, or -1 when the
+ * server couldn't be reached; never throws.
  */
 export function refreshCatalog(force = false): Promise<number> {
   running ??= doRefresh(force).finally(() => (running = null));
@@ -110,7 +111,7 @@ async function doRefresh(force: boolean): Promise<number> {
     if (changed) await setMeta(VERSION_KEY, Date.now());
     return changed;
   } catch {
-    return 0; // offline or server busy: try again next time
+    return -1; // offline or server busy: try again next time
   }
 }
 

@@ -1,67 +1,19 @@
 import { IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel, IonList, IonListHeader, IonModal, IonNote, IonSearchbar, IonSegment, IonSegmentButton, IonTitle, IonToolbar, useIonToast } from '@ionic/react';
-import { CATALOG_SECTIONS, catalogName, type CatalogRowInput, type CatalogSection, type CatalogSectionStat } from '@invoice/shared';
+import { CATALOG_COLUMNS, CATALOG_SECTIONS, catalogName, parseCatalogSheet, type Cell, type CatalogRowInput, type CatalogSection, type CatalogSectionStat } from '@invoice/shared';
 import { useEffect, useRef, useState } from 'react';
 import { ToggleRow } from '../../components/Fields';
 import { api } from '../../lib/api';
 import { shareTable, type ExportTable } from '../../lib/exportTable';
-import { readRows, type Cell } from '../../lib/importer';
+import { readRows } from '../../lib/importer';
 import { sync } from '../../lib/sync';
 import { t } from '../../lib/i18n';
 
 /** Sheets of the review workbook (docs/product-list-review.xlsx) for each list. */
 const SHEET_NAMES: Record<CatalogSection, string[]> = { kirana: ['Kirana'], hardware: ['Hardware & electrical', 'Hardware'], garments: ['Garments'], fruits_veg: ['Fruits and vegetables'], acrylic: ['Acrylic and laser cutting'], bakery: ['Cakes and bakery'] };
 
-/** Sheet columns, in order (the same for upload and download). */
-export const CATALOG_COLUMNS = ['Category', 'Item', 'Brand', 'Size', 'Size unit', 'Sell unit', 'HSN', 'GST %', 'Other names', 'Notes'];
+export { CATALOG_COLUMNS, parseCatalogSheet };
 
-const str = (c: Cell | undefined) => (c == null ? '' : c instanceof Date ? c.toISOString().slice(0, 10) : String(c)).trim();
-const num = (c: Cell | undefined) => {
-  const s = str(c).replace(/%$/, '');
-  return s === '' ? null : Number(s);
-};
-
-/** Reads an uploaded sheet: rows to send, and problems by row number. */
-export function parseCatalogSheet(rows: Cell[][]): { rows: CatalogRowInput[]; problems: string[] } {
-  const head = (rows[0] ?? []).map((c) => str(c).toLowerCase());
-  const col = (name: string) => head.indexOf(name.toLowerCase());
-  const missing = CATALOG_COLUMNS.slice(0, 8).filter((c) => col(c) < 0);
-  if (missing.length) return { rows: [], problems: [`Missing columns: ${missing.join(', ')}`] };
-  const out: CatalogRowInput[] = [];
-  const problems: string[] = [];
-  rows.slice(1).forEach((r, i) => {
-    const line = i + 2;
-    const get = (name: string) => r[col(name)];
-    const item = str(get('Item'));
-    if (!item) return;
-    const size = num(get('Size'));
-    const gst = num(get('GST %'));
-    const hsn = str(get('HSN')).replace(/\s/g, '');
-    const bad: string[] = [];
-    if (!str(get('Category'))) bad.push('no category');
-    if (!str(get('Sell unit'))) bad.push('no sell unit');
-    if (size != null && !(size > 0)) bad.push('bad size');
-    if (gst != null && ![0, 3, 5, 18, 28, 40].includes(gst) && !(gst >= 0 && gst <= 40)) bad.push('bad GST %');
-    if (hsn && !/^\d{4,8}$/.test(hsn)) bad.push('HSN must be 4–8 digits');
-    if (bad.length) {
-      problems.push(`Row ${line} (${item}): ${bad.join(', ')}`);
-      return;
-    }
-    const others = col('Other names') >= 0 ? str(get('Other names')) : '';
-    out.push({
-      category: str(get('Category')),
-      item,
-      brand: str(get('Brand')) || null,
-      size,
-      sizeUnit: size ? str(get('Size unit')) || null : null,
-      sellUnit: str(get('Sell unit')),
-      hsn: hsn || null,
-      gstPct: gst,
-      otherNames: others ? others.split(/[;|]/).map((s) => s.trim()).filter(Boolean) : [],
-      notes: col('Notes') >= 0 ? str(get('Notes')) || null : null,
-    });
-  });
-  return { rows: out, problems };
-}
+const str = (c: Cell | undefined) => (c == null ? '' : String(c)).trim();
 
 type Listed = Awaited<ReturnType<typeof api.adminCatalogList>>['rows'][number];
 
