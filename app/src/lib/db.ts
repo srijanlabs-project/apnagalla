@@ -221,6 +221,8 @@ export interface Item extends SyncedRecord {
   mrp?: number;
   /** Small photo shown in lists and pickers (JPEG data URL). */
   photo?: string | null;
+  /** R12: pinned to the front of the tap grid on New sale. */
+  pinned?: boolean;
   /** Sold as non-returnable (the bill line is marked so). */
   nonReturnable?: boolean;
   /** Keep count of stock (default on; off for services). Area-priced items never do. */

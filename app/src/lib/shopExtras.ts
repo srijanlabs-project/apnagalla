@@ -51,6 +51,7 @@ export function extraOn(s: BusinessSettings, key: ShopExtra): boolean {
 const PRESETS: Partial<Record<CatalogSection, { extras?: ShopExtra[]; areaBilling?: boolean }>> = {
   acrylic: { extras: ['jobs', 'orders'], areaBilling: true },
   bakery: { extras: ['jobs', 'orders'] },
+  pharmacy: { extras: ['pharmacy'] },
   hardware: { extras: ['orders'] },
   garments: { extras: [] },
   fruits_veg: { extras: [] },

@@ -74,6 +74,8 @@ const InvoiceSettingsScreen = lazyScreen(() => import('../settings/InvoiceSettin
 const PaymentDetailsScreen = lazyScreen(() => import('../settings/PaymentDetailsScreen'));
 const StoresScreen = lazyScreen(() => import('../stores/StoresScreen'));
 const DevicesScreen = lazyScreen(() => import('./DevicesScreen'));
+const DeleteAccountScreen = lazyScreen(() => import('./DeleteAccountScreen'));
+const HelpScreen = lazyScreen(() => import('./HelpScreen'));
 const TeamScreen = lazyScreen(() => import('./TeamScreen'));
 const ChequesScreen = lazyScreen(() => import('../cash/ChequesScreen'));
 const JobScreen = lazyScreen(() => import('../jobs/JobScreens').then((m) => ({ default: m.JobScreen })));
@@ -195,6 +197,8 @@ export default function MainTabs() {
           <Route path="more/activity" element={<FeatureGate feature="team" title={t('Activity')} backHref="/tabs/more"><ActivityScreen /></FeatureGate>} />
           <Route path="more/staff/:id" element={<EmployeeScreen />} />
           <Route path="more/devices" element={<DevicesScreen />} />
+          <Route path="more/delete-account" element={<DeleteAccountScreen />} />
+          <Route path="more/help" element={<HelpScreen />} />
           <Route path="more/printer" element={<PrinterScreen />} />
           <Route path="more/alerts" element={<AlertsScreen />} />
           <Route path="more/product-list" element={<ProductListScreen />} />

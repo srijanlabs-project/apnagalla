@@ -22,6 +22,7 @@ import { payWithCredit } from '../../lib/credit';
 import { applyExchange, creditOverLimit } from '../../lib/khata';
 import { moneyOf } from '../../lib/ledger';
 import { repriceLines, sellable } from '../../lib/pricing';
+import { useQuickItems } from '../../lib/quickItems';
 import { useScanToBill } from '../../lib/useScanToBill';
 import { useOffers } from '../../lib/useOffers';
 import LineEditor, { lineFromItem } from '../docs/LineEditor';
@@ -103,6 +104,7 @@ export default function SaleScreen() {
         .toArray(),
     [actor.businessId],
   );
+  const quick = useQuickItems(actor.businessId, items);
   // Wholesale / special customers get those prices.
   const customerId = bill?.billTo?.customerId;
   const pointsLeft = useLiveQuery(async () => (customerId && loyaltyOf(settings).enabled ? (await pointsOf(actor.businessId, customerId)).balance : 0), [customerId, settings, actor.businessId]) ?? 0;
@@ -329,7 +331,7 @@ export default function SaleScreen() {
   const [giveBackBefore, giveBackAfter = ''] = t('Give back {amount}').split('{amount}');
 
   const payable = Math.max(0, totals.grandTotal - (exchange?.credit ?? 0) - Math.min(creditUse?.left ?? 0, Math.max(0, totals.grandTotal - (exchange?.credit ?? 0))) - pointsValue - voucherValue);
-  const c: SaleCtx = { bill, patch, q, setQ, items, matches, byAmount, addItem, addForAmount, byBarcode, setScanning, setEditing, settings, perms, level, custom, totals, step, walkIn, exchange, actor, creditUse, setCreditUse, setCreditPick, pointsLeft, usePoints, setUsePoints, pointsValue, voucherUse, setVoucherUse, voucherValue, askVoucher, couponOpen, setCouponOpen, regular, setPicker, done, printer, whatsappText, shareBill, startNew, giveBackBefore, giveBackAfter };
+  const c: SaleCtx = { bill, patch, q, setQ, items, quick, matches, byAmount, addItem, addForAmount, byBarcode, setScanning, setEditing, settings, perms, level, custom, totals, step, walkIn, exchange, actor, creditUse, setCreditUse, setCreditPick, pointsLeft, usePoints, setUsePoints, pointsValue, voucherUse, setVoucherUse, voucherValue, askVoucher, couponOpen, setCouponOpen, regular, setPicker, done, printer, whatsappText, shareBill, startNew, giveBackBefore, giveBackAfter };
   return (
     <IonPage>
       <IonHeader>

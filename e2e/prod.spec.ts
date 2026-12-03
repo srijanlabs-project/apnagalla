@@ -22,6 +22,11 @@ test('the marketing page opens at the root', async ({ page }) => {
   await expect(page.getByRole('link', { name: /log in/i }).first()).toHaveAttribute('href', '/app');
 });
 
+test('the delete-account page (for Play Store) is public', async ({ page }) => {
+  await page.goto(`${BASE}/delete-account`);
+  await expect(page.getByRole('heading', { name: /delete your account/i })).toBeVisible({ timeout: 30_000 });
+});
+
 test('the web app opens to the login screen with no errors', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

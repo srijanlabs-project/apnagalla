@@ -37,7 +37,7 @@ export interface DemoState {
 }
 
 /** Shop types with a sample shop, in the order they are offered. */
-export const DEMO_SECTIONS: CatalogSection[] = ['kirana', 'hardware', 'garments', 'bakery', 'fruits_veg', 'acrylic'];
+export const DEMO_SECTIONS: CatalogSection[] = ['kirana', 'hardware', 'garments', 'bakery', 'fruits_veg', 'acrylic', 'pharmacy'];
 
 /** Price range (₹) for each kind of shop: the product lists have no prices. */
 const PRICE: Record<CatalogSection, [number, number]> = {
@@ -47,6 +47,7 @@ const PRICE: Record<CatalogSection, [number, number]> = {
   fruits_veg: [20, 160],
   acrylic: [150, 1200],
   bakery: [30, 650],
+  pharmacy: [25, 450],
 };
 
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);

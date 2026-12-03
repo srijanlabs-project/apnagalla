@@ -26,6 +26,12 @@ import { SelectField, TextField } from '../../components/Fields';
 import { api, errorMessage } from '../../lib/api';
 import { t } from '../../lib/i18n';
 
+/** Sign-up to first bill, as "12 min", "3 h" or "2 days". */
+const gap = (from: string, to: string | null) => {
+  if (!to) return t('no bill yet');
+  const min = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60000));
+  return min < 120 ? t('{n} min', { n: min }) : min < 2880 ? t('{n} h', { n: Math.round(min / 60) }) : t('{n} days', { n: Math.round(min / 1440) });
+};
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
 /**
@@ -128,6 +134,7 @@ export default function AdminScreen() {
                       {s.city ? ` · ${s.city}` : ''}
                     </p>
                     <p>{t('{members} people · {bills} bills · last active {when}', { members: s.members, bills: s.bills, when: when(s.lastActivity) })}</p>
+                    <p>{t('First bill: {gap} after sign-up', { gap: gap(s.createdAt, s.firstBillAt) })}</p>
                     {s.suspendedReason && <p className="text-danger">{s.suspendedReason}</p>}
                   </IonLabel>
                   <IonButtons slot="end">

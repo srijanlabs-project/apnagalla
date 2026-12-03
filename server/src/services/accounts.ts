@@ -1,7 +1,7 @@
-import { and, asc, count, eq, isNull, like, or } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, like, or } from 'drizzle-orm';
 import { MAX_OWNED_STORES, nextSeriesCode, type BusinessDto, type CreateBusinessInput, type InviteDto, type MeResponse, type MemberDto, type Role, type StaffPermissions, type TeamResponse } from '@invoice/shared';
 import type { DB } from '../db/client';
-import { businesses, invites, memberships, numberCounters, users } from '../db/schema';
+import { auditLog, businesses, gstinLookups, invites, memberships, numberCounters, returnedNumbers, sessions, storeExports, syncRecords, users } from '../db/schema';
 import { badRequest, conflict, forbidden, notFound } from '../errors';
 
 /** Accounts: users, businesses, memberships and staff invites. */
@@ -246,6 +246,51 @@ export class AccountService {
   async declineInvite(userId: string, inviteId: string) {
     const inv = await this.openInviteForUser(userId, inviteId);
     await this.db.update(invites).set({ closedAt: new Date() }).where(eq(invites.id, inv.id));
+  }
+
+  /**
+   * The user deletes their account (Google Play / DPDP right to erasure). Every store they own is
+   * emptied: its records, staff, invites, exports and logs are deleted and the store is closed. Only
+   * the store row and ApnaGalla's own plan payments stay, because those are our tax records. In other
+   * stores the user is removed as staff (their past bills stay with that store). The user row is kept,
+   * blanked, so old references still hold; the phone number is freed to sign up again.
+   */
+  async deleteAccount(userId: string): Promise<{ storesDeleted: number }> {
+    return this.db.transaction(async (tx) => {
+      const [user] = await tx.select({ id: users.id, deletedAt: users.deletedAt }).from(users).where(eq(users.id, userId)).limit(1);
+      if (!user || user.deletedAt) throw notFound('User not found');
+      const owned = (
+        await tx
+          .select({ businessId: memberships.businessId })
+          .from(memberships)
+          .where(and(eq(memberships.userId, userId), eq(memberships.role, 'owner'), isNull(memberships.removedAt)))
+      ).map((m) => m.businessId);
+      const now = new Date();
+      if (owned.length) {
+        await tx.delete(syncRecords).where(inArray(syncRecords.businessId, owned));
+        await tx.delete(invites).where(inArray(invites.businessId, owned));
+        await tx.delete(storeExports).where(inArray(storeExports.businessId, owned));
+        await tx.delete(gstinLookups).where(inArray(gstinLookups.businessId, owned));
+        await tx.delete(returnedNumbers).where(inArray(returnedNumbers.businessId, owned));
+        await tx.delete(numberCounters).where(inArray(numberCounters.businessId, owned));
+        await tx.delete(auditLog).where(inArray(auditLog.businessId, owned));
+        await tx.delete(memberships).where(inArray(memberships.businessId, owned));
+        await tx
+          .update(businesses)
+          .set({ name: 'Deleted store', phone: null, city: null, state: null, suspendedAt: now, suspendedReason: 'Deleted by the owner' })
+          .where(inArray(businesses.id, owned));
+      }
+      await tx.update(memberships).set({ removedAt: now }).where(and(eq(memberships.userId, userId), isNull(memberships.removedAt)));
+      await tx.delete(sessions).where(eq(sessions.userId, userId));
+      await tx.update(users).set({ phone: `deleted:${userId}`, name: null, deletedAt: now }).where(eq(users.id, userId));
+      return { storesDeleted: owned.length };
+    });
+  }
+
+  /** The user for a phone number, if one has signed up (and not deleted the account). */
+  async userIdByPhone(phone: string): Promise<string | null> {
+    const [u] = await this.db.select({ id: users.id }).from(users).where(eq(users.phone, phone)).limit(1);
+    return u?.id ?? null;
   }
 
   async removeMember(businessId: string, actorId: string, memberUserId: string) {

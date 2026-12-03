@@ -1,5 +1,6 @@
 import PlanBanner from '../../components/PlanBanner';
 import DemoCard from '../../components/DemoCard';
+import QuickStartCard from '../../components/QuickStartCard';
 import { addDaysISO, todayISO } from '@invoice/shared';
 import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardSubtitle, IonCardTitle, IonIcon, IonItem, IonLabel, IonList, IonListHeader, IonRouterLink, useIonRouter } from '@ionic/react';
 import { ChooseProductListCard } from '../settings/ProductListScreen';
@@ -88,6 +89,7 @@ export function HomeScreen() {
 
       <DemoCard />
       <ChooseProductListCard />
+      <QuickStartCard />
       {(onlineOrders ?? 0) > 0 && (
         <IonRouterLink routerLink="/tabs/estimates">
           <p className="day-end-banner">{t('{n} new online orders: open Estimates → New online orders', { n: onlineOrders ?? 0 })}</p>

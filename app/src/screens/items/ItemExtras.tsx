@@ -176,6 +176,7 @@ export function ReturnSection({ it, patch, disabled }: { it: Item; patch: (p: Pa
   return (
     <FormSection>
       <ToggleRow label={t('Non-returnable')} note={t('Bills mark it “Non-returnable”; a return of it needs the owner.')} checked={!!it.nonReturnable} onChange={(nonReturnable) => patch({ nonReturnable })} disabled={disabled} />
+      <ToggleRow label={t('Favourite on New sale')} note={t('Always shown first in the quick buttons on New sale.')} checked={!!it.pinned} onChange={(pinned) => patch({ pinned: pinned || undefined })} disabled={disabled} />
     </FormSection>
   );
 }

@@ -1,19 +1,20 @@
 /**
  * The public privacy policy at /privacy (Play Store listing, contacts permission, India's DPDP Act 2023).
- * The four OWNER values below are the business's own details: fill them in before release, and have the
- * whole text reviewed by a lawyer. Until they are filled, the page shows them highlighted.
+ * The owner's details come from the APNAGALLA_* settings on the server; any that are not set show
+ * highlighted as a placeholder. Have the whole text reviewed by a lawyer before release.
  */
-const OWNER = {
-  legalName: '[Company legal name]',
-  supportEmail: '[support email]',
-  address: '[registered address]',
-  grievanceOfficer: '[Grievance Officer name]',
-};
-const UPDATED = '28 November 2026';
+export interface PolicyOwner { legalName?: string; supportEmail?: string; address?: string; grievanceOfficer?: string }
+const UPDATED = '4 December 2026';
 
 const v = (s: string) => (s.startsWith('[') ? `<mark>${s}</mark>` : s);
 
-export function privacyPage(): string {
+export function privacyPage(owner: PolicyOwner = {}): string {
+  const OWNER = {
+    legalName: owner.legalName && owner.legalName !== 'ApnaGalla' ? owner.legalName : '[Company legal name]',
+    supportEmail: owner.supportEmail || '[support email]',
+    address: owner.address || '[registered address]',
+    grievanceOfficer: owner.grievanceOfficer || '[Grievance Officer name]',
+  };
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ApnaGalla privacy policy</title>
@@ -83,7 +84,8 @@ a{color:var(--g)}footer{margin-top:40px;font-size:14px;color:var(--muted)}
 <p>Under India's Digital Personal Data Protection Act, 2023, you can ask us to tell you what we hold about you, correct it, or erase it, and you can withdraw consent at any time (which ends your use of the service). You can also name someone to act for you. Write to the Grievance Officer below; we reply within 30 days.</p>
 
 <h2 id="delete">How long we keep it, and deleting it</h2>
-<p>Your shop's records are kept while your account is active, and for as long as tax law requires accounts to be kept. You can export everything at any time from More → Backup and restore. To delete your account and your shop's data, write to ${v(OWNER.supportEmail)} from the mobile number you sign in with. We confirm and delete within 30 days, except records the law requires us to keep.</p>
+<p>Your shop's records are kept while your account is active, and for as long as tax law requires accounts to be kept. You can export everything at any time from More → Backup and restore.</p>
+<p><strong>To delete your account</strong>, open More → My account → Delete my account in the app, or go to <a href="/delete-account">apnagalla.srijanlabs.in/delete-account</a> and confirm with a code sent to your mobile number. This deletes at once every store you own with all its bills, customers, items, stock, staff and backups held by us, and removes you from stores where you are staff. We keep only the record of plan payments you made to us, which tax law requires us to keep for 8 years. Records already on a phone stay there until the app is removed. You can also write to ${v(OWNER.supportEmail)} from the mobile number you sign in with.</p>
 
 <h2>Children</h2>
 <p>ApnaGalla is for businesses and is not meant for anyone under 18.</p>

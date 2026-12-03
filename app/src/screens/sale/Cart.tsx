@@ -6,15 +6,15 @@ import type { SaleCtx } from './saleTypes';
 
 /** The bill so far (or quick items when it is empty). */
 export default function Cart({ c }: { c: SaleCtx }) {
-  const { bill, items, addItem, setEditing, totals, step } = c;
+  const { bill, quick, addItem, setEditing, totals, step } = c;
   return (
     <>
       {bill.lines.length === 0 ? (
             <div className="sale-empty">
               <p>{t('Search an item above to start the bill.')}</p>
-              {(items ?? []).length > 0 && (
+              {quick.length > 0 && (
                 <div className="sale-quick">
-                  {(items ?? []).slice(0, 12).map((it) => (
+                  {quick.map((it) => (
                     <IonButton key={it.id} fill="outline" size="small" onClick={() => addItem(it)}>
                       {it.name}
                     </IonButton>
@@ -24,9 +24,9 @@ export default function Cart({ c }: { c: SaleCtx }) {
             </div>
           ) : (
             <>
-            {(items ?? []).length > 0 && (
+            {quick.length > 0 && (
               <div className="sale-quick sale-quick-row">
-                {(items ?? []).slice(0, 12).map((it) => (
+                {quick.map((it) => (
                   <IonButton key={it.id} fill="outline" size="small" onClick={() => addItem(it)}>
                     {it.name}
                   </IonButton>

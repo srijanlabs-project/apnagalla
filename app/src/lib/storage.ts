@@ -32,4 +32,8 @@ export const KEYS = {
   printer: 'device.printer',
   /** This phone's shop alerts (AlertSettings). */
   alerts: 'device.alerts',
+  /** Last support contacts and help videos from the server (works offline). */
+  appConfig: 'app.config',
+  /** Quick-start card dismissed, per store id. */
+  quickStartHidden: 'app.quickStartHidden',
 } as const;

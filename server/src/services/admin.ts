@@ -54,6 +54,7 @@ export class AdminService {
         id: syncRecords.businessId,
         bills: sql<number>`count(*) filter (where ${syncRecords.tableName} = 'invoices' and ${syncRecords.deleted} = false and ${syncRecords.data}->>'status' = 'saved')`,
         last: max(syncRecords.receivedAt),
+        first: sql<string | null>`min(${syncRecords.receivedAt}) filter (where ${syncRecords.tableName} = 'invoices' and ${syncRecords.deleted} = false and ${syncRecords.data}->>'status' = 'saved')`,
       })
       .from(syncRecords)
       .where(sql`${syncRecords.businessId} in (${inIds})`)
@@ -70,6 +71,7 @@ export class AdminService {
       members: m.get(r.id) ?? 0,
       bills: Number(a.get(r.id)?.bills ?? 0),
       lastActivity: a.get(r.id)?.last ? new Date(a.get(r.id)!.last as unknown as string).toISOString() : null,
+      firstBillAt: a.get(r.id)?.first ? new Date(a.get(r.id)!.first as string).toISOString() : null,
       suspendedAt: r.suspendedAt?.toISOString() ?? null,
       suspendedReason: r.suspendedReason ?? null,
     }));

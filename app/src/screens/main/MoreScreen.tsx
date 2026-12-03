@@ -33,6 +33,8 @@ import {
   peopleOutline,
   personCircleOutline,
   phonePortraitOutline,
+  personRemoveOutline,
+  helpCircleOutline,
   printOutline,
   settingsOutline,
   storefrontOutline,
@@ -128,6 +130,7 @@ export default function MoreScreen() {
     {
       title: t('Account and data'),
       rows: [
+        { label: t('Help and support'), icon: helpCircleOutline, link: '/tabs/more/help', note: t('WhatsApp us, how-to guides') },
         { label: t('Plan and billing'), icon: ribbonOutline, link: '/tabs/more/plan' },
         { label: t('Backup and restore'), icon: saveOutline, link: '/tabs/more/full-backup', show: isOwner },
         { label: t('Daily Excel backup'), icon: cloudUploadOutline, link: '/tabs/more/backup', show: isOwner },
@@ -135,6 +138,7 @@ export default function MoreScreen() {
         { label: t('Activity log'), icon: timeOutline, link: '/tabs/more/activity', show: isOwner },
         { label: t('App lock'), icon: lockClosedOutline, link: '/tabs/more/lock', show: lockSupported() },
         { label: t('Devices'), icon: phonePortraitOutline, link: '/tabs/more/devices' },
+        { label: t('Delete my account'), icon: personRemoveOutline, link: '/tabs/more/delete-account' },
         { label: t('ApnaGalla admin'), icon: shieldCheckmarkOutline, href: '/admin', show: !!me?.isAdmin && CLIENT_KIND === 'web' },
         { label: t('Privacy policy'), icon: documentTextOutline, href: `${API_URL}/privacy` },
       ],

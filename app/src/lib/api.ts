@@ -1,4 +1,5 @@
 import type {
+  AppConfigDto,
   CatalogAliasDto,
   CatalogImportResult,
   CatalogItemDto,
@@ -146,6 +147,8 @@ export const api = {
 
   me: () => request<MeResponse>('GET', '/v1/me'),
   updateMe: (name: string) => request<MeResponse>('PATCH', '/v1/me', { name }),
+  appConfig: () => request<AppConfigDto>('GET', '/v1/app-config', undefined, { auth: false }),
+  deleteAccount: () => request<{ deleted: true; storesDeleted: number }>('DELETE', '/v1/me', { confirm: 'DELETE' }),
   sessions: () => request<SessionDto[]>('GET', '/v1/me/sessions'),
   signOutDevice: (sessionId: string) => request<void>('DELETE', `/v1/me/sessions/${sessionId}`),
 

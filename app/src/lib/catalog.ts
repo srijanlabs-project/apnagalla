@@ -27,6 +27,7 @@ export const SECTION_LABEL: Record<CatalogSection, () => string> = {
   fruits_veg: () => t('Fruits and vegetables'),
   acrylic: () => t('Acrylic and laser cutting'),
   bakery: () => t('Cakes and bakery'),
+  pharmacy: () => t('Medical store (pharmacy)'),
 };
 
 const metaKey = (section: string) => `catalog.cursor.${section}`;

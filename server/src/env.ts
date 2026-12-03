@@ -95,6 +95,22 @@ const schema = z.object({
   APNAGALLA_UPI_ID: z.string().optional().transform((v) => (v ? v : undefined)),
   /** ApnaGalla's WhatsApp number for payment screenshots and help. */
   APNAGALLA_SUPPORT_PHONE: z.string().optional().transform((v) => (v ? v : undefined)),
+  /** Privacy policy: support email and the Grievance Officer's name (DPDP Act). */
+  APNAGALLA_SUPPORT_EMAIL: z.string().optional().transform((v) => (v ? v : undefined)),
+  APNAGALLA_GRIEVANCE_OFFICER: z.string().optional().transform((v) => (v ? v : undefined)),
+  /** Help videos shown in the app's Help screen: JSON {"first-bill":"https://youtu.be/…", …}. */
+  APNAGALLA_HELP_VIDEOS: z
+    .string()
+    .optional()
+    .transform((v) => {
+      if (!v) return {} as Record<string, string>;
+      try {
+        const o = JSON.parse(v) as Record<string, unknown>;
+        return Object.fromEntries(Object.entries(o).filter(([, u]) => typeof u === 'string' && u.startsWith('https://'))) as Record<string, string>;
+      } catch {
+        return {} as Record<string, string>;
+      }
+    }),
   /** Run the nightly Excel job in this process (off in tests). */
   EXPORT_SCHEDULER: z
     .string()

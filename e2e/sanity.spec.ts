@@ -255,6 +255,15 @@ test('16. screens that load on demand open from inside the app (not a white page
   await page.getByPlaceholder(/search settings and pages/i).fill('excel');
   await page.locator('ion-item:visible').filter({ hasText: /import from excel/i }).first().click();
   await expect(page).toHaveURL(/items\/import/);
+  // R12: Help and support, and Delete my account (only opened, never confirmed).
+  await go('/tabs/more');
+  await page.locator('ion-item:visible').filter({ hasText: /help and support/i }).first().click();
+  await expect(page).toHaveURL(/more\/help/);
+  await expect(shown().getByText(/make your first bill/i).first()).toBeVisible();
+  await go('/tabs/more');
+  await page.locator('ion-item:visible').filter({ hasText: /delete my account/i }).first().click();
+  await expect(page).toHaveURL(/more\/delete-account/);
+  await expect(shown().getByText(/type delete/i).first()).toBeVisible();
 });
 
 test('17. Excel / CSV import adds new items, then updates them', async () => {

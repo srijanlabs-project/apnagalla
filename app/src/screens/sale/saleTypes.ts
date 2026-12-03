@@ -5,6 +5,8 @@ import type { computeTotals } from '../../lib/repo';
 export type SaleCtx = {
   bill: Invoice;
   items: Item[] | undefined;
+  /** Tap grid: favourites, then this month's top sellers, then A–Z. */
+  quick: Item[];
   matches: Item[];
   byAmount: { amount: number; found: Item[] } | null;
   totals: ReturnType<typeof computeTotals>;

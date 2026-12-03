@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { CatalogItemDto } from '@invoice/shared';
+import { todayISO, type CatalogItemDto } from '@invoice/shared';
 import { cashDay } from './cashbook';
 import { db } from './db';
 import { dayOpened } from './dayEnd';
@@ -53,7 +53,7 @@ describe('Sample shop', () => {
     expect(await dayOpened('b1')).toBeTruthy();
     const stock = await stockLevels('b1');
     expect([...stock.values()].some((q) => q > 0)).toBe(true);
-    const day = await cashDay('b1', settings.demo!.at.slice(0, 10));
+    const day = await cashDay('b1', todayISO()); // local day (demo.at is UTC)
     expect(day.cashIn.length).toBeGreaterThan(0);
     await expect(seedDemo(owner, 'kirana')).rejects.toThrow();
 

@@ -1,5 +1,6 @@
 import { voucherState } from './services/vouchers';
 import { privacyPage } from './legal/privacy';
+import { deleteAccountPage } from './legal/deleteAccount';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +25,9 @@ import {
   createInviteBody,
   otpRequestBody,
   otpVerifyBody,
+  deleteMeBody,
+  deleteAccountBody,
+  type AppConfigDto,
   refreshBody,
   reserveNumbersBody,
   returnNumbersBody,
@@ -240,6 +244,14 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
     return accounts.getMe(uid(req));
   });
 
+  /** Delete my account and every store I own (Google Play account-deletion rule). */
+  app.delete('/v1/me', authed, async (req) => {
+    parse(deleteMeBody, req.body ?? {});
+    const r = await accounts.deleteAccount(uid(req));
+    req.log.warn({ userId: uid(req), storesDeleted: r.storesDeleted }, 'account deleted by its user');
+    return { deleted: true, storesDeleted: r.storesDeleted };
+  });
+
   /* ---------- my devices ---------- */
   app.get('/v1/me/sessions', authed, async (req) => tokens.listSessions(uid(req), req.auth!.sessionId));
 
@@ -320,8 +332,33 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
   }
   const adminOnly = { preHandler: requireAdmin };
 
+  /* ---------- app config (public): support contacts, help videos ---------- */
+  app.get('/v1/app-config', async (_req, reply): Promise<AppConfigDto> => {
+    void reply.header('Cache-Control', 'public, max-age=600');
+    return { supportPhone: env.APNAGALLA_SUPPORT_PHONE ?? null, supportEmail: env.APNAGALLA_SUPPORT_EMAIL ?? null, helpVideos: env.APNAGALLA_HELP_VIDEOS };
+  });
+
+  /* ---------- delete my account from the web (Play Store "delete account" link) ---------- */
+  app.get('/delete-account', async (_req, reply) => reply.header('Cache-Control', 'public, max-age=300').type('text/html; charset=utf-8').send(deleteAccountPage()));
+  app.post('/v1/auth/delete-account', async (req) => {
+    const { phone, code } = parse(deleteAccountBody, req.body);
+    await otp.verify(phone, code);
+    const userId = await accounts.userIdByPhone(phone);
+    if (!userId) return { deleted: true, storesDeleted: 0 };
+    const r = await accounts.deleteAccount(userId);
+    req.log.warn({ userId, storesDeleted: r.storesDeleted }, 'account deleted from the web page');
+    return { deleted: true, storesDeleted: r.storesDeleted };
+  });
+
   /* ---------- public privacy policy (Play Store, contacts permission) ---------- */
-  app.get('/privacy', async (_req, reply) => reply.header('Cache-Control', 'public, max-age=3600').type('text/html; charset=utf-8').send(privacyPage()));
+  app.get('/privacy', async (_req, reply) => reply.header('Cache-Control', 'public, max-age=3600').type('text/html; charset=utf-8').send(
+      privacyPage({
+        legalName: env.APNAGALLA_LEGAL_NAME,
+        supportEmail: env.APNAGALLA_SUPPORT_EMAIL,
+        address: env.APNAGALLA_ADDRESS,
+        grievanceOfficer: env.APNAGALLA_GRIEVANCE_OFFICER,
+      }),
+    ));
 
   /* ---------- crash reports from the app (no outside service) ---------- */
   // Sent before or after sign-in, so no login is needed; size and rate are limited, and only text is kept.

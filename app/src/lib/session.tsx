@@ -20,6 +20,8 @@ interface SessionValue {
   verifyOtp(phone: string, code: string): Promise<void>;
   refreshMe(): Promise<void>;
   setName(name: string): Promise<void>;
+  /** Delete this login and every store it owns (needs internet), then sign out and wipe this phone. */
+  deleteAccount(): Promise<number>;
   /** Creates a store and switches to it. */
   createBusiness(body: CreateBusinessBody): Promise<void>;
   switchBusiness(businessId: string): Promise<void>;
@@ -121,6 +123,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setStatus('signedIn');
       },
       refreshMe,
+      async deleteAccount() {
+        const r = await api.deleteAccount();
+        await signOutLocally('Your account has been deleted.');
+        return r.storesDeleted;
+      },
       async setName(name) {
         await setMe(await api.updateMe(name));
       },

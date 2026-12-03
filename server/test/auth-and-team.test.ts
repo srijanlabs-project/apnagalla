@@ -296,3 +296,52 @@ describe('devices', () => {
     expect((await app.inject({ method: 'DELETE', url: `/v1/me/sessions/${otherSession.id}`, headers: bearer(phone.accessToken) })).statusCode).toBe(404);
   });
 });
+
+describe('delete my account (R12)', () => {
+  it('needs DELETE typed to confirm', async () => {
+    const a = await login('9811100001');
+    const r = await app.inject({ method: 'DELETE', url: '/v1/me', headers: bearer(a.accessToken), payload: { confirm: 'yes' } });
+    expect(r.statusCode).toBe(400);
+  });
+
+  it('empties owned stores, signs out, and frees the number', async () => {
+    const a = await login('9811100002');
+    const h = bearer(a.accessToken);
+    const biz = (await app.inject({ method: 'POST', url: '/v1/businesses', headers: h, payload: { name: 'Gone Traders' } })).json();
+    const id = 'cust-1';
+    const push = await app.inject({
+      method: 'POST',
+      url: `/v1/businesses/${biz.id}/sync/push`,
+      headers: h,
+      payload: { changes: [{ table: 'customers', id, data: { id, name: 'Ravi', billingAddress: {}, openingBalance: 0, updatedAt: new Date().toISOString() } }] },
+    });
+    expect(push.statusCode).toBe(200);
+
+    const del = await app.inject({ method: 'DELETE', url: '/v1/me', headers: h, payload: { confirm: 'DELETE' } });
+    expect(del.statusCode).toBe(200);
+    expect(del.json()).toEqual({ deleted: true, storesDeleted: 1 });
+
+    // The old session no longer works.
+    expect((await app.inject({ method: 'GET', url: '/v1/me', headers: h })).statusCode).toBe(401);
+    // The same number can sign up again, as a new person with no stores.
+    const again = await login('9811100002');
+    expect(again.me.memberships).toEqual([]);
+    expect(again.me.user.id).not.toBe(a.me.user.id);
+  });
+
+  it('works from the public web page with a sign-in code', async () => {
+    const a = await login('9811100003');
+    await app.inject({ method: 'POST', url: '/v1/businesses', headers: bearer(a.accessToken), payload: { name: 'Web Gone' } });
+    const page = await app.inject({ method: 'GET', url: '/delete-account' });
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain('Delete your account');
+
+    const e164 = normalizeIndianMobile('9811100003')!;
+    await database.db.delete(otpRequests).where(eq(otpRequests.phone, e164));
+    await app.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { phone: '9811100003' }, remoteAddress: '10.9.9.9' });
+    const wrong = await app.inject({ method: 'POST', url: '/v1/auth/delete-account', payload: { phone: '9811100003', code: '000000' } });
+    expect(wrong.statusCode).toBeGreaterThanOrEqual(400);
+    const ok = await app.inject({ method: 'POST', url: '/v1/auth/delete-account', payload: { phone: '9811100003', code: sender.last.get(e164)! } });
+    expect(ok.json()).toEqual({ deleted: true, storesDeleted: 1 });
+  });
+});

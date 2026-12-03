@@ -50,6 +50,23 @@ export interface AuthTokens {
 
 /* ---------- User / business ---------- */
 
+/** Delete my account (signed in): the user types DELETE to confirm. */
+export const deleteMeBody = z.object({ confirm: z.literal('DELETE', { message: 'Type DELETE to confirm' }) });
+/** Delete my account from the public web page: the phone number and a fresh sign-in code. */
+export const deleteAccountBody = z.object({
+  phone: phoneField,
+  code: otpVerifyBody.shape.code,
+});
+export interface DeleteAccountResponse { deleted: true; storesDeleted: number }
+
+/** GET /v1/app-config (public): support contacts and help videos for the Help screen. */
+export interface AppConfigDto {
+  supportPhone: string | null;
+  supportEmail: string | null;
+  /** Help topic id → video link (https). */
+  helpVideos: Record<string, string>;
+}
+
 export const updateMeBody = z.object({ name: z.string().trim().min(1, 'Name is required').max(80) });
 
 export const createBusinessBody = z.object({
@@ -156,6 +173,8 @@ export interface AdminStoreDto {
   bills: number;
   /** Last time any phone synced a change. */
   lastActivity: string | null;
+  /** When the store's first saved bill reached the server (quick-start measure: time from sign-up). */
+  firstBillAt: string | null;
   suspendedAt: string | null;
   suspendedReason: string | null;
 }
