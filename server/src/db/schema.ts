@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, doublePrecision, index, integer, jsonb, pgEnum, pgSequence, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, customType, doublePrecision, index, integer, jsonb, pgEnum, pgSequence, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const roleEnum = pgEnum('role', ['owner', 'staff']);
 
@@ -391,4 +391,56 @@ export const webhooks = pgTable('webhooks', {
   lastError: text('last_error'),
   lastAt: timestamp('last_at', { withTimezone: true }),
   disabledAt: timestamp('disabled_at', { withTimezone: true }),
+});
+
+/* ---------- R16 phone notices without Firebase, and the APK download ---------- */
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
+/** Things a store's phones hear about on their next background check (every ~15 minutes). */
+export const notices = pgTable(
+  'notices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    businessId: uuid('business_id')
+      .notNull()
+      .references(() => businesses.id, { onDelete: 'cascade' }),
+    /** 'owners' = owners only; 'all' = everyone in the store. */
+    audience: text('audience').notNull().default('owners'),
+    kind: text('kind').notNull(),
+    /** What it is about (order id, quote link, transfer id): one notice per thing. */
+    ref: text('ref').notNull(),
+    /** Amount, name, number…: the text is written on each phone in its own language. */
+    params: jsonb('params').$type<Record<string, string>>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('notices_business_at').on(t.businessId, t.createdAt), uniqueIndex('notices_ref').on(t.businessId, t.kind, t.ref)],
+);
+
+/** One per installed phone app: a read-only key the background check uses (no login token is kept natively). */
+export const deviceTokens = pgTable(
+  'device_tokens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    lang: text('lang').notNull().default('en'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('device_tokens_hash').on(t.tokenHash)],
+);
+
+/** Android APKs for phones without the Play Store, uploaded by an admin; the newest is served at /download. */
+export const appReleases = pgTable('app_releases', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  version: text('version').notNull(),
+  size: integer('size').notNull(),
+  sha256: text('sha256').notNull(),
+  data: bytea('data').notNull(),
+  notes: text('notes').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

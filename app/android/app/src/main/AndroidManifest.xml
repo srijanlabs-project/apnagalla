@@ -49,6 +49,11 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- R16: checks the server for orders and store news about every 15 minutes (no Firebase). -->
+        <service
+            android:name=".NoticeJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 
     <!-- Permissions -->
@@ -71,4 +76,6 @@
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <!-- Delivery alerts (Android 13+ asks before showing notifications). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- R16: keeps the 15-minute notice check after the phone restarts. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 </manifest>

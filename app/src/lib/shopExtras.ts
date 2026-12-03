@@ -18,6 +18,7 @@ export const SHOP_EXTRAS = [
   { key: 'vouchers', label: () => t('Gift vouchers'), note: () => t('Sell gift vouchers and take them as payment.') },
   { key: 'rentals', label: () => t('Rentals'), note: () => t('Things given on rent by the day, with deposit and return.') },
   { key: 'tables', label: () => t('Tables and kitchen tickets (restaurant)'), note: () => t('A running bill per table; new items print as a kitchen ticket (KOT).') },
+  { key: 'voice', label: () => t('Voice billing'), note: () => t('A mic on New sale: speak the items and they go on the bill. Uses the phone’s speech service.') },
   { key: 'loyalty', label: () => t('Loyalty points'), note: () => t('Points on every bill, used as payment later.') },
 ] as const;
 export type ShopExtra = (typeof SHOP_EXTRAS)[number]['key'];

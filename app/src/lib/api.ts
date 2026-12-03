@@ -82,7 +82,7 @@ export function subscribeSignedOut(fn: Listener): () => void {
 
 async function rawFetch(path: string, init: RequestInit & { auth?: boolean; timeoutMs?: number }): Promise<Response> {
   const headers = new Headers(init.headers);
-  if (init.body !== undefined) headers.set('content-type', 'application/json');
+  if (init.body !== undefined && !headers.has('content-type')) headers.set('content-type', 'application/json');
   // Lets the owner (Devices) and ApnaGalla see which app version each phone runs.
   headers.set('x-app-version', APP_VERSION_TAG);
   if (init.auth !== false && tokens) headers.set('authorization', `Bearer ${tokens.accessToken}`);
@@ -121,8 +121,10 @@ async function refreshTokens(): Promise<AuthTokens | null> {
   return refreshing;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, opts: { auth?: boolean; timeoutMs?: number } = {}): Promise<T> {
-  const init = { method, auth: opts.auth, timeoutMs: opts.timeoutMs, body: body === undefined ? undefined : JSON.stringify(body) };
+async function request<T>(method: string, path: string, body?: unknown, opts: { auth?: boolean; timeoutMs?: number; raw?: { data: Blob; type: string } } = {}): Promise<T> {
+  const init = opts.raw
+    ? { method, auth: opts.auth, timeoutMs: opts.timeoutMs, body: opts.raw.data, headers: { 'content-type': opts.raw.type } }
+    : { method, auth: opts.auth, timeoutMs: opts.timeoutMs, body: body === undefined ? undefined : JSON.stringify(body) };
   let res = await rawFetch(path, init);
   if (res.status === 401 && opts.auth !== false && tokens) {
     const refreshed = await refreshTokens();
@@ -167,6 +169,10 @@ export const api = {
     request<ReserveNumbersResponse>('POST', `/v1/businesses/${id}/numbers/reserve`, body, { timeoutMs }),
   returnNumbers: (id: string, body: ReturnNumbersBody) => request<void>('POST', `/v1/businesses/${id}/numbers/return`, body),
   gstinLookup: (id: string, gstin: string) => request<{ found: boolean; info: GstinInfo | null }>('GET', `/v1/businesses/${id}/gstin/${encodeURIComponent(gstin)}`, undefined, { timeoutMs: 15_000 }),
+  /** R16: the Android APK for /download (admin, on the web). */
+  adminAppReleases: () => request<{ releases: { version: string; size: number; sha256: string; notes: string; createdAt: string }[] }>('GET', '/v1/admin/app-releases'),
+  adminUploadApk: (version: string, notes: string, file: Blob) =>
+    request<{ version: string; size: number; sha256: string }>('POST', `/v1/admin/app-release?version=${encodeURIComponent(version)}&notes=${encodeURIComponent(notes)}`, undefined, { raw: { data: file, type: 'application/vnd.android.package-archive' }, timeoutMs: 300_000 }),
   adminCrashes: () =>
     request<{ rows: { at: string; businessId: string | null; message?: string; stack?: string; where?: string; url?: string; version?: string; client?: string }[] }>('GET', '/v1/admin/client-errors'),
   adminStores: (q?: string) => request<{ stores: AdminStoreDto[]; activeDevices: number }>('GET', `/v1/admin/stores${q ? `?q=${encodeURIComponent(q)}` : ''}`),
@@ -185,6 +191,7 @@ export const api = {
   linkStatus: (id: string, kind: string, refId: string) => request<{ link: { acceptedAt: string | null; acceptedBy: string | null; views: number } | null }>('GET', `/v1/businesses/${id}/links/${kind}/${refId}`),
   saveLink: (id: string, body: { kind: 'bill' | 'ledger' | 'quote'; refId: string; data: unknown }) => request<{ token: string; url: string }>('POST', `/v1/businesses/${id}/links`, body),
   features: () => request<{ scanBill: boolean; readOrder?: boolean; readProduct?: boolean; email?: boolean; eInvoice?: boolean }>('GET', '/v1/features'),
+  registerDevice: (lang: string) => request<{ token: string }>('POST', '/v1/me/devices', { lang }),
   readProduct: (id: string, image: string, mediaType: string) =>
     request<{ product: { name: string; brand: string; mrp: number; barcode: string; hsn: string; taxPct: number; unit: string; size: string } }>('POST', `/v1/businesses/${id}/read-product`, { image, mediaType }, { timeoutMs: 90_000 }),
   readOrder: (id: string, text: string) => request<{ customerName: string; lines: { name: string; qty: number; unit: string }[] }>('POST', `/v1/businesses/${id}/read-order`, { text }, { timeoutMs: 60_000 }),

@@ -105,3 +105,33 @@ describe('admin panel', () => {
     expect(actions).toEqual(expect.arrayContaining(['payment.voided', 'invoice.cancelled']));
   });
 });
+
+describe('APK download (R16)', () => {
+  it('shows "soon" until an admin uploads the APK, then serves the newest', async () => {
+    expect((await app.inject({ method: 'GET', url: '/download' })).body).toContain('The download will be here soon');
+    expect((await app.inject({ method: 'GET', url: '/v1/app/apnagalla.apk' })).statusCode).toBe(404);
+    const apk = Buffer.concat([Buffer.from('PK\x03\x04'), Buffer.alloc(5000, 7)]);
+    const up = (h: Record<string, string>, body: Buffer, version = '1.0.3') =>
+      app.inject({ method: 'POST', url: `/v1/admin/app-release?version=${version}&notes=First%20build`, headers: { ...h, 'content-type': 'application/vnd.android.package-archive' }, payload: body });
+    const someone = await login('9700000301');
+    expect((await up(someone.h, apk)).statusCode).toBe(403);
+    const admin = await login(ADMIN);
+    expect((await up(admin.h, Buffer.alloc(5000, 1))).statusCode).toBe(400); // not an APK
+    expect((await up(admin.h, apk, '1.0;rm')).statusCode).toBe(400);
+    const ok = await up(admin.h, apk);
+    expect(ok.statusCode).toBe(201);
+    const page = (await app.inject({ method: 'GET', url: '/download' })).body;
+    expect(page).toContain('Download ApnaGalla 1.0.3');
+    expect(page).toContain('First build');
+    const file = await app.inject({ method: 'GET', url: '/v1/app/apnagalla.apk' });
+    expect(file.statusCode).toBe(200);
+    expect(file.headers['content-type']).toContain('application/vnd.android.package-archive');
+    expect(file.headers['content-disposition']).toContain('ApnaGalla-1.0.3.apk');
+    expect(file.rawPayload.equals(apk)).toBe(true);
+    // A newer one replaces it on the page; only three are kept.
+    for (const v of ['1.0.4', '1.0.5', '1.0.6']) await up(admin.h, Buffer.concat([apk, Buffer.from(v)]), v);
+    expect((await app.inject({ method: 'GET', url: '/download' })).body).toContain('Download ApnaGalla 1.0.6');
+    const list = (await app.inject({ method: 'GET', url: '/v1/admin/app-releases', headers: admin.h })).json();
+    expect(list.releases.map((r: { version: string }) => r.version)).toEqual(['1.0.6', '1.0.5', '1.0.4']);
+  });
+});

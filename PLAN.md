@@ -738,6 +738,25 @@ the app side is built anyway and switches on when that arrives.
   - **Webhooks:** up to 5, public https addresses only. Each POST is signed in the x-apnagalla-signature header as t=(unix time),v1=(HMAC-SHA256 of "t.body" with the secret). They send saved bills, payments, customers and items after each sync, with a 5 s timeout, and record the last status.
 - **Phones without Google Play Services** (X9): the Android app uses no Play Services (no Firebase or ML Kit), so it runs on such phones as is. What is left is distribution: **the owner uploads the signed APK** for a download page, or lists the app on another store.
 
+#### R16 decisions (4 Dec 2026: no Google services, APK download)
+- **No Firebase.** Nothing a shop needs every day may depend on Google. Phone notices are not instant; they come from a background check:
+  - **How it works:** after sign-in, the Android app gets a read-only device key (POST /v1/me/devices; only a hash is stored). Android's own JobScheduler (NoticeJob, no Google library) calls GET /v1/notices with it about every 15 minutes when online, and shows new items as notifications. Battery-saving can stretch this at night, which is fine for shops.
+  - **What it reports:**
+    - a new online-store order (everyone in the store)
+    - a quote accepted on its link (owners)
+    - stock sent from another store, one notice per transfer (everyone)
+    - the plan ending in 7, 3, 1 or 0 days (owners)
+  - **Language:** Hindi or English, in the phone's app language.
+  - **Signing out:** stops the job and revokes the key. A removed or paused member gets nothing.
+  - **Alerts the phone already worked out itself** (low stock, dues, morning summary, expiry) stay as they were.
+  - **Later, if shops miss orders:** WhatsApp for new online orders.
+- **Voice billing is off by default:** it is now a shop feature in Invoice settings → Shop features, because it uses the phone's (usually Google's) speech service and is mainly a demo and marketing feature.
+- **APK download:** apnagalla.srijanlabs.in/download.
+  - **Hosting:** the file is kept in our own database (not GitHub) and served at /v1/app/apnagalla.apk, at most 20 downloads an hour per address. The newest three uploads are kept.
+  - **Uploading:** Admin console → App download, where you pick the signed release APK and give a version.
+  - **The page:** Hindi and English install steps and the SHA-256. It is linked from the marketing page footer and Help → "Install on a phone without the Play Store".
+- **The GitHub repository can be made private:** nothing reads the code from GitHub except Railway's deploy, which keeps working through its GitHub app.
+
 ## 11. Your action items (can run in parallel with the build)
 - [ ] Start **TRAI DLT registration** with an SMS provider (business entity, sender ID, OTP template). Takes days to weeks; until it's done, OTP runs in test mode.
 - [ ] Create a **Google Play developer account**.

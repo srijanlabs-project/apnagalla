@@ -5,7 +5,7 @@
  */
 const ASSETS = 'ag-assets';
 const SHELL = 'ag-shell';
-const NOT_APP = /^\/(v1\/|p\/|s\/|privacy|delete-account|sw\.js|sw-assets\.json)|^\/$/;
+const NOT_APP = /^\/(v1\/|p\/|s\/|privacy|delete-account|download|sw\.js|sw-assets\.json)|^\/$/;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

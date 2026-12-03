@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ClassicPrinterPlugin.class);
         registerPlugin(ShopToolsPlugin.class);
         registerPlugin(UpiInboxPlugin.class);
+        registerPlugin(NoticesPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

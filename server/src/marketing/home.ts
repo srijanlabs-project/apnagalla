@@ -263,7 +263,7 @@ footer nav{display:flex;gap:20px}footer nav a{color:var(--muted)}
 
 <footer><div class="wrap">
   <div class="by"><span>© ${year} ApnaGalla · A product of</span><a href="https://srijanlabs.in" target="_blank" rel="noopener">Srijan Labs</a></div>
-  <nav><a href="/privacy">Privacy policy</a><a href="/app">Log in</a></nav>
+  <nav><a href="/privacy">Privacy policy</a><a href="/download">Android app (APK)</a><a href="/app">Log in</a></nav>
 </div></footer>
 <script>
 (function(){

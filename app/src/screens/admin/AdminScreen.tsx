@@ -20,6 +20,7 @@ import {
 import AdminBilling from './AdminBilling';
 import AdminCatalog from './AdminCatalog';
 import AdminCrashes from './AdminCrashes';
+import AdminDownload from './AdminDownload';
 import { formatIndianMobile, type AdminStoreDto, type AuditEntryDto } from '@invoice/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { SelectField, TextField } from '../../components/Fields';
@@ -42,6 +43,7 @@ export default function AdminScreen() {
   const [billing, setBilling] = useState(false);
   const [catalog, setCatalog] = useState(false);
   const [crashes, setCrashes] = useState(false);
+  const [download, setDownload] = useState(false);
   const [planFor, setPlanFor] = useState<AdminStoreDto | null>(null);
   const [planForm, setPlanForm] = useState({ planId: 'dukan', months: 12, days: 30 });
   const [toast] = useIonToast();
@@ -107,6 +109,7 @@ export default function AdminScreen() {
             <IonButton onClick={() => setBilling(true)}>{t('Plans and codes')}</IonButton>
             <IonButton onClick={() => setCatalog(true)}>{t('Product list')}</IonButton>
             <IonButton onClick={() => setCrashes(true)}>{t('Crashes')}</IonButton>
+            <IonButton onClick={() => setDownload(true)}>{t('App download')}</IonButton>
             <IonButton href="/app">{t('Back to app')}</IonButton>
           </IonButtons>
         </IonToolbar>
@@ -171,6 +174,7 @@ export default function AdminScreen() {
         <AdminBilling isOpen={billing} onClose={() => setBilling(false)} />
         <AdminCatalog isOpen={catalog} onClose={() => setCatalog(false)} />
         <AdminCrashes isOpen={crashes} onClose={() => setCrashes(false)} />
+        <AdminDownload isOpen={download} onClose={() => setDownload(false)} />
         <IonModal isOpen={!!planFor} onDidDismiss={() => setPlanFor(null)} initialBreakpoint={0.6} breakpoints={[0, 0.6, 1]}>
           <IonContent className="ion-padding">
             <h2>{planFor?.name}</h2>

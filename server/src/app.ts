@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { voucherState } from './services/vouchers';
 import { privacyPage } from './legal/privacy';
 import { deleteAccountPage } from './legal/deleteAccount';
@@ -15,8 +16,10 @@ import { renderStorePage, storeClosed, storeNotFound } from './services/storePag
 import { LinkService, linkBody, linkGone, renderLink } from './services/links';
 import { centralPricesBody, sendPrices } from './services/centralPrices';
 import { OpenApiService, apiKeyBody, webhookBody } from './services/openApi';
-import { and, count, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
-import { auditLog, businesses, syncRecords, users } from './db/schema';
+import { NoticeService, money } from './services/notices';
+import { downloadPage } from './legal/download';
+import { and, count, desc, eq, gt, inArray, lt, notInArray, sql } from 'drizzle-orm';
+import { appReleases, auditLog, businesses, syncRecords, users } from './db/schema';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { z, ZodError, type ZodType } from 'zod';
 import {
@@ -345,6 +348,46 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
   });
 
   /* ---------- delete my account from the web (Play Store "delete account" link) ---------- */
+  /* ---------- R16 APK download for phones without the Play Store (file kept in our database) ---------- */
+  const latestRelease = async () =>
+    (await db.select({ id: appReleases.id, version: appReleases.version, size: appReleases.size, sha256: appReleases.sha256, notes: appReleases.notes, createdAt: appReleases.createdAt }).from(appReleases).orderBy(desc(appReleases.createdAt)).limit(1))[0] ?? null;
+  app.get('/download', async (_req, reply) => reply.header('Cache-Control', 'public, max-age=120').type('text/html; charset=utf-8').send(downloadPage(await latestRelease())));
+  // Under /v1 so the per-address rate limit applies; the newest file is kept in memory once read.
+  let apkCache: { id: string; data: Buffer } | null = null;
+  app.get('/v1/app/apnagalla.apk', { config: { rateLimit: { max: 20, timeWindow: '1 hour' } } }, async (_req, reply) => {
+    const r = await latestRelease();
+    if (!r) throw new HttpError(404, 'not_found', 'No app file uploaded yet');
+    if (apkCache?.id !== r.id) {
+      const [row] = await db.select({ data: appReleases.data }).from(appReleases).where(eq(appReleases.id, r.id));
+      apkCache = { id: r.id, data: row!.data };
+    }
+    const row = apkCache;
+    return reply
+      .header('Cache-Control', 'public, max-age=300')
+      .header('ETag', `"${r.sha256}"`)
+      .header('Content-Disposition', `attachment; filename="ApnaGalla-${r.version.replace(/[^0-9A-Za-z.]/g, '')}.apk"`)
+      .type('application/vnd.android.package-archive')
+      .send(row.data);
+  });
+  app.addContentTypeParser(['application/vnd.android.package-archive', 'application/octet-stream'], { parseAs: 'buffer', bodyLimit: 150_000_000 }, (_req, body, done) => done(null, body));
+  app.post<{ Querystring: { version?: string; notes?: string } }>('/v1/admin/app-release', { ...adminOnly, bodyLimit: 150_000_000 }, async (req, reply) => {
+    const version = String(req.query.version ?? '').trim();
+    if (!/^[0-9A-Za-z.+-]{1,30}$/.test(version)) throw badRequest('bad_version', 'Give the version, e.g. 1.0.3');
+    const data = req.body;
+    if (!Buffer.isBuffer(data) || data.length < 1000 || data[0] !== 0x50 || data[1] !== 0x4b) throw badRequest('bad_apk', 'Send the .apk file');
+    const sha256 = createHash('sha256').update(data).digest('hex');
+    const notes = String(req.query.notes ?? '').slice(0, 300);
+    await db.insert(appReleases).values({ version, size: data.length, sha256, data, notes });
+    // Keep the newest three; older files only take space.
+    const keep = await db.select({ id: appReleases.id }).from(appReleases).orderBy(desc(appReleases.createdAt)).limit(3);
+    await db.delete(appReleases).where(notInArray(appReleases.id, keep.map((k) => k.id)));
+    await audit(db, { businessId: null, actorUserId: uid(req), action: 'app.release', detail: { version, size: data.length } });
+    return reply.status(201).send({ version, size: data.length, sha256 });
+  });
+  app.get('/v1/admin/app-releases', adminOnly, async () => ({
+    releases: await db.select({ version: appReleases.version, size: appReleases.size, sha256: appReleases.sha256, notes: appReleases.notes, createdAt: appReleases.createdAt }).from(appReleases).orderBy(desc(appReleases.createdAt)),
+  }));
+
   app.get('/delete-account', async (_req, reply) => reply.header('Cache-Control', 'public, max-age=300').type('text/html; charset=utf-8').send(deleteAccountPage()));
   app.post('/v1/auth/delete-account', async (req) => {
     const { phone, code } = parse(deleteAccountBody, req.body);
@@ -475,8 +518,41 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
     // R15 X5: the store's webhooks hear about what was saved (in the background).
     const ok = new Set(results.filter((r) => r.status === 'ok').map((r) => `${r.table}:${r.id}`));
     const saved = changes.filter((c) => ok.has(`${c.table}:${c.id}`));
+    // R16: stock sent to this store shows on its phones (one notice per transfer).
+    const incoming = new Map<string, { from: string; lines: number }>();
+    for (const c of saved) {
+      const d = (c as { data?: Record<string, unknown> }).data;
+      if (c.table === 'stockMoves' && d?.kind === 'transfer' && d.inTransit && typeof d.transferId === 'string' && typeof d.otherBusinessId === 'string') {
+        const cur = incoming.get(d.transferId) ?? { from: d.otherBusinessId, lines: 0 };
+        cur.lines++;
+        incoming.set(d.transferId, cur);
+      }
+    }
+    for (const [transferId, x] of incoming) {
+      const [other] = await db.select({ name: businesses.name }).from(businesses).where(eq(businesses.id, x.from)).limit(1);
+      await notices.add(req.params.businessId, 'transfer', transferId, { from: other?.name ?? '', lines: String(x.lines) }).catch(() => undefined);
+    }
     if (saved.length) void openApi.notify(req.params.businessId, saved as never).catch((e) => app.log.warn(e, 'webhook failed'));
     return { results };
+  });
+
+  /* ---------- R16 phone notices without Firebase ---------- */
+  // The app registers a read-only device key; Android's background job checks about every 15 minutes.
+  app.post('/v1/me/devices', { ...authed, config: { rateLimit: { max: 20, timeWindow: '1 hour' } } }, async (req, reply) => {
+    const b = parse(z.object({ lang: z.string().max(5).default('en') }), req.body ?? {});
+    return reply.status(201).send({ token: await notices.registerDevice(uid(req), b.lang) });
+  });
+  app.delete('/v1/devices/self', async (req) => {
+    const key = String(req.headers['x-device-key'] ?? '');
+    if (key) await notices.revokeDevice(key);
+    return { ok: true };
+  });
+  app.get<{ Querystring: { since?: string } }>('/v1/notices', async (req) => {
+    const key = String(req.headers['x-device-key'] ?? '');
+    const since = req.query.since && !Number.isNaN(Date.parse(req.query.since)) ? new Date(req.query.since) : null;
+    const list = key ? await notices.forDevice(key, since) : null;
+    if (!list) throw new HttpError(401, 'bad_device', 'This phone is not signed in');
+    return { notices: list, now: new Date().toISOString() };
   });
 
   /* ---------- R15 X5 open API: keys, read endpoints, webhooks (owner) ---------- */
@@ -588,6 +664,7 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
 
   /* ---------- R13 bill and khata links ---------- */
   const links = new LinkService(db);
+  const notices = new NoticeService(db, (id) => billing.status(id));
   app.post<{ Params: BizParams }>('/v1/businesses/:businessId/links', { ...authed, bodyLimit: 1_000_000 }, async (req) => {
     await accounts.requireRole(uid(req), req.params.businessId);
     const token = await links.save(req.params.businessId, parse(linkBody, req.body));
@@ -602,7 +679,9 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
   app.post<{ Params: { token: string } }>('/p/:token/accept', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req, reply) => {
     const body = (req.body ?? {}) as { name?: unknown };
     const name = typeof body.name === 'string' ? body.name.trim() : '';
-    if (!name || !(await links.accept(req.params.token, name))) return reply.status(400).type('text/html; charset=utf-8').send(linkGone());
+    const ok = name ? await links.accept(req.params.token, name) : null;
+    if (!ok) return reply.status(400).type('text/html; charset=utf-8').send(linkGone());
+    if (ok.first) await notices.add(ok.businessId, 'quote', req.params.token, { number: ok.number, name: name.slice(0, 60) }).catch(() => undefined);
     return reply.redirect(`/p/${req.params.token}`, 303);
   });
   app.get<{ Params: BizParams & { kind: string; refId: string } }>('/v1/businesses/:businessId/links/:kind/:refId', authed, async (req) => {
@@ -622,7 +701,10 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
   app.post<{ Params: { slug: string } }>('/v1/store/:slug/orders', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req, reply) => {
     const page = await store.page(req.params.slug.toLowerCase());
     if (page && !(await billing.allows(page.businessId, 'onlineStore'))) throw new HttpError(404, 'not_found', 'This store is not taking orders online right now');
-    return reply.status(201).send(await store.placeOrder(req.params.slug.toLowerCase(), parse(onlineOrderBody, req.body)));
+    const order = parse(onlineOrderBody, req.body);
+    const placed = await store.placeOrder(req.params.slug.toLowerCase(), order);
+    if (page) await notices.add(page.businessId, 'order', placed.orderId, { amount: money(placed.total), name: order.name.slice(0, 60), items: String(order.lines.length) }).catch(() => undefined);
+    return reply.status(201).send(placed);
   });
   app.get<{ Params: BizParams & { slug: string } }>('/v1/businesses/:businessId/store-slug/:slug', authed, async (req) => {
     await accounts.requireRole(uid(req), req.params.businessId, ['owner']);

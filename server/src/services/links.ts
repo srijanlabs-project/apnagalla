@@ -65,11 +65,13 @@ export class LinkService {
   }
 
   /** R14: the client accepts a quotation. The first acceptance stays. */
-  async accept(token: string, name: string): Promise<boolean> {
+  /** Null when the link can't be accepted; `first` is false when it was already accepted. */
+  async accept(token: string, name: string): Promise<{ first: boolean; businessId: string; number: string } | null> {
     const [row] = await this.db.select().from(sharedLinks).where(eq(sharedLinks.token, token));
-    if (!row || row.kind !== 'quote' || row.expiresAt < new Date()) return false;
-    if (!row.data.acceptedAt) await this.db.update(sharedLinks).set({ data: { ...row.data, acceptedAt: new Date().toISOString(), acceptedBy: name.slice(0, 80) } }).where(eq(sharedLinks.token, token));
-    return true;
+    if (!row || row.kind !== 'quote' || row.expiresAt < new Date()) return null;
+    const first = !row.data.acceptedAt;
+    if (first) await this.db.update(sharedLinks).set({ data: { ...row.data, acceptedAt: new Date().toISOString(), acceptedBy: name.slice(0, 80) } }).where(eq(sharedLinks.token, token));
+    return { first, businessId: row.businessId, number: String(row.data.number ?? '') };
   }
 
   async status(businessId: string, kind: string, refId: string): Promise<{ acceptedAt: string | null; acceptedBy: string | null; views: number } | null> {

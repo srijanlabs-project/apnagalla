@@ -7,7 +7,7 @@ import { t } from '../../lib/i18n';
 import { APP_VERSION_LABEL } from '../../lib/version';
 
 /** The first ten things a new shop asks about. `id` is the key for its video in APNAGALLA_HELP_VIDEOS. */
-const TOPICS: { id: string; title: () => string; steps: () => string[]; open: string }[] = [
+const TOPICS: { id: string; title: () => string; steps: () => string[]; open?: string }[] = [
   {
     id: 'first-bill',
     title: () => t('Make your first bill'),
@@ -61,6 +61,11 @@ const TOPICS: { id: string; title: () => string; steps: () => string[]; open: st
     title: () => t('Keep your data safe'),
     steps: () => [t('Everything is saved on the phone and copied to the cloud when online.'), t('More → Backup and restore makes a full backup file.'), t('More → Daily Excel backup sends your data every night to email or Google Drive.')],
     open: '/tabs/more/full-backup',
+  },
+  {
+    id: 'install',
+    title: () => t('Install on a phone without the Play Store'),
+    steps: () => [t('On that phone, open apnagalla.srijanlabs.in/download in the browser.'), t('Tap Download, open the file and allow installing from the browser when asked.'), t('Open ApnaGalla and log in with your mobile number. Download again from the same page to update.')],
   },
   {
     id: 'plans',
@@ -121,9 +126,11 @@ export default function HelpScreen() {
                     <IonIcon icon={playCircleOutline} slot="start" /> {t('Watch the video')}
                   </IonButton>
                 )}
-                <IonButton size="small" fill="outline" routerLink={topic.open}>
-                  <IonIcon icon={openOutline} slot="start" /> {t('Open this screen')}
-                </IonButton>
+                {topic.open && (
+                  <IonButton size="small" fill="outline" routerLink={topic.open}>
+                    <IonIcon icon={openOutline} slot="start" /> {t('Open this screen')}
+                  </IonButton>
+                )}
               </div>
             </IonAccordion>
           );

@@ -4,6 +4,8 @@ import { useState } from 'react';
 import VoiceSheet from './VoiceSheet';
 import { t } from '../../lib/i18n';
 import type { SaleCtx } from './saleTypes';
+import { useBusiness } from '../../lib/business';
+import { extraOn } from '../../lib/shopExtras';
 
 /** "3*rice" or "2.5 x sugar": quantity first, then the item (keyboard billing). */
 export function splitQty(s: string): { qty: number; text: string } | null {
@@ -17,6 +19,8 @@ export function splitQty(s: string): { qty: number; text: string } | null {
 export default function ItemSearch({ c }: { c: SaleCtx }) {
   const { q, setQ, items, matches, addItem, byBarcode, setScanning } = c;
   const [voice, setVoice] = useState(false);
+  // Voice billing is a shop feature, off unless the shop turns it on (it uses the phone's speech service).
+  const voiceOn = extraOn(useBusiness().settings, 'voice');
   return (
     <>
           <div className="search-row">
@@ -38,14 +42,16 @@ export default function ItemSearch({ c }: { c: SaleCtx }) {
               placeholder={t('Search item or type barcode (3*rice adds 3)')}
               debounce={0}
             />
-            <IonButton fill="clear" onClick={() => setVoice(true)} aria-label={t('Speak the bill')}>
-              <IonIcon icon={micOutline} slot="icon-only" />
-            </IonButton>
+            {voiceOn && (
+              <IonButton fill="clear" onClick={() => setVoice(true)} aria-label={t('Speak the bill')}>
+                <IonIcon icon={micOutline} slot="icon-only" />
+              </IonButton>
+            )}
             <IonButton fill="clear" onClick={() => setScanning(true)} aria-label={t('Scan barcode')}>
               <IonIcon icon={barcodeOutline} slot="icon-only" />
             </IonButton>
           </div>
-          <VoiceSheet isOpen={voice} onClose={() => setVoice(false)} businessId={c.actor.businessId} items={items ?? []} onAdd={addItem} />
+          {voiceOn && <VoiceSheet isOpen={voice} onClose={() => setVoice(false)} businessId={c.actor.businessId} items={items ?? []} onAdd={addItem} />}
     </>
   );
 }

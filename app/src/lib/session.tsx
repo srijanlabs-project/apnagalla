@@ -6,6 +6,7 @@ import { clearLocalData, pendingChangesCount } from './db';
 import { CLIENT_KIND } from './platform';
 import { returnAllNumbers, syncNow } from './syncEngine';
 import { KEYS, kv } from './storage';
+import { startNotices, stopNotices } from './notices';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -70,6 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOutLocally = useCallback(
     async (reason?: string) => {
+      await stopNotices();
       await saveTokens(null);
       await setMe(null);
       await selectBusiness(null);
@@ -105,6 +107,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })();
     return subscribeSignedOut((reason) => void signOutLocally(reason));
   }, [refreshMe, signOutLocally]);
+
+  // R16: the background check for orders and store news (phone app only).
+  useEffect(() => {
+    if (status === 'signedIn') void startNotices();
+  }, [status]);
 
   const membership = pickMembership(me, currentId);
 

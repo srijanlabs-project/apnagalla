@@ -434,3 +434,61 @@ describe('open API and webhooks (R15)', () => {
     expect((await svc.listWebhooks(biz.id))[0]!.lastStatus).toBe(200);
   });
 });
+
+describe('phone notices without Firebase (R16)', () => {
+  const quote = { store: { name: 'Q Co', phone: '' }, upi: null, number: 'E-7', date: '2026-12-04', customer: 'Raj', lines: [{ name: 'Tiles', qty: 10, unit: 'box', amount: 50000 }], subtotal: 50000, tax: 0, total: 50000, paid: 0, due: 50000 };
+
+  it('tells owners about an accepted quote once, and everyone about stock on the way', async () => {
+    const a = await login('9200000501');
+    const aH = bearer(a.accessToken);
+    const main = await createStore(aH, 'Main Shop');
+    const branch = await createStore(aH, 'Branch Shop');
+    // Staff of the branch.
+    const inv = (await app.inject({ method: 'POST', url: `/v1/businesses/${branch.id}/invites`, headers: aH, payload: { phone: '9200000502' } })).json();
+    const s = await login('9200000502');
+    expect((await app.inject({ method: 'POST', url: `/v1/invites/${inv.id}/accept`, headers: bearer(s.accessToken) })).statusCode).toBe(200);
+    const ownerKey = (await app.inject({ method: 'POST', url: '/v1/me/devices', headers: aH, payload: { lang: 'en' } })).json().token as string;
+    const staffKey = (await app.inject({ method: 'POST', url: '/v1/me/devices', headers: bearer(s.accessToken), payload: { lang: 'hi' } })).json().token as string;
+    expect(ownerKey).toMatch(/^dv_/);
+
+    // A client accepts the branch's quote twice: one notice.
+    const { token } = (await app.inject({ method: 'POST', url: `/v1/businesses/${branch.id}/links`, headers: aH, payload: { kind: 'quote', refId: 'est-1', data: quote } })).json();
+    for (let i = 0; i < 2; i++) {
+      const r = await app.inject({ method: 'POST', url: `/p/${token}/accept`, headers: { 'content-type': 'application/x-www-form-urlencoded' }, payload: 'name=Raj%20Builders' });
+      expect(r.statusCode).toBe(303);
+    }
+    // The owner sends stock from Main to Branch (two lines, one transfer).
+    const at = new Date().toISOString();
+    const move = (id: string, itemId: string) => ({ id, itemId, itemName: itemId, qty: 5, kind: 'transfer', reason: 'transfer', date: '2026-12-04', transferId: 'tr-1', otherBusinessId: main.id, inTransit: true, updatedAt: at });
+    const push = await app.inject({ method: 'POST', url: `/v1/businesses/${branch.id}/sync/push`, headers: aH, payload: { changes: [{ table: 'stockMoves', id: 'mv1', data: move('mv1', 'rice') }, { table: 'stockMoves', id: 'mv2', data: move('mv2', 'dal') }] } });
+    expect(push.json().results.map((r: { status: string }) => r.status)).toEqual(['ok', 'ok']);
+
+    const read = async (key: string, since?: string) => app.inject({ method: 'GET', url: `/v1/notices${since ? `?since=${encodeURIComponent(since)}` : ''}`, headers: { 'x-device-key': key } });
+    const owner = (await read(ownerKey)).json();
+    const titles = owner.notices.map((n: { title: string }) => n.title).sort();
+    expect(titles).toEqual(['Branch Shop: Quote E-7 accepted', 'Branch Shop: Stock on the way']);
+    expect(owner.notices.find((n: { title: string; body: string }) => n.title.includes('Stock')).body).toContain('2 items sent from Main Shop');
+    // Staff hear about stock, not quotes, in their own language.
+    const staff = (await read(staffKey)).json();
+    expect(staff.notices.map((n: { title: string }) => n.title)).toEqual(['माल रास्ते में है']);
+    // Nothing new since the last check.
+    expect((await read(ownerKey, owner.now)).json().notices).toEqual([]);
+    // Signed out: the key stops working.
+    await app.inject({ method: 'DELETE', url: '/v1/devices/self', headers: { 'x-device-key': ownerKey } });
+    expect((await read(ownerKey)).statusCode).toBe(401);
+    expect((await read('dv_nope')).statusCode).toBe(401);
+  });
+
+  it('warns owners 7, 3, 1 and 0 days before the plan ends', async () => {
+    const { NoticeService } = await import('../src/services/notices');
+    const a = await login('9200000503');
+    const biz = await createStore(bearer(a.accessToken), 'Plan Co');
+    let daysLeft = 3;
+    const svc = new NoticeService(database.db, async () => ({ state: 'active', until: '2026-12-07', daysLeft }));
+    const key = await svc.registerDevice(a.me.user.id, 'en');
+    const first = await svc.forDevice(key, null);
+    expect(first).toEqual([expect.objectContaining({ id: `plan-${biz.id}-2026-12-07-3`, title: 'Your plan ends in 3 days' })]);
+    daysLeft = 5;
+    expect(await svc.forDevice(key, null)).toEqual([]);
+  });
+});

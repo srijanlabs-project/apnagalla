@@ -134,3 +134,12 @@ describe('R15 bank statement match', () => {
     expect(r.onlyInApp.map((l) => l.label)).toEqual(['Cheque 123']);
   });
 });
+
+describe('R16 voice billing is opt-in', () => {
+  it('is off until the shop turns it on', async () => {
+    const { extraOn } = await import('./shopExtras');
+    const s = (await db.settings.get('b1'))!;
+    expect(extraOn(s, 'voice')).toBe(false);
+    expect(extraOn({ ...s, extras: { ...s.extras, voice: true } }, 'voice')).toBe(true);
+  });
+});
