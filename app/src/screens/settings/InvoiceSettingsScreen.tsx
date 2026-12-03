@@ -224,6 +224,7 @@ export default function InvoiceSettingsScreen() {
           disabled={ro}
         />
         <ToggleRow label={t('Round off total to nearest ₹1')} checked={s.roundOff} onChange={(roundOff) => patch({ roundOff })} disabled={ro} />
+        <ToggleRow label={t('Returns: exchange or credit only')} note={t('Staff can exchange a returned item or keep the money as credit, not give cash back. Add “Exchange only” to your bill terms.')} checked={!!s.exchangeOnly} onChange={(exchangeOnly) => patch({ exchangeOnly })} disabled={ro} />
         <TextArea label={t('Default notes')} value={s.defaultNotes} onChange={(defaultNotes) => patch({ defaultNotes })} disabled={ro} />
         <TextArea label={t('Default terms & conditions')} value={s.defaultTerms} onChange={(defaultTerms) => patch({ defaultTerms })} disabled={ro} rows={3} />
       </FormSection>

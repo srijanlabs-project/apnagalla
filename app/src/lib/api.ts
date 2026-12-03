@@ -174,9 +174,22 @@ export const api = {
   adminSuspend: (id: string, reason: string) => request<void>('POST', `/v1/admin/stores/${id}/suspend`, { reason }),
   adminReactivate: (id: string) => request<void>('POST', `/v1/admin/stores/${id}/reactivate`),
   adminAudit: (id: string) => request<{ entries: AuditEntryDto[] }>('GET', `/v1/admin/stores/${id}/audit`),
-  features: () => request<{ scanBill: boolean; readOrder?: boolean; email?: boolean; eInvoice?: boolean }>('GET', '/v1/features'),
+  /** R15 X5 open API (owner). */
+  openApi: (id: string) =>
+    request<{ keys: { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null }[]; webhooks: { id: string; url: string; events: string[]; lastStatus: number | null; lastError: string | null; lastAt: string | null }[] }>('GET', `/v1/businesses/${id}/api-keys`),
+  createApiKey: (id: string, name: string) => request<{ id: string; key: string; prefix: string }>('POST', `/v1/businesses/${id}/api-keys`, { name }),
+  revokeApiKey: (id: string, keyId: string) => request<{ ok: true }>('DELETE', `/v1/businesses/${id}/api-keys/${keyId}`),
+  createWebhook: (id: string, url: string, events: string[]) => request<{ id: string; secret: string }>('POST', `/v1/businesses/${id}/webhooks`, { url, events }),
+  deleteWebhook: (id: string, hookId: string) => request<{ ok: true }>('DELETE', `/v1/businesses/${id}/webhooks/${hookId}`),
+  sendPrices: (id: string, to: string[], items: { name: string; barcode: string | null; rate: number; mrp: number | null }[]) => request<{ stores: { businessId: string; updated: number; notFound: number }[] }>('POST', `/v1/businesses/${id}/send-prices`, { to, items }, { timeoutMs: 60_000 }),
+  linkStatus: (id: string, kind: string, refId: string) => request<{ link: { acceptedAt: string | null; acceptedBy: string | null; views: number } | null }>('GET', `/v1/businesses/${id}/links/${kind}/${refId}`),
+  saveLink: (id: string, body: { kind: 'bill' | 'ledger' | 'quote'; refId: string; data: unknown }) => request<{ token: string; url: string }>('POST', `/v1/businesses/${id}/links`, body),
+  features: () => request<{ scanBill: boolean; readOrder?: boolean; readProduct?: boolean; email?: boolean; eInvoice?: boolean }>('GET', '/v1/features'),
+  readProduct: (id: string, image: string, mediaType: string) =>
+    request<{ product: { name: string; brand: string; mrp: number; barcode: string; hsn: string; taxPct: number; unit: string; size: string } }>('POST', `/v1/businesses/${id}/read-product`, { image, mediaType }, { timeoutMs: 90_000 }),
   readOrder: (id: string, text: string) => request<{ customerName: string; lines: { name: string; qty: number; unit: string }[] }>('POST', `/v1/businesses/${id}/read-order`, { text }, { timeoutMs: 60_000 }),
   eInvoice: (id: string, gstin: string, payload: unknown) => request<{ irn: string; ackNo: string; ackDate: string; signedQr: string }>('POST', `/v1/businesses/${id}/einvoice`, { gstin, payload }, { timeoutMs: 40_000 }),
+  ewayBill: (id: string, gstin: string, bill: unknown) => request<{ ewbNo: string; ewbDate: string; validUpto: string }>('POST', `/v1/businesses/${id}/ewaybill`, { gstin, bill }, { timeoutMs: 40_000 }),
   eInvoiceCancel: (id: string, body: { gstin: string; irn: string; reason: '1' | '2' | '3' | '4'; remark: string }) => request<{ cancelled: boolean }>('POST', `/v1/businesses/${id}/einvoice/cancel`, body, { timeoutMs: 40_000 }),
   emailDoc: (id: string, body: { to: string; subject: string; body: string; fileName: string; pdfBase64: string }) => request<{ sent: boolean }>('POST', `/v1/businesses/${id}/email-doc`, body, { timeoutMs: 40_000 }),
   voucher: (id: string, code: string) =>

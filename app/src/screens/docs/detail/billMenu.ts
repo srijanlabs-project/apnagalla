@@ -28,6 +28,9 @@ export interface BillMenuCtx {
   hasPhone: boolean;
   act: {
     whatsappToNumber(): void;
+    sendLink(): void;
+    sendQuote(): void;
+    repeat(every: 'month' | 'week' | null): void;
     share(): void;
     email(): void;
     printA4(): void;
@@ -64,6 +67,11 @@ export function billMenu(c: BillMenuCtx): MenuGroup[] {
       items: [
         ...when(c.hasPhone, { text: t('Share PDF'), handler: act.share }),
         { text: t('WhatsApp to a number'), handler: act.whatsappToNumber },
+        ...when(inv && inv.status === 'saved', { text: t('Send bill link (opens in browser, pay by UPI)'), handler: act.sendLink }),
+        ...when(est && est.status === 'open', { text: t('Send for approval (client accepts online)'), handler: act.sendQuote }),
+        ...when(c.isOwner && inv?.status === 'saved' && !inv.repeatOf && !(inv.repeat && !inv.repeat.stopped), { text: t('Repeat this bill every month'), handler: () => act.repeat('month') }),
+        ...when(c.isOwner && inv?.status === 'saved' && !inv.repeatOf && !(inv.repeat && !inv.repeat.stopped), { text: t('Repeat this bill every week'), handler: () => act.repeat('week') }),
+        ...when(c.isOwner && inv?.repeat && !inv.repeat.stopped, { text: t('Stop repeating this bill'), handler: () => act.repeat(null) }),
         ...when(c.emailOn && doc.status !== 'draft', { text: t('Email'), handler: act.email }),
         { text: t('Print A4'), handler: act.printA4 },
         ...when(doc.status !== 'draft' && !est, { text: c.printerLabel, handler: act.receipt }),

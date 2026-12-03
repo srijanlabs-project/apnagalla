@@ -464,3 +464,30 @@ ion-select.select-label-placement-stacked .label-text-wrapper { transform: none;
 .plan-lines ion-item { --min-height: 30px; font-size: 0.92em; }
 .pay-qr { text-align: center; }
 .pay-qr img { margin: 8px auto; display: block; }
+
+/* R13 keyboard billing: two panes on a computer. */
+.sale-wide { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 12px; align-items: start; }
+.sale-wide-right { border-left: 1px solid var(--ion-color-light-shade, #ddd); min-height: 60vh; }
+.sale-quick-grid { padding: 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.sale-quick-grid ion-button { height: 56px; white-space: normal; }
+.sale-keys { padding: 0 12px; }
+
+/* R14 accessibility: bigger text (Ionic sizes follow the root font size) and high contrast. */
+html.large-text body { --ion-dynamic-font: initial; }
+html.large-text ion-item, html.large-text ion-button, html.large-text ion-input, html.large-text ion-label { font-size: 1rem; }
+html.high-contrast { --ion-text-color: #000; --ion-background-color: #fff; --ion-color-medium: #2b2b2b; --ion-color-primary: #0b4a33; --ion-border-color: #000; }
+html.high-contrast .section-note, html.high-contrast ion-note { color: #1a1a1a; }
+html.high-contrast ion-button { font-weight: 700; }
+@media (prefers-color-scheme: dark) {
+  html.high-contrast { --ion-text-color: #fff; --ion-background-color: #000; --ion-color-medium: #e6e6e6; --ion-color-primary: #7fe0b5; --ion-border-color: #fff; }
+  html.high-contrast .section-note, html.high-contrast ion-note { color: #f0f0f0; }
+}
+
+/* R15 customer display */
+.customer-display { --background: #0f3d2e; color: #fff; text-align: center; }
+.customer-display .cd-shop { font-size: 1.6rem; padding: 1rem; opacity: 0.85; }
+.customer-display .cd-welcome { font-size: 3rem; margin-top: 20vh; }
+.customer-display .cd-lines { width: 90%; margin: 0 auto; font-size: 1.5rem; border-collapse: collapse; }
+.customer-display .cd-lines td { padding: 0.4rem; border-bottom: 1px solid rgba(255, 255, 255, 0.15); text-align: left; }
+.customer-display .cd-lines td:last-child { text-align: right; }
+.customer-display .cd-total { font-size: 3.5rem; font-weight: 700; margin-top: 1.5rem; }

@@ -76,6 +76,11 @@ const StoresScreen = lazyScreen(() => import('../stores/StoresScreen'));
 const DevicesScreen = lazyScreen(() => import('./DevicesScreen'));
 const DeleteAccountScreen = lazyScreen(() => import('./DeleteAccountScreen'));
 const HelpScreen = lazyScreen(() => import('./HelpScreen'));
+const UpiMatchScreen = lazyScreen(() => import('../cash/UpiMatchScreen'));
+const AggregatorImportScreen = lazyScreen(() => import('../cash/AggregatorImportScreen'));
+const BankReconScreen = lazyScreen(() => import('../money/BankReconScreen'));
+const ApiScreen = lazyScreen(() => import('../settings/ApiScreen'));
+const CustomerDisplayScreen = lazyScreen(() => import('../sale/CustomerDisplayScreen'));
 const TeamScreen = lazyScreen(() => import('./TeamScreen'));
 const ChequesScreen = lazyScreen(() => import('../cash/ChequesScreen'));
 const JobScreen = lazyScreen(() => import('../jobs/JobScreens').then((m) => ({ default: m.JobScreen })));
@@ -171,6 +176,7 @@ export default function MainTabs() {
           <Route path="cash-book" element={<CashBookScreen />} />
           <Route path="bank" element={<BankScreen />} />
           <Route path="bank/:id" element={<BankBookScreen />} />
+          <Route path="bank/:id/match" element={<BankReconScreen />} />
           <Route path="income" element={<IncomeScreen />} />
           <Route path="loans" element={<LoansScreen />} />
           <Route path="loans/new" element={<LoanEditScreen />} />
@@ -199,6 +205,10 @@ export default function MainTabs() {
           <Route path="more/devices" element={<DevicesScreen />} />
           <Route path="more/delete-account" element={<DeleteAccountScreen />} />
           <Route path="more/help" element={<HelpScreen />} />
+          <Route path="more/upi-match" element={<UpiMatchScreen />} />
+          <Route path="customer-display" element={<CustomerDisplayScreen />} />
+          <Route path="more/api" element={<ApiScreen />} />
+          <Route path="more/food-apps" element={<AggregatorImportScreen />} />
           <Route path="more/printer" element={<PrinterScreen />} />
           <Route path="more/alerts" element={<AlertsScreen />} />
           <Route path="more/product-list" element={<ProductListScreen />} />

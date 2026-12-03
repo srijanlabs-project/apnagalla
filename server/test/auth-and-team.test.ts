@@ -345,3 +345,92 @@ describe('delete my account (R12)', () => {
     expect(ok.json()).toEqual({ deleted: true, storesDeleted: 1 });
   });
 });
+
+describe('bill and khata links (R13)', () => {
+  const store = { name: 'Asha <Traders>', phone: '9876543210' };
+  const bill = { store, upi: { id: 'asha@upi', name: 'Asha' }, number: 'A-12', date: '2026-12-04', customer: 'Hotel Raj', lines: [{ name: 'Rice', qty: 2, unit: 'kg', amount: 12000 }], subtotal: 12000, tax: 0, total: 12000, paid: 2000, due: 10000 };
+
+  it('saves a bill snapshot as a link that opens without a login, with a UPI pay button', async () => {
+    const a = await login('9200000301');
+    const biz = (await app.inject({ method: 'POST', url: '/v1/businesses', headers: bearer(a.accessToken), payload: { name: 'Asha Traders' } })).json();
+    const r = await app.inject({ method: 'POST', url: `/v1/businesses/${biz.id}/links`, headers: bearer(a.accessToken), payload: { kind: 'bill', refId: 'inv-1', data: bill } });
+    expect(r.statusCode).toBe(200);
+    const { token, url } = r.json();
+    expect(url).toMatch(new RegExp(`/p/${token}$`));
+    const page = await app.inject({ method: 'GET', url: `/p/${token}` });
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain('Asha &lt;Traders&gt;'); // escaped
+    expect(page.body).toContain('upi://pay?pa=asha%40upi');
+    expect(page.body).toContain('am=100.00');
+    // The same bill keeps its link; the snapshot is refreshed.
+    const again = await app.inject({ method: 'POST', url: `/v1/businesses/${biz.id}/links`, headers: bearer(a.accessToken), payload: { kind: 'bill', refId: 'inv-1', data: { ...bill, paid: 12000, due: 0 } } });
+    expect(again.json().token).toBe(token);
+    expect((await app.inject({ method: 'GET', url: `/p/${token}` })).body).toContain('Paid in full');
+    // Ledger link.
+    const led = await app.inject({ method: 'POST', url: `/v1/businesses/${biz.id}/links`, headers: bearer(a.accessToken), payload: { kind: 'ledger', refId: 'c1', data: { store, upi: null, customer: 'Hotel Raj', asOn: '2026-12-04', balance: 5000, rows: [{ date: '2026-12-01', text: 'Bill A-1', debit: 5000, credit: 0, balance: 5000 }] } } });
+    expect((await app.inject({ method: 'GET', url: `/p/${led.json().token}` })).body).toContain('to pay');
+  });
+
+  it('only members make links; unknown links say expired', async () => {
+    const a = await login('9200000302');
+    const biz = (await app.inject({ method: 'POST', url: '/v1/businesses', headers: bearer(a.accessToken), payload: { name: 'X Co' } })).json();
+    const b = await login('9200000303');
+    expect((await app.inject({ method: 'POST', url: `/v1/businesses/${biz.id}/links`, headers: bearer(b.accessToken), payload: { kind: 'bill', refId: 'x', data: bill } })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'GET', url: '/p/notARealToken123' })).statusCode).toBe(404);
+  });
+});
+
+describe('open API and webhooks (R15)', () => {
+  it('owner makes a key that reads the store’s customers; a removed key stops working', async () => {
+    const a = await login('9200000401');
+    const h = bearer(a.accessToken);
+    const biz = (await app.inject({ method: 'POST', url: '/v1/businesses', headers: h, payload: { name: 'Api Traders' } })).json();
+    const push = await app.inject({ method: 'POST', url: `/v1/businesses/${biz.id}/sync/push`, headers: h, payload: { changes: [{ table: 'customers', id: 'c-api', data: { id: 'c-api', name: 'Ravi', billingAddress: {}, openingBalance: 0, updatedAt: new Date().toISOString() } }] } });
+    expect(push.statusCode).toBe(200);
+    const made = await app.inject({ method: 'POST', url: `/v1/businesses/${biz.id}/api-keys`, headers: h, payload: { name: 'Website' } });
+    expect(made.statusCode).toBe(201);
+    const { key, id } = made.json();
+    expect(key).toMatch(/^ag_/);
+    const read = await app.inject({ method: 'GET', url: '/v1/open/customers', headers: { authorization: `Bearer ${key}` } });
+    expect(read.statusCode).toBe(200);
+    expect(read.json().data.map((c: { name: string }) => c.name)).toEqual(['Ravi']);
+    // The list shows the key's start only.
+    const list = (await app.inject({ method: 'GET', url: `/v1/businesses/${biz.id}/api-keys`, headers: h })).json();
+    expect(list.keys[0].prefix).toBe(key.slice(0, 10));
+    expect(JSON.stringify(list)).not.toContain(key);
+    await app.inject({ method: 'DELETE', url: `/v1/businesses/${biz.id}/api-keys/${id}`, headers: h });
+    expect((await app.inject({ method: 'GET', url: '/v1/open/customers', headers: { authorization: `Bearer ${key}` } })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: '/v1/open/customers', headers: { authorization: 'Bearer ag_nope' } })).statusCode).toBe(401);
+  });
+
+  it('staff cannot make keys; webhooks only go to public https addresses', async () => {
+    const a = await login('9200000402');
+    const h = bearer(a.accessToken);
+    const biz = (await app.inject({ method: 'POST', url: '/v1/businesses', headers: h, payload: { name: 'Hook Co' } })).json();
+    const b = await login('9200000403');
+    expect((await app.inject({ method: 'POST', url: `/v1/businesses/${biz.id}/api-keys`, headers: bearer(b.accessToken), payload: { name: 'x' } })).statusCode).toBe(403);
+    for (const url of ['http://example.com/h', 'https://127.0.0.1/h', 'https://localhost/h', 'https://intranet/h']) {
+      expect((await app.inject({ method: 'POST', url: `/v1/businesses/${biz.id}/webhooks`, headers: h, payload: { url, events: ['invoice.saved'] } })).statusCode).toBe(400);
+    }
+    const ok = await app.inject({ method: 'POST', url: `/v1/businesses/${biz.id}/webhooks`, headers: h, payload: { url: 'https://example.com/hook', events: ['customer.saved'] } });
+    expect(ok.statusCode).toBe(201);
+    expect(ok.json().secret).toMatch(/^whsec_/);
+  });
+
+  it('signs each webhook call', async () => {
+    const { OpenApiService } = await import('../src/services/openApi');
+    const { createHmac } = await import('node:crypto');
+    const a = await login('9200000404');
+    const biz = (await app.inject({ method: 'POST', url: '/v1/businesses', headers: bearer(a.accessToken), payload: { name: 'Sign Co' } })).json();
+    const svc = new OpenApiService(database.db);
+    const { secret } = await svc.createWebhook(biz.id, 'https://example.com/h', ['invoice.saved']);
+    const calls: { body: string; headers: Record<string, string> }[] = [];
+    const fake = (async (_u: string, init: { body: string; headers: Record<string, string> }) => (calls.push(init), new Response('ok'))) as unknown as typeof fetch;
+    await svc.notify(biz.id, [{ table: 'invoices', id: 'i1', data: { status: 'draft' } }, { table: 'invoices', id: 'i2', data: { status: 'saved', number: 'A-1' } }], fake);
+    expect(calls).toHaveLength(1); // drafts are not bills yet
+    const [, ts, sig] = /^t=(\d+),v1=([0-9a-f]+)$/.exec(calls[0]!.headers['x-apnagalla-signature']!)!;
+    expect(createHmac('sha256', secret).update(`${ts}.${calls[0]!.body}`).digest('hex')).toBe(sig);
+    expect(JSON.parse(calls[0]!.body)).toMatchObject({ event: 'invoice.saved', id: 'i2' });
+    expect((await svc.listWebhooks(biz.id))[0]!.lastStatus).toBe(200);
+  });
+});

@@ -1,7 +1,10 @@
 
 import Fold from '../../../components/Fold';
 
-import { FormSection, SelectField, TextArea, TextField } from '../../../components/Fields';
+import { FormSection, MoneyField, SelectField, TextArea, TextField } from '../../../components/Fields';
+
+/** R15 D6: currencies an export bill can also show its total in. */
+const FX_CODES = ['USD', 'EUR', 'GBP', 'AED', 'SAR', 'SGD', 'AUD', 'CAD', 'NPR', 'BDT', 'LKR'];
 
 import { type Invoice } from '../../../lib/db';
 
@@ -60,6 +63,20 @@ export default function ExtrasSection({ c }: { c: EditorCtx }) {
                 </div>
                 <TextField label={t('Prescription no. (optional)')} value={(doc as Invoice).rx?.number} onChange={(number) => patch({ rx: { ...(doc as Invoice).rx, number } } as Partial<Invoice>)} disabled={locked} />
               </>
+            )}
+            {(kind === 'invoice' || kind === 'estimate') && (
+              <div className="field-row">
+                <SelectField
+                  label={t('Also show in (export)')}
+                  value={doc.currency?.code ?? ''}
+                  options={[{ value: '', label: t('Only ₹') }, ...FX_CODES.map((c) => ({ value: c, label: c }))]}
+                  onChange={(code) => patch({ currency: code ? { code, rate: doc.currency?.rate ?? 0 } : null })}
+                  disabled={locked}
+                />
+                {doc.currency && (
+                  <MoneyField label={t('₹ for 1 {code}', { code: doc.currency.code })} value={doc.currency.rate || null} onChange={(rate) => patch({ currency: { code: doc.currency!.code, rate: rate ?? 0 } })} disabled={locked} />
+                )}
+              </div>
             )}
             {kind === 'invoice' && (
               <TextField label={t('Site / project (contractors)')} value={(doc as Invoice).site} onChange={(site) => patch({ site: site || undefined } as Partial<Invoice>)} placeholder={t('e.g. Sharma house, Sector 12')} disabled={locked} />

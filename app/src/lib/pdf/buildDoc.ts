@@ -287,6 +287,10 @@ export function buildDocDefinition(input: PdfInput, totals: InvoiceTotals): TDoc
   /* ---------- payment block (left of summary) ---------- */
   const payBlock: Content[] = [];
   if (show.amountInWords) payBlock.push({ text: [{ text: 'Amount in words: ', bold: true }, amountInWords(totals.grandTotal)], margin: [0, 0, 0, 6] });
+  if (doc.currency && doc.currency.rate > 0) {
+    const fx = (totals.grandTotal / doc.currency.rate).toFixed(2);
+    payBlock.push({ text: [{ text: `Total in ${doc.currency.code}: `, bold: true }, `${fx}  (1 ${doc.currency.code} = Rs ${formatPaise(doc.currency.rate)})`], margin: [0, 0, 0, 6] });
+  }
   if (doc.pointsEarned && kind === 'invoice') payBlock.push({ text: [{ text: 'Loyalty points earned: ', bold: true }, String(doc.pointsEarned)], margin: [0, 0, 0, 6] });
   if (show.bankDetails && input.bank) {
     const bk = input.bank;

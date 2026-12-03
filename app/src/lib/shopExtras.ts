@@ -17,6 +17,7 @@ export const SHOP_EXTRAS = [
   { key: 'pharmacy', label: () => t('Medicines (pharmacy)'), note: () => t('Schedule H / H1 / X on medicines and the Schedule H register.') },
   { key: 'vouchers', label: () => t('Gift vouchers'), note: () => t('Sell gift vouchers and take them as payment.') },
   { key: 'rentals', label: () => t('Rentals'), note: () => t('Things given on rent by the day, with deposit and return.') },
+  { key: 'tables', label: () => t('Tables and kitchen tickets (restaurant)'), note: () => t('A running bill per table; new items print as a kitchen ticket (KOT).') },
   { key: 'loyalty', label: () => t('Loyalty points'), note: () => t('Points on every bill, used as payment later.') },
 ] as const;
 export type ShopExtra = (typeof SHOP_EXTRAS)[number]['key'];

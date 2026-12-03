@@ -23,6 +23,8 @@ export interface AlertSettings {
   lowStock: boolean;
   overdue: boolean;
   summary: boolean;
+  /** R13: yesterday's sales, money to collect and low stock, at the morning time. */
+  morningSummary?: boolean;
   /** "HH:MM" */
   morning: string;
   closing: string;
@@ -32,7 +34,7 @@ export const DEFAULT_ALERTS: AlertSettings = { lowStock: true, overdue: true, su
 
 /** Shop alerts use ids below this; delivery alerts are above it. */
 export const SHOP_ALERT_MAX_ID = 0x10000;
-const ID = { lowStock: 101, overdue: 102, summary: 103, supplierDue: 104, reminders: 105, open: 106 };
+const ID = { lowStock: 101, overdue: 102, summary: 103, supplierDue: 104, reminders: 105, open: 106, morning: 107, expiry: 108, warranty: 109 };
 
 export async function loadAlertSettings(): Promise<AlertSettings> {
   return { ...DEFAULT_ALERTS, ...((await kv.get<Partial<AlertSettings>>(KEYS.alerts)) ?? {}) };
@@ -69,6 +71,16 @@ export async function shopAlerts(actor: Actor, s: AlertSettings, opts: { canSeeM
       const names = low.slice(0, 4).map((i) => i.name).join(', ');
       out.push({ id: ID.lowStock, title: prefix + t('{count} items low on stock', { count: low.length }), body: names + (low.length > 4 ? '…' : ''), at: nextAt(s.morning, now) });
     }
+  }
+  if (s.lowStock) {
+    // R14: medicines and other batch items expiring within 30 days.
+    const soon = await import('./batches').then((m) => m.expiringSoon(actor.businessId, 30, todayISO(now)));
+    if (soon.length) out.push({ id: ID.expiry, title: prefix + t('{count} batches expire within 30 days', { count: soon.length }), body: soon.slice(0, 4).map((b) => `${b.name} (${b.expiry.slice(5, 7)}/${b.expiry.slice(2, 4)})`).join(', '), at: nextAt(s.morning, now) });
+  }
+  if (s.overdue) {
+    // R14: warranties ending within 15 days: a call for an extended warranty or a service.
+    const ending = await import('./serials').then((m) => m.warrantiesEnding(actor.businessId, 15, todayISO(now)));
+    if (ending.length) out.push({ id: ID.warranty, title: prefix + t('{count} warranties end soon', { count: ending.length }), body: ending.slice(0, 3).map((w) => `${w.customer} · ${w.item}`).join(', '), at: nextAt(s.morning, now) });
   }
   if (s.overdue && opts.canSeeMoney) {
     const late = (await receivables(actor.businessId)).filter((r) => r.overdue > 0);
@@ -115,6 +127,25 @@ export async function shopAlerts(actor: Actor, s: AlertSettings, opts: { canSeeM
       const at = nextAt(st.openingTime || DEFAULT_OPENING, now);
       out.push({ id: ID.open, title: prefix + t('Open the store'), body: t('Count the cash in the counter and enter it in ApnaGalla.'), at });
     }
+  }
+  if (s.morningSummary !== false && opts.canSeeMoney) {
+    const at = nextAt(s.morning, now);
+    const y = new Date(at);
+    y.setDate(y.getDate() - 1);
+    const yday = todayISO(y);
+    const bills = await db.invoices
+      .where('[businessId+date]')
+      .equals([actor.businessId, yday])
+      .filter((i) => i.status === 'saved' && !i.deleted)
+      .toArray();
+    const sales = bills.reduce((a, b) => a + b.totals.grandTotal, 0);
+    const owed = (await receivables(actor.businessId)).reduce((a, r) => a + Math.max(0, r.balance), 0);
+    out.push({
+      id: ID.morning,
+      title: prefix + t('Good morning! Yesterday: {amount} from {count} bills', { amount: rupees(sales), count: bills.length }),
+      body: t('To collect: {owed}. Tap for today’s list.', { owed: rupees(owed) }),
+      at,
+    });
   }
   if (s.summary && opts.canSeeMoney) {
     const at = nextAt(s.closing, now);

@@ -3,7 +3,7 @@ import { addDaysISO, formatIndianMobile, todayISO } from '@invoice/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { loyaltyOf, pointsOf, tierFor, yearSpend } from '../../lib/loyalty';
 import { billChallans, crateBalances, siteTable, sitesOf, unbilledChallans } from '../../lib/shopKinds';
-import { callOutline, cashOutline, createOutline, documentTextOutline, logoWhatsapp, notificationsOutline, addOutline, clipboardOutline } from 'ionicons/icons';
+import { callOutline, cashOutline, createOutline, documentTextOutline, logoWhatsapp, notificationsOutline, addOutline, clipboardOutline, linkOutline, repeatOutline } from 'ionicons/icons';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import MoneyEntrySheet from '../../components/MoneyEntrySheet';
@@ -90,6 +90,17 @@ export default function CustomerDetailScreen() {
             <IonButton fill="outline" href={`https://wa.me/${c.phone.replace('+', '')}`} target="_blank">
               <IonIcon icon={logoWhatsapp} slot="start" /> WhatsApp
             </IonButton>
+            <IonButton
+              fill="outline"
+              onClick={() =>
+                void import('../../lib/links')
+                  .then((m) => m.ledgerLink(actor.businessId, c))
+                  .then((url) => window.open(`https://wa.me/${(c.phone ?? '').replace(/\D/g, '')}?text=${encodeURIComponent(t('Your account with {store}: {url}', { store: profile.name, url }))}`, '_blank'))
+                  .catch((e: Error) => void toast({ message: e.message, duration: 2500, color: 'danger' }))
+              }
+            >
+              <IonIcon icon={linkOutline} slot="start" /> {t('Account link')}
+            </IonButton>
             {khata.balance > 0 && (
               <IonButton fill="outline" onClick={remind}>
                 <IonIcon icon={notificationsOutline} slot="start" /> {t('Remind')}
@@ -98,6 +109,31 @@ export default function CustomerDetailScreen() {
           </div>
         )}
       </section>
+
+      <div className="ion-padding-horizontal party-ration">
+        {c.monthlyList?.length ? (
+          <>
+            <IonButton
+              size="small"
+              onClick={() =>
+                void import('../../lib/ration')
+                  .then((m) => m.billRation(actor, c))
+                  .then((inv) => router.push(`/tabs/invoices/${inv.id}/edit`))
+                  .catch((e: Error) => void toast({ message: e.message, duration: 2500, color: 'danger' }))
+              }
+            >
+              <IonIcon icon={repeatOutline} slot="start" /> {t('Bill the monthly list ({n} items)', { n: c.monthlyList.length })}
+            </IonButton>
+            <IonButton size="small" fill="clear" onClick={() => void import('../../lib/ration').then((m) => m.saveRationFromLastBill(actor, c)).then((n) => toast({ message: n ? t('Monthly list updated from the last bill') : t('No bill yet'), duration: 1800 }))}>
+              {t('Update from last bill')}
+            </IonButton>
+          </>
+        ) : (
+          <IonButton size="small" fill="outline" onClick={() => void import('../../lib/ration').then((m) => m.saveRationFromLastBill(actor, c)).then((n) => toast({ message: n ? t('Saved {n} items as the monthly list', { n }) : t('Make a bill for this customer first'), duration: 2000 }))}>
+            <IonIcon icon={repeatOutline} slot="start" /> {t('Save last bill as monthly list')}
+          </IonButton>
+        )}
+      </div>
 
       {(loyalty || khata.advance > 0 || khata.held > 0 || c.creditLimit) && (
         <div className="stat-grid party-stats">

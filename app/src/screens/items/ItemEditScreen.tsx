@@ -24,6 +24,8 @@ import { variantsOf, withPriceHistory } from '../../lib/pricing';
 import Fold from '../../components/Fold';
 import { extraOn } from '../../lib/shopExtras';
 
+import ProductPhotoButton from '../../components/ProductPhotoButton';
+
 export function blankItem(actor: Actor, settings: BusinessSettings, name = '', barcode?: string): Item {
   return {
     id: newId(),
@@ -251,6 +253,7 @@ export default function ItemEditScreen() {
           </IonNote>
         </IonItem>
       )}
+      {isNew && !it.name.trim() && <ProductPhotoButton onRead={patch} />}
       <ItemForm value={it} onChange={patch} settings={settings} priceLocked={priceLocked} showCost={perms.seeCost} />
       {isNew && tracksStock(it) && (
         <FormSection>
@@ -306,6 +309,7 @@ export default function ItemEditScreen() {
       )}
       {(extraOn(settings, 'pharmacy') || !!it.schedule) && (
       <FormSection>
+        <TextField label={t('Salt / composition')} value={it.salt} onChange={(salt) => patch({ salt: salt.trim() || undefined })} disabled={priceLocked} maxlength={120} />
         <SelectField label={t('Medicine schedule (pharmacy)')} value={it.schedule ?? ''} options={[{ value: '', label: t('Not scheduled') }, { value: 'H', label: 'Schedule H' }, { value: 'H1', label: 'Schedule H1' }, { value: 'X', label: 'Schedule X' }]} onChange={(s) => patch({ schedule: (s || undefined) as Item['schedule'] })} disabled={priceLocked} />
       </FormSection>
       )}

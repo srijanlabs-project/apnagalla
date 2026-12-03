@@ -687,6 +687,57 @@ the app side is built anyway and switches on when that arrives.
 - **Top sellers and favourites** (B1): the quick buttons on New sale are favourites first, then items on the most saved bills in the last 30 days, then A–Z, 12 at most. "Favourite on New sale" toggle on the item screen (syncs with the item).
 - **Plan payment**: already switches itself: Razorpay checkout once RAZORPAY_KEY_ID/SECRET are set, the UPI QR (APNAGALLA_UPI_ID) until then. No change.
 
+#### R13 decisions (auto mode)
+- **Keyboard billing** (B7): on a screen 1024 px or wider, New sale shows search and quick buttons on the left and the bill on the right. F2 holds the bill and starts a new one, F4 goes to search, F8 opens Pay, Esc clears the search, and Enter adds the top match. "3*rice" or "2.5 x sugar" adds that quantity. Search also matches the medicine salt.
+- **UPI match** (K4): Android only, with the user's permission. A notification listener keeps the last 50 "money received" messages from UPI apps, soundboxes and banks on the phone; nothing is sent anywhere. More → UPI received shows each one with the open bills and khata balances of the same amount (closest date and matching payer name first), and the shop taps to confirm; a UPI reference already recorded is skipped. On the web, or without permission, the shop pastes the SMS text instead.
+- **Voice billing** (A1): the mic on New sale uses the browser's or phone's speech recognition. Claude reads the text when the AI key is set (the R11 read-order path); otherwise an on-phone parser handles Hindi and English numbers and units. Matched lines go on the bill for the shop to check.
+- **Bill, ledger and quote links** (D4, K3, T8): a snapshot is saved on the server and opened at /p/(token) without a login, with a UPI pay button (amount filled in). Each bill or customer keeps one link, refreshed on each share. Quote links have an Accept button; the open estimate is then marked accepted on the next look.
+- **Ageing** (R2): a report with buckets 0–30, 31–60, 61–90 and 90+ days. Loose payments are set against the oldest bills first (FIFO), and the opening balance counts as the oldest.
+- **CA pack** (G4): GSTR-1 screen → "CA pack (zip)". It holds the GSTR-1 JSON and check sheet, 3B, the sales and purchase registers, HSN, the GST summary, the Tally XML and a Read me. The zip writer is our own (stored, no new library).
+- **Morning summary** (A4): a phone alert at the morning alert time (on by default, can be switched off in Alerts) with yesterday's sales and bill count and the total to collect. WhatsApp delivery waits for the WhatsApp Business API (C2).
+- **App lock on the web** (X4): the PIN lock now works in the browser too; fingerprint is phone-only.
+- **Data protection** (X10): the phone's data relies on Android file-based encryption (on by default since Android 10). Full backups can be locked with a password (AES-GCM, PBKDF2 200k).
+- **Offline web** (X7): a service worker caches the app's files. Pages load from the network first, with the /app shell as fallback. The API, links, the store page, the marketing page and the legal pages are never cached.
+- **E-way bill** (G3): the bill's e-invoice panel has "Get it online" through the same GSP provider as e-invoice. It switches on when the GSP keys are set.
+
+#### R14 decisions (auto mode)
+- **5 more languages** (X3): Marathi, Bengali, Tamil, Telugu and Kannada, with every screen phrase translated by machine. **Needs a native-speaker review** before we advertise them. Amount in words on bills stays in English for these five (Hindi, Gujarati and Punjabi have their own).
+- **Accessibility** (X6): More → Text size (100 / 115 / 130 %) and High contrast, saved per phone.
+- **Kirana ration** (T3): on the customer screen, "Save last bill as monthly list" and "Bill monthly list" (a draft at today's prices).
+- **Pharmacy** (T4): a salt / composition field on the item that sale search matches; an alert for batches expiring within 30 days; a bill with prescription details asks for a photo of the prescription.
+- **Garments** (T5): an "Exchange only" setting means only the owner can refund money; staff give exchange or credit. Season markdowns use the existing Offers (category %, from–to dates).
+- **Warranty** (T6): a "Warranties ending" report and an alert 30 days before a sold IMEI's warranty ends.
+- **Beats** (T7): a customer has a beat or route. Plan visits filters by beat and repeats the plan weekly for 1, 4 or 8 weeks. Order booking from visits already existed.
+- **Projects** (T8): a project report groups bills by site or project, alongside the quote links.
+- **Recurring bills** (D3): bill menu → Repeat monthly or weekly. Home shows "N repeat bills due" and makes them in one tap. Each date is made once.
+- **Design per trade** (D5): seven ready designs (kirana, medical, garments, electronics, hardware, wholesale, services) as chips on the Design screen.
+- **Group prices** (I3): already there (price levels by customer type, and per-customer prices).
+- **Central prices** (M2): an owner of two or more stores sends this store's prices and MRPs to the stores they pick (Bulk price → "Same prices in my other stores"). Items are matched by barcode, then by name, and pushed through sync.
+- **In transit** (M6): a transfer leaves stock at once and arrives only when the other store taps Receive ("On the way" on the Transfer screen).
+- **Extra stores and add-ons** (M3, M5): an inactive, unpriced "extra store" plan is seeded for the admin to price. Paid add-ons are **deferred** until we decide which features to sell and at what price.
+- **Reorder suggestions** (A3): already there (Low stock uses sales speed and makes a purchase order).
+- **Ask in plain words** (A2): the Reports search also takes questions ("aaj kitni bikri hui", "last month profit", "kis ka udhaar baaki hai"). They are matched on the phone, offline, to a report and period, with no AI call.
+
+#### R15 decisions (auto mode)
+- **Customer display** (B8): More → Customer display opens a big-text screen that follows the bill on the same computer, through a BroadcastChannel. Open it in a second window and move it to the screen facing the customer. A second device as the display is later work.
+- **Cash drawer** (H1): Printer settings → "Open the cash drawer after each receipt". It sends ESC p 0 25 250 to a drawer plugged into the receipt printer, and there is an "Open the drawer now" button. **Live scale** over Bluetooth or USB is deferred, because every scale speaks differently; label-printing scales (weight or price in the barcode) already work.
+- **Multi-currency** (D6): an invoice or estimate can also show its total in USD, EUR, GBP, AED, SAR, SGD, AUD, CAD, NPR, BDT or LKR at a rate the shop enters. Amounts and GST stay in ₹, as GST law requires.
+- **Payment links** (K5): the bill and ledger links (R13) are the payment links: UPI with the amount filled in, at no cost. Card or netbanking links need each store's own Razorpay account; deferred until a partner model is chosen. ApnaGalla does not collect customers' money for stores.
+- **Item from a photo** (I4): New item → "Fill from a photo of the pack". Claude reads the name, MRP, barcode, likely HSN and GST, and the photo is kept as the item photo. Reads count against the day's scan limit, and the button shows only when the AI key is set.
+- **Bank statement match** (R3): Bank book → "Match with the bank statement". The bank's CSV or Excel file is matched to the app's entries by the same amount within 3 days. It lists what is only in the bank (charges, interest, missing entries) and what is only in the app (uncleared cheques, wrong account). Nothing is changed automatically.
+- **Staff targets** (M4): Team → Set target gives each login a monthly sales target and incentive %. Staff-wise sales then shows the target (pro-rated by days), % done, and incentive on net sales above the target.
+- **Leads** (C4): a customer can be marked "Enquiry, not bought yet", with what they asked about and a follow-up date. Customers → Enquiries lists them and marks follow-ups due. Their first saved bill makes them a customer. This needed no new synced table.
+- **Restaurant tables and KOT** (T1): a shop feature, "Tables and kitchen tickets", which is off by default. New sale gets a Table button and a KOT button. The KOT button prints only the lines not yet sent, in large type, and keeps the bill held for the table. Held chips show the table name.
+- **Swiggy / Zomato** (T2): with the Tables feature on, More → Swiggy / Zomato orders imports the partner app's order report (CSV or Excel).
+  - Each day becomes one bill to "Swiggy" or "Zomato" on khata, with no GST, because the platform pays it under section 9(5).
+  - Commission and fees become an expense and are set off against that khata, so the payout settles the rest.
+  - Days already imported are skipped.
+  - A direct API needs a partner agreement.
+- **Open API and webhooks** (X5): More → API and webhooks (owner).
+  - **Keys:** up to 10, shown once, stored as a SHA-256 hash. GET /v1/open/{invoices|payments|items|customers}?from&to&limit&offset reads with the header "Authorization: Bearer (key)"; drafts and purchase prices are never sent.
+  - **Webhooks:** up to 5, public https addresses only. Each POST is signed in the x-apnagalla-signature header as t=(unix time),v1=(HMAC-SHA256 of "t.body" with the secret). They send saved bills, payments, customers and items after each sync, with a 5 s timeout, and record the last status.
+- **Phones without Google Play Services** (X9): the Android app uses no Play Services (no Firebase or ML Kit), so it runs on such phones as is. What is left is distribution: **the owner uploads the signed APK** for a download page, or lists the app on another store.
+
 ## 11. Your action items (can run in parallel with the build)
 - [ ] Start **TRAI DLT registration** with an SMS provider (business entity, sender ID, OTP template). Takes days to weeks; until it's done, OTP runs in test mode.
 - [ ] Create a **Google Play developer account**.

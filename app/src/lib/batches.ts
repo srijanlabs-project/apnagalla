@@ -73,6 +73,17 @@ export function monthsLeft(expiry: string, today = todayISO()): number {
 }
 
 /** Expiry report: batches with stock that expire within `months` (and those already expired). */
+/** R14: batches expiring within `days` (not yet expired), for the morning alert. */
+export async function expiringSoon(businessId: string, days = 30, today = todayISO()): Promise<{ name: string; batch: string; expiry: string; qty: number }[]> {
+  const until = new Date(`${today}T00:00:00`);
+  until.setDate(until.getDate() + days);
+  const last = todayISO(until).slice(0, 7);
+  const items = await db.items.where('businessId').equals(businessId).filter((i) => !!i.trackBatch && !i.deleted).toArray();
+  const out: { name: string; batch: string; expiry: string; qty: number }[] = [];
+  for (const it of items) for (const b of await batchStock(businessId, it.id)) if (b.expiry && !isExpired(b.expiry, today) && b.expiry.slice(0, 7) <= last) out.push({ name: it.name, batch: b.batch, expiry: b.expiry, qty: b.qty });
+  return out.sort((a, b) => a.expiry.localeCompare(b.expiry));
+}
+
 export async function expiryTable(businessId: string, months = 3, withCost = true): Promise<ExportTable> {
   const items = await db.items.where('businessId').equals(businessId).filter((i) => !!i.trackBatch && !i.deleted).toArray();
   const rows: (string | number | null)[][] = [];

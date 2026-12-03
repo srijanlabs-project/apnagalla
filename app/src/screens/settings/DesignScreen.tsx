@@ -1,4 +1,5 @@
-import { IonButton, IonLabel, IonSegment, IonSegmentButton } from '@ionic/react';
+import { IonButton, IonChip, IonLabel, IonSegment, IonSegmentButton } from '@ionic/react';
+import { DESIGN_PRESETS } from '../../lib/designPresets';
 import { todayISO, addDaysISO } from '@invoice/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { FormSection, TextArea, ToggleRow } from '../../components/Fields';
@@ -123,6 +124,16 @@ export default function DesignScreen() {
     >
       {!isOwner && <p className="section-note">{t('Only the owner can change the invoice design.')}</p>}
       <p className="section-note">{t('One design is used for all invoices and estimates.')}</p>
+      {isOwner && (
+        <div className="filter-chips">
+          <span className="held-label">{t('Ready for your trade:')}</span>
+          {DESIGN_PRESETS.map((p) => (
+            <IonChip key={p.id} outline onClick={() => setD((cur) => p.apply(cur))}>
+              {p.label()}
+            </IonChip>
+          ))}
+        </div>
+      )}
 
       <div className="template-grid">
         {TEMPLATES.map((tpl) => (

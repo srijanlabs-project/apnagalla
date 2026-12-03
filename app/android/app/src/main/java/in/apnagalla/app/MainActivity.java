@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         // Our own plugins must be registered before the bridge starts.
         registerPlugin(ClassicPrinterPlugin.class);
         registerPlugin(ShopToolsPlugin.class);
+        registerPlugin(UpiInboxPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

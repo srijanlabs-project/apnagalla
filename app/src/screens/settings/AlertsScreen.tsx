@@ -24,6 +24,7 @@ export default function AlertsScreen() {
       <FormSection title={t('Every morning')}>
         <ToggleRow label={t('Items low on stock')} checked={s.lowStock} onChange={(lowStock) => set({ lowStock })} />
         {money && <ToggleRow label={t('Money overdue from customers')} checked={s.overdue} onChange={(overdue) => set({ overdue })} />}
+        {money && <ToggleRow label={t('Morning summary (yesterday’s sales, money to collect)')} checked={s.morningSummary !== false} onChange={(morningSummary) => set({ morningSummary })} />}
         <TextField label={t('Morning alert at')} type="time" value={s.morning} onChange={(morning) => set({ morning: morning || DEFAULT_ALERTS.morning })} />
       </FormSection>
       {money && (

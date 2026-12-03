@@ -33,6 +33,55 @@ export async function makeBackup(businessId: string, storeName: string): Promise
 
 export const backupFileName = (storeName: string, at = new Date()) => `ApnaGalla-${storeName.replace(/[^\w-]+/g, '-')}-${at.toISOString().slice(0, 10)}.json`;
 
+/* ---------- R13: a backup file locked with a password (AES-GCM, key from PBKDF2) ---------- */
+
+interface LockedBackup {
+  app: 'ApnaGalla';
+  locked: 1;
+  storeName: string;
+  salt: string;
+  iv: string;
+  data: string;
+}
+
+const b64 = (u: Uint8Array) => {
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+async function keyFrom(password: string, salt: Uint8Array) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations: 200_000 }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+export async function lockBackup(b: BackupFile, password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyFrom(password, salt), new TextEncoder().encode(JSON.stringify(b))));
+  return JSON.stringify({ app: 'ApnaGalla', locked: 1, storeName: b.storeName, salt: b64(salt), iv: b64(iv), data: b64(data) } satisfies LockedBackup);
+}
+
+export const isLockedBackup = (text: string) => {
+  try {
+    return (JSON.parse(text) as Partial<LockedBackup>).locked === 1;
+  } catch {
+    return false;
+  }
+};
+
+export async function unlockBackup(text: string, password: string): Promise<BackupFile> {
+  const l = JSON.parse(text) as LockedBackup;
+  try {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(l.iv) as BufferSource }, await keyFrom(password, unb64(l.salt)), unb64(l.data) as BufferSource);
+    return readBackup(new TextDecoder().decode(plain));
+  } catch (e) {
+    if (e instanceof Error && e.message.includes('ApnaGalla')) throw e;
+    throw new Error(t('Wrong password for this backup'));
+  }
+}
+
 export function readBackup(text: string): BackupFile {
   const b = JSON.parse(text) as BackupFile;
   if (b?.app !== 'ApnaGalla' || b.version !== 1 || typeof b.businessId !== 'string' || !b.tables) throw new Error(t('That isn’t an ApnaGalla backup file'));

@@ -1,11 +1,22 @@
 import { IonButton, IonIcon, IonSearchbar } from '@ionic/react';
-import { barcodeOutline } from 'ionicons/icons';
+import { barcodeOutline, micOutline } from 'ionicons/icons';
+import { useState } from 'react';
+import VoiceSheet from './VoiceSheet';
 import { t } from '../../lib/i18n';
 import type { SaleCtx } from './saleTypes';
+
+/** "3*rice" or "2.5 x sugar": quantity first, then the item (keyboard billing). */
+export function splitQty(s: string): { qty: number; text: string } | null {
+  const m = /^(\d+(?:\.\d+)?)\s*[*xX]\s*(.+)$/.exec(s.trim());
+  if (!m) return null;
+  const qty = Number(m[1]);
+  return qty > 0 ? { qty, text: m[2]!.trim() } : null;
+}
 
 /** The search box and barcode button. */
 export default function ItemSearch({ c }: { c: SaleCtx }) {
   const { q, setQ, items, matches, addItem, byBarcode, setScanning } = c;
+  const [voice, setVoice] = useState(false);
   return (
     <>
           <div className="search-row">
@@ -16,18 +27,25 @@ export default function ItemSearch({ c }: { c: SaleCtx }) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && q.trim()) {
                   const code = q.trim();
+                  const withQty = splitQty(code);
                   if ((items ?? []).some((i) => i.barcode === code)) byBarcode(code);
-                  else if (matches.length === 1) addItem(matches[0]!);
+                  else if (withQty) {
+                    const hit = (items ?? []).find((i) => i.barcode === withQty.text) ?? (items ?? []).find((i) => i.name.toLowerCase().includes(withQty.text.toLowerCase()));
+                    if (hit) addItem(hit, withQty.qty);
+                  } else if (matches.length >= 1) addItem(matches[0]!); // Enter adds the top match
                 }
               }}
-              placeholder={t('Search item or type barcode')}
+              placeholder={t('Search item or type barcode (3*rice adds 3)')}
               debounce={0}
             />
+            <IonButton fill="clear" onClick={() => setVoice(true)} aria-label={t('Speak the bill')}>
+              <IonIcon icon={micOutline} slot="icon-only" />
+            </IonButton>
             <IonButton fill="clear" onClick={() => setScanning(true)} aria-label={t('Scan barcode')}>
               <IonIcon icon={barcodeOutline} slot="icon-only" />
             </IonButton>
           </div>
-
+          <VoiceSheet isOpen={voice} onClose={() => setVoice(false)} businessId={c.actor.businessId} items={items ?? []} onAdd={addItem} />
     </>
   );
 }

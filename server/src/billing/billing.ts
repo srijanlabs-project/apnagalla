@@ -84,6 +84,9 @@ export const SEED: (PlanDto & { sort: number })[] = [
   },
 ];
 
+/** R14: one more store with Dukan Pro features, for owners past the 3 stores Pro covers. */
+export const EXTRA_STORE_PLAN: PlanDto & { sort: number } = { id: 'store', name: 'Extra store', priceMonthly: 0, priceYearly: 0, prices: {}, limits: { stores: 1, staff: 5, scansPerDay: 100, features: 'all', watermark: false }, active: false, sort: 3 };
+
 export const featuresOf = (l: PlanLimits): PlanFeature[] => (l.features === undefined || l.features === 'all' ? [...PLAN_FEATURES] : l.features.filter((f) => (PLAN_FEATURES as readonly string[]).includes(f)));
 const isPaidPlan = (p: PlanDto | undefined) => !!p && p.id !== 'free' && (p.priceMonthly > 0 || Object.values(p.prices ?? {}).some((v) => (v ?? 0) > 0));
 
@@ -121,6 +124,10 @@ export class BillingService {
 
   /** The plans as they first were, and the move from the older Free / Basic / Pro once. */
   async seedPlans(): Promise<void> {
+    // R14: "Extra store" (Dukan Pro for a 4th store and more). Off and unpriced until the admin
+    // page sets its price and turns it on; then More → Plan offers it.
+    const [extra] = await this.db.select({ id: plans.id }).from(plans).where(eq(plans.id, 'store')).limit(1);
+    if (!extra) await this.upsertPlan(EXTRA_STORE_PLAN);
     const [dukan] = await this.db.select({ id: plans.id }).from(plans).where(eq(plans.id, 'dukan')).limit(1);
     if (dukan) return;
     for (const p of SEED) await this.upsertPlan(p);

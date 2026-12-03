@@ -477,6 +477,11 @@ export async function saveInvoice(actor: Actor, inv: Invoice, opts: { finalize: 
     next.businessSnapshot = existing.businessSnapshot;
     next.history.push(historyEntry(actor, 'edited', opts.editNote));
   }
+  // R15 C4: an enquiry's first bill makes them a customer.
+  if (opts.finalize && next.billTo?.customerId) {
+    const c = await db.customers.get(next.billTo.customerId);
+    if (c?.stage) await putRecord('customers', actor, { ...c, stage: null, followUp: null });
+  }
   return putRecord('invoices', actor, next);
 }
 

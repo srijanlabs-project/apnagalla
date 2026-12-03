@@ -39,6 +39,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+        <!-- R13 UPI auto-match: reads "money received" notifications once the shop allows it. -->
+        <service
+            android:name=".UpiListenerService"
+            android:exported="false"
+            android:label="ApnaGalla UPI match"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 
     <!-- Permissions -->

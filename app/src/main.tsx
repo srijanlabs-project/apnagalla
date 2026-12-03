@@ -19,6 +19,12 @@ import '@ionic/react/css/palettes/dark.system.css';
 import './theme.css';
 
 setupIonicReact({ mode: 'md' });
+void import('./lib/display').then((m) => m.loadDisplay());
+
+// R13: the web app keeps working on a computer with no internet (built app only, not in the phone app).
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !(window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) {
+  window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => undefined));
+}
 installCrashReports();
 void requestPersistentStorage();
 

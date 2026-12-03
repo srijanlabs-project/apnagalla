@@ -3,7 +3,7 @@ import { extraOn } from '../../lib/shopExtras';
 import { customerFromContact, pickPhoneContact } from '../../lib/phoneContacts';
 import { IonBadge, IonButton, IonChip, IonFab, IonFabButton, IonIcon, IonItem, IonLabel, IonList, IonNote, IonSearchbar, useIonRouter, useIonToast, useIonActionSheet } from '@ionic/react';
 import { groupsIn } from '../../components/GroupField';
-import { formatIndianMobile } from '@invoice/shared';
+import { formatIndianMobile, todayISO } from '@invoice/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { add, notificationsOutline, peopleOutline, ellipsisHorizontal } from 'ionicons/icons';
 import { useMemo, useState } from 'react';
@@ -11,7 +11,7 @@ import EmptyState from '../../components/EmptyState';
 import PageShell from '../../components/PageShell';
 import { useBusiness } from '../../lib/business';
 import { db } from '../../lib/db';
-import { rupees } from '../../lib/format';
+import { dateIN, rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { receivables } from '../../lib/khata';
 
@@ -20,6 +20,7 @@ export default function CustomersScreen() {
   const { actor, ledger, isOwner } = useBusiness();
   const [q, setQ] = useState('');
   const [group, setGroup] = useState<string | null>(null);
+  const [leads, setLeads] = useState(false);
   const router = useIonRouter();
   const [toastC] = useIonToast();
   /** One contact from the phone's picker becomes a customer; without a picker, the .vcf import screen. */
@@ -65,8 +66,10 @@ export default function CustomersScreen() {
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     const list = customers ?? [];
-    return list.filter((c) => (!group || c.group === group) && (!s || c.name.toLowerCase().includes(s) || (c.phone ?? '').includes(s)));
-  }, [customers, q, group]);
+    return list.filter((c) => (leads ? c.stage === 'lead' : c.stage !== 'lead' && c.stage !== 'lost') && (!group || c.group === group) && (!s || c.name.toLowerCase().includes(s) || (c.phone ?? '').includes(s)));
+  }, [customers, q, group, leads]);
+  const leadCount = (customers ?? []).filter((c) => c.stage === 'lead').length;
+  const followDue = (customers ?? []).filter((c) => c.stage === 'lead' && c.followUp && c.followUp <= todayISO()).length;
   const groups = groupsIn(customers);
 
   return (
@@ -82,6 +85,16 @@ export default function CustomersScreen() {
               {g}
             </IonChip>
           ))}
+        </div>
+      )}
+      {(leadCount > 0 || leads) && (
+        <div className="filter-chips">
+          <IonChip outline={leads} color={!leads ? 'primary' : undefined} onClick={() => setLeads(false)}>
+            {t('Customers')}
+          </IonChip>
+          <IonChip outline={!leads} color={leads ? 'primary' : undefined} onClick={() => setLeads(true)}>
+            {t('Enquiries')} ({leadCount}){followDue > 0 && <IonBadge color="danger">{followDue}</IonBadge>}
+          </IonChip>
         </div>
       )}
       <div className="filter-chips">
@@ -122,6 +135,11 @@ export default function CustomersScreen() {
                 <IonLabel>
                   <h2>{c.name}</h2>
                   <p>{c.phone ? formatIndianMobile(c.phone) : c.billingAddress.city ?? ''}</p>
+                  {c.stage === 'lead' && (
+                    <p className={c.followUp && c.followUp <= todayISO() ? 'text-danger' : undefined}>
+                      {[c.enquiry, c.followUp ? t('Follow up {date}', { date: dateIN(c.followUp) }) : ''].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                 </IonLabel>
                 {pending > 0 && (
                   <IonNote slot="end" color="danger" className="amount-note">

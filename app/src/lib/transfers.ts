@@ -31,7 +31,7 @@ export async function transferStock(
   to: { businessId: string; name: string; isOwner: boolean },
   fromName: string,
   lines: TransferLine[],
-  opts: { note?: string; date?: string; fromGodown?: string; toGodown?: string } = {},
+  opts: { note?: string; date?: string; fromGodown?: string; toGodown?: string; inTransit?: boolean } = {},
 ): Promise<string> {
   if (from.role !== 'owner' || !to.isOwner) throw new PermissionError(t('Only the owner of both stores can move stock between them'));
   if (to.businessId === from.businessId) throw new Error(t('Pick the other store'));
@@ -61,6 +61,8 @@ export async function transferStock(
       itemId: dst.id,
       itemName: dst.name,
       qty: l.qty,
+      // R14: on the way until the other store marks it received.
+      inTransit: opts.inTransit !== false || undefined,
       note: t('From {store}', { store: fromName }) + (note ? ` · ${note}` : ''),
       otherBusinessId: from.businessId,
       godownId: opts.toGodown || undefined,
@@ -82,7 +84,7 @@ export interface TransferSummary {
 
 /** This store's transfers, newest first. */
 export async function transfersOf(businessId: string): Promise<TransferSummary[]> {
-  const moves = await db.stockMoves.where('businessId').equals(businessId).filter((m) => m.kind === 'transfer' && !!m.transferId && !!m.otherBusinessId && !m.voidedAt && !m.deleted).toArray();
+  const moves = await db.stockMoves.where('businessId').equals(businessId).filter((m) => m.kind === 'transfer' && !!m.transferId && !!m.otherBusinessId && !m.voidedAt && !m.deleted && !m.receivedFor).toArray();
   const map = new Map<string, TransferSummary>();
   for (const m of moves) {
     let s = map.get(m.transferId!);
@@ -90,4 +92,44 @@ export async function transfersOf(businessId: string): Promise<TransferSummary[]
     s.lines.push({ name: m.itemName, qty: Math.abs(m.qty) });
   }
   return [...map.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** R14: transfers coming to this store that are still on the way (not yet marked received). */
+export async function incomingTransfers(businessId: string): Promise<{ transferId: string; date: string; otherBusinessId: string; moves: StockMove[] }[]> {
+  const moves = await db.stockMoves.where('businessId').equals(businessId).filter((m) => m.kind === 'transfer' && !m.deleted && !m.voidedAt).toArray();
+  const received = new Set(moves.filter((m) => m.receivedFor).map((m) => m.receivedFor!));
+  const map = new Map<string, { transferId: string; date: string; otherBusinessId: string; moves: StockMove[] }>();
+  for (const m of moves) {
+    if (!m.inTransit || received.has(m.id)) continue;
+    const k = m.transferId ?? m.id;
+    if (!map.has(k)) map.set(k, { transferId: k, date: m.date, otherBusinessId: m.otherBusinessId ?? '', moves: [] });
+    map.get(k)!.moves.push(m);
+  }
+  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** The goods arrived: each line enters this store's stock now (the qty actually received). */
+export async function receiveTransfer(actor: Actor, moves: StockMove[], got: Record<string, number> = {}): Promise<number> {
+  const date = todayISO();
+  let n = 0;
+  for (const m of moves) {
+    const qty = got[m.id] ?? m.qty;
+    await putRecord('stockMoves', actor, {
+      id: newId(),
+      kind: 'transfer',
+      reason: 'transfer',
+      date,
+      itemId: m.itemId,
+      itemName: m.itemName,
+      qty,
+      note: t('Received') + (qty !== m.qty ? ` (${t('sent {n}', { n: m.qty })})` : '') + (m.note ? ` · ${m.note}` : ''),
+      otherBusinessId: m.otherBusinessId,
+      godownId: m.godownId,
+      transferId: m.transferId,
+      receivedFor: m.id,
+      byName: actor.userName,
+    } as StockMove);
+    n++;
+  }
+  return n;
 }

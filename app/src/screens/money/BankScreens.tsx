@@ -244,6 +244,11 @@ export function BankBookScreen() {
           <strong className={book.closing < 0 ? 'text-danger' : undefined}>{rupees(book.closing)}</strong>
         </div>
       </div>
+      {isOwner && (
+        <IonButton expand="block" fill="clear" routerLink={`/tabs/bank/${id}/match`}>
+          {t('Match with the bank statement')}
+        </IonButton>
+      )}
       <IonList inset className="flush-list">
         {book.lines.length === 0 && (
           <IonItem lines="none">

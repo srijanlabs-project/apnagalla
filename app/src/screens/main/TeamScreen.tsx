@@ -22,6 +22,8 @@ import { useCallback, useEffect, useState } from 'react';
 import PageShell from '../../components/PageShell';
 import { api, errorMessage } from '../../lib/api';
 import { useBusiness } from '../../lib/business';
+import { rupees } from '../../lib/format';
+import { putRecord } from '../../lib/repo';
 import { t } from '../../lib/i18n';
 import { useSession } from '../../lib/session';
 import { sync } from '../../lib/sync';
@@ -36,7 +38,7 @@ export default function TeamScreen() {
   const [busy, setBusy] = useState(false);
   const [toggling, setToggling] = useState<string | null>(null);
   const [editingPerms, setEditingPerms] = useState<MemberDto | null>(null);
-  const { settings } = useBusiness();
+  const { settings, actor } = useBusiness();
   const [alert] = useIonAlert();
   const [toast] = useIonToast();
   const perPerson = useBusiness().settings.numberingMode !== 'shared';
@@ -107,6 +109,33 @@ export default function TeamScreen() {
               })
               .catch((e) => setError(errorMessage(e)));
             return true;
+          },
+        },
+      ],
+    });
+  }
+
+  /** R15 M4: monthly sales target and incentive, shown in the staff-wise sales report. */
+  function editTarget(userId: string, who: string) {
+    const cur = settings.staffTargets?.[userId];
+    void alert({
+      header: t('Monthly target for {name}', { name: who }),
+      message: t('Incentive is a % of their sales (less returns) above the target. Leave the target empty to remove it.'),
+      inputs: [
+        { name: 'target', type: 'number', min: 0, placeholder: t('Sales target in ₹'), value: cur ? cur.target / 100 : '' },
+        { name: 'pct', type: 'number', min: 0, max: 100, placeholder: t('Incentive %'), value: cur?.pct ?? '' },
+      ],
+      buttons: [
+        { text: t('Cancel'), role: 'cancel' },
+        {
+          text: t('Save'),
+          handler: (v: { target: string; pct: string }) => {
+            const target = Math.round(Number(v.target) * 100);
+            const pct = Math.min(100, Math.max(0, Number(v.pct) || 0));
+            const next = { ...(settings.staffTargets ?? {}) };
+            if (target > 0) next[userId] = { target, pct };
+            else delete next[userId];
+            void putRecord('settings', actor, { ...settings, staffTargets: next });
           },
         },
       ],
@@ -208,6 +237,9 @@ export default function TeamScreen() {
                         )}
                         <IonButton size="small" fill="clear" onClick={() => setEditingPerms(m)}>
                           {t('Permissions')}
+                        </IonButton>
+                        <IonButton size="small" fill="clear" onClick={() => editTarget(m.userId, m.name ?? formatIndianMobile(m.phone))}>
+                          {settings.staffTargets?.[m.userId] ? t('Target {amount}', { amount: rupees(settings.staffTargets[m.userId]!.target) }) : t('Set target')}
                         </IonButton>
                         <IonButton
                           size="small"

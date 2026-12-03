@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { IonButton, IonContent, IonIcon, IonInput, IonPage, IonSpinner, IonText, IonToggle } from '@ionic/react';
 import { fingerPrintOutline, lockClosedOutline } from 'ionicons/icons';
@@ -46,7 +47,8 @@ export default function LockGate({ children }: { children: ReactNode }) {
     const req = await lockRequired(membership?.businessId, membership?.role);
     setRequired(req);
     if (await lockEnabled()) return setPhase('locked');
-    if (req || !(await kv.get<boolean>(OFFERED))) return setPhase('setup');
+    // On a computer the lock is offered from More → App lock, not at start (unless the owner requires it).
+    if (req || (Capacitor.isNativePlatform() && !(await kv.get<boolean>(OFFERED)))) return setPhase('setup');
     setPhase('open');
   }, [membership?.businessId, membership?.role]);
 

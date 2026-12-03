@@ -1,5 +1,5 @@
-import { IonBadge, IonIcon, IonItem, IonLabel, IonList, IonListHeader, IonSearchbar, IonSelect, IonSelectOption, useIonAlert } from '@ionic/react';
-import { useState } from 'react';
+import { IonBadge, IonIcon, IonItem, IonLabel, IonList, IonListHeader, IonSearchbar, IonSelect, IonSelectOption, IonToggle, useIonAlert } from '@ionic/react';
+import { useEffect, useState } from 'react';
 import { extraOn, type ShopExtra } from '../../lib/shopExtras';
 import { APP_VERSION_LABEL } from '../../lib/version';
 import { LANGS, LANG_NAMES, formatIndianMobile, type Lang } from '@invoice/shared';
@@ -33,6 +33,11 @@ import {
   peopleOutline,
   personCircleOutline,
   phonePortraitOutline,
+  desktopOutline,
+  fastFoodOutline,
+  codeSlashOutline,
+  textOutline,
+  contrastOutline,
   personRemoveOutline,
   helpCircleOutline,
   printOutline,
@@ -57,12 +62,19 @@ import { lockSupported } from '../../lib/appLock';
 import { CLIENT_KIND } from '../../lib/platform';
 import { API_URL } from '../../config';
 import { appLanguage, setAppLanguage, t } from '../../lib/i18n';
+import { loadDisplay, saveDisplay, type DisplaySettings } from '../../lib/display';
 
 export default function MoreScreen() {
   const { me, membership, logout } = useSession();
   const { perms, settings } = useBusiness();
   const [alert] = useIonAlert();
   const isOwner = membership?.role === 'owner';
+  const [display, setDisplayState] = useState<DisplaySettings | null>(null);
+  useEffect(() => void loadDisplay().then(setDisplayState), []);
+  const setDisplay = (d: DisplaySettings) => {
+    setDisplayState(d);
+    void saveDisplay(d);
+  };
   const storeCount = me?.memberships.length ?? 0;
   const ownedCount = (me?.memberships ?? []).filter((m) => m.role === 'owner' && m.active).length;
 
@@ -91,6 +103,10 @@ export default function MoreScreen() {
       rows: [
         { label: t('Reports'), icon: barChartOutline, link: '/tabs/reports', show: perms.viewReports },
         { label: t('Cash book'), icon: cashOutline, link: '/tabs/cash-book' },
+        ...(isOwner && extraOn(settings, 'tables') ? [{ label: t('Swiggy / Zomato orders'), icon: fastFoodOutline, link: '/tabs/more/food-apps', note: t('Import the order report as daily bills') }] : []),
+        ...(isOwner ? [{ label: t('API and webhooks'), icon: codeSlashOutline, link: '/tabs/more/api', note: t('Connect your own software or website') }] : []),
+        { label: t('Customer display'), icon: desktopOutline, link: '/tabs/customer-display', note: t('Open in a second window and move it to the screen facing the customer') },
+        { label: t('UPI received'), icon: phonePortraitOutline, link: '/tabs/more/upi-match', note: t('Match UPI payments to bills and khata') },
         { label: t('Expenses'), icon: walletOutline, link: '/tabs/expenses' },
         { label: t('Bank and cash'), icon: libraryOutline, link: '/tabs/bank', show: money },
         { label: t('Cheques'), icon: documentTextOutline, link: '/tabs/cheques', show: on('books') },
@@ -235,6 +251,24 @@ export default function MoreScreen() {
               ))}
             </IonSelect>
           </IonItem>
+          {display && (
+            <>
+              <IonItem lines="full">
+                <IonIcon icon={textOutline} slot="start" />
+                <IonSelect label={t('Text size')} interface="popover" value={display.textScale} onIonChange={(e) => setDisplay({ ...display, textScale: e.detail.value })}>
+                  <IonSelectOption value={1}>{t('Normal')}</IonSelectOption>
+                  <IonSelectOption value={1.15}>{t('Large')}</IonSelectOption>
+                  <IonSelectOption value={1.3}>{t('Extra large')}</IonSelectOption>
+                </IonSelect>
+              </IonItem>
+              <IonItem lines="full">
+                <IonIcon icon={contrastOutline} slot="start" />
+                <IonToggle checked={display.highContrast} onIonChange={(e) => setDisplay({ ...display, highContrast: e.detail.checked })}>
+                  {t('High contrast')}
+                </IonToggle>
+              </IonItem>
+            </>
+          )}
           <IonItem button onClick={() => void onLogout()} lines="none">
             <IonIcon icon={logOutOutline} slot="start" color="danger" />
             <IonLabel color="danger">{t('Log out')}</IonLabel>

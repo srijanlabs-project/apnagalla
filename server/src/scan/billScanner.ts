@@ -44,7 +44,20 @@ export interface BillScanner {
   scan(image: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }, kind?: ScanKind): Promise<ScannedBill>;
   /** R11: a customer's order typed or forwarded as a message ("2 kg aloo, 1 doodh"). */
   readOrder?(text: string): Promise<ReadOrder>;
+  /** R15: a photo of one product pack → name, MRP, barcode, HSN, GST. */
+  readProduct?(image: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }): Promise<ReadProduct>;
 }
+
+export const readProductShape = z.object({ name: z.string(), brand: z.string(), mrp: z.number(), barcode: z.string(), hsn: z.string(), taxPct: z.number(), unit: z.string(), size: z.string() });
+export type ReadProduct = z.infer<typeof readProductShape>;
+const PRODUCT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'brand', 'mrp', 'barcode', 'hsn', 'taxPct', 'unit', 'size'],
+  properties: { name: { type: 'string' }, brand: { type: 'string' }, mrp: { type: 'number' }, barcode: { type: 'string' }, hsn: { type: 'string' }, taxPct: { type: 'number' }, unit: { type: 'string' }, size: { type: 'string' } },
+} as const;
+const PRODUCT_PROMPT = `This is a photo of one product sold in an Indian shop. Call the record_product tool once.
+name: the product name as a shopkeeper would list it, with brand and pack size ("Tata Salt 1 kg"). brand: the brand, "" if none. mrp: the printed MRP in rupees, 0 if not visible. barcode: the digits under the barcode if readable, else "". hsn: the likely HSN code (4 to 8 digits), "" if unsure. taxPct: the likely GST rate (0, 5, 12, 18 or 28). unit: pcs, kg, g, l or ml as the item is usually sold (pcs for packs). size: the pack size as printed, "" if none.`;
 
 export const readOrderShape = z.object({
   customerName: z.string(),
@@ -154,6 +167,25 @@ export class ClaudeBillScanner implements BillScanner {
     if (!parsed.success) throw new ScanError('The bill could not be read. Please enter it by hand.');
     return parsed.data;
   }
+
+/* readProduct is added to ClaudeBillScanner below. */
+  async readProduct(image: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }): Promise<ReadProduct> {
+  const self = this as unknown as { client: Anthropic; model: string };
+  const response = await this.client.beta.messages.create({
+    model: this.model,
+    max_tokens: 2000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low' },
+    tools: [{ name: 'record_product', description: 'Record the product in the photo.', strict: true, input_schema: PRODUCT_SCHEMA }],
+    tool_choice: { type: 'auto' },
+    messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.base64 } }, { type: 'text', text: PRODUCT_PROMPT }] }],
+  });
+  const call = response.content.find((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use' && b.name === 'record_product');
+  const parsed = call ? readProductShape.safeParse(call.input) : null;
+  if (!parsed?.success) throw new ScanError('No product found in the photo. Try a closer photo of the front of the pack.');
+  return parsed.data;
+}
 
   async readOrder(text: string): Promise<ReadOrder> {
     const response = await this.client.beta.messages.create({

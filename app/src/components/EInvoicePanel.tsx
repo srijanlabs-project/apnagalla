@@ -79,6 +79,23 @@ export default function EInvoicePanel({ inv }: { inv: Invoice }) {
       ],
       buttons: [
         { text: t('Cancel'), role: 'cancel' },
+        ...(on && seller.taxIdValue
+          ? [
+              {
+                text: t('Get it online'),
+                handler: (v: { vehicle: string; km: string; tid: string; tname: string }) => {
+                  if (!v.vehicle.trim() && !v.tid.trim()) return false;
+                  const file = ewayBillJson(inv, seller, { mode: 1, distanceKm: Number(v.km) || 0, vehicleNo: v.vehicle, transporterId: v.tid, transporterName: v.tname }, buyer);
+                  void api
+                    .ewayBill(actor.businessId, seller.taxIdValue!, file.billLists[0])
+                    .then((r) => putRecord('invoices', actor, { ...inv, ewayBill: r }))
+                    .then(() => toast({ message: t('E-way bill made'), duration: 2000, color: 'success' }))
+                    .catch(fail);
+                  return true;
+                },
+              },
+            ]
+          : []),
         {
           text: t('Make file'),
           handler: (v: { vehicle: string; km: string; tid: string; tname: string }) => {
@@ -104,7 +121,8 @@ export default function EInvoicePanel({ inv }: { inv: Invoice }) {
       ) : (
         !!inv.billTo?.taxId && <p className="section-note">{on ? t('B2B bill: get its IRN if your turnover needs e-invoicing.') : t('E-invoicing starts once your GST provider details are set up (ask ApnaGalla).')}</p>
       )}
-      {needsEwayBill(inv) && <p className="section-note text-danger">{t('Goods over ₹50,000: an e-way bill is needed before they move.')}</p>}
+      {inv.ewayBill && <p className="section-note">{t('E-way bill {no} · valid till {till}', { no: inv.ewayBill.ewbNo, till: inv.ewayBill.validUpto || '—' })}</p>}
+      {needsEwayBill(inv) && !inv.ewayBill && <p className="section-note text-danger">{t('Goods over ₹50,000: an e-way bill is needed before they move.')}</p>}
       <div className="detail-actions">
         {on && !e && !!inv.billTo?.taxId && (
           <IonButton size="small" onClick={() => void getIrn()} disabled={busy}>

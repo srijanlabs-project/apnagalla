@@ -69,6 +69,17 @@ export default function Gstr1Screen() {
             <IonButton fill="outline" onClick={() => void shareTable(actor.businessId, data.table, 'excel').catch(fail)}>
               Excel
             </IonButton>
+            <IonButton
+              color="success"
+              onClick={() =>
+                void import('../../lib/caPack')
+                  .then((m) => m.buildCaPack(actor.businessId, month))
+                  .then((p) => shareFile(p.fileName, p.blob, t('Books for {month}: GSTR-1 JSON, GSTR-3B, registers, HSN and Tally file', { month })))
+                  .catch(fail)
+              }
+            >
+              {t('CA pack (zip)')}
+            </IonButton>
           </div>
           <p className="section-note">{t('Upload the JSON in the GST offline tool or portal (Returns → GSTR-1 → Prepare offline). Check the figures with your CA before filing.')}</p>
         </>

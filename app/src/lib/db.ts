@@ -94,6 +94,10 @@ export interface DesignSettings {
 }
 
 export interface BusinessSettings extends SyncedRecord {
+  /** R15: each login's monthly sales target (paise) and incentive (% of sales above the target). */
+  staffTargets?: Record<string, { target: number; pct: number }>;
+  /** R14 garments: returns are exchanged or kept as credit; only the owner can refund money. */
+  exchangeOnly?: boolean;
   /** Tax invoices (and every bill of a store not registered for regular GST). */
   invoicePrefix: string;
   /** Non-GST bills of a regular GST store: a separate series. */
@@ -195,6 +199,15 @@ export interface Customer extends SyncedRecord {
   remindCount?: number;
   /** Warn when what the customer owes would go above this (paise). */
   creditLimit?: number | null;
+  /** R14 wholesale: the salesman's beat (route) this customer is on, e.g. "Monday – Sadar Bazaar". */
+  beat?: string;
+  /** R15 C4: an enquiry not yet buying ('lead'), or one that went elsewhere ('lost'); none = a customer. */
+  stage?: 'lead' | 'lost' | null;
+  /** R15 C4: call or visit them again on this day (YYYY-MM-DD), and what they asked about. */
+  followUp?: string | null;
+  enquiry?: string;
+  /** R14 kirana: the usual monthly ration list. */
+  monthlyList?: { itemId?: string | null; name: string; qty: number; unit: string }[];
   phone?: string;
   email?: string;
   billingAddress: Address;
@@ -242,6 +255,8 @@ export interface Item extends SyncedRecord {
   purity?: number;
   /** R11 pharmacy: scheduled drug (needs a prescription; goes in the register). */
   schedule?: 'H' | 'H1' | 'X';
+  /** R14 pharmacy: the salt / composition (e.g. "Paracetamol 500 mg"); search finds every brand of it. */
+  salt?: string;
   /** R11: sq ft one unit covers (a box of tiles, a litre of paint per coat): bills can take an area. */
   coverage?: number;
   /** R8: the item's code on the weighing scale (PLU), for scale-printed labels. */
@@ -354,6 +369,11 @@ export interface DocBase extends SyncedRecord {
   number: string;
   /** R9: loyalty points this bill earned (a return: negative), fixed when it was saved. */
   pointsEarned?: number;
+  /** R15 T1 restaurant: the table this running bill is for, and how many lines went to the kitchen. */
+  table?: string;
+  kotSent?: number;
+  /** R15 D6: an export bill: also shown in this currency. rate = paise for 1 unit (1 USD = 8320). Amounts and GST stay in ₹. */
+  currency?: { code: string; rate: number } | null;
   /** R8: godown the goods leave from (none = the shop). */
   godownId?: string;
   /** R11: delivery slot (Morning, 2–4 pm…) and floor, for delivery and fitting. */
@@ -424,6 +444,12 @@ export interface Invoice extends DocBase {
   site?: string;
   /** R10: e-invoice from the IRP (printed with its signed QR). */
   einvoice?: { irn: string; ackNo: string; ackDate: string; qr: string; cancelledAt?: string } | null;
+  /** R14: this bill repeats (it is the pattern); made copies carry repeatOf + repeatFor (the due date). */
+  repeat?: { every: 'month' | 'week'; day: number; startDate: string; stopped?: boolean } | null;
+  repeatOf?: string;
+  repeatFor?: string;
+  /** R13: e-way bill made online through the GST provider. */
+  ewayBill?: { ewbNo: string; ewbDate: string; validUpto: string } | null;
   /** Legacy (R1.3): credit notes are now added up from the creditNotes table. */
   credited?: number;
 }
@@ -525,6 +551,10 @@ export type StockReason = 'opening' | 'damage' | 'theft' | 'expired' | 'count' |
  * owner voids a wrong one. Sales, purchases and returns change stock through their documents.
  */
 export interface StockMove extends SyncedRecord {
+  /** R14: transfer from another store still on the way (not counted in stock). */
+  inTransit?: boolean;
+  /** R14: this entry is the receipt of that in-transit entry. */
+  receivedFor?: string;
   itemId: string;
   itemName: string;
   /** + adds stock, − removes it (item's unit). */

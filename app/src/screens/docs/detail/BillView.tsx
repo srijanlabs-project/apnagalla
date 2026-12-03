@@ -137,6 +137,7 @@ export default function BillView(p: BillData) {
       <DocLines doc={doc} noTax={view.mode === 'none'} />
       {(kind !== 'credit' || (doc.photos?.length ?? 0) > 0) && perms.access !== 'warehouse' && perms.access !== 'readonly' && (
         <div className="ion-padding-horizontal">
+          {(doc as Invoice).rx && !(doc.photos?.length ?? 0) && <p className="section-note text-danger">{t('Add a photo of the prescription (Schedule H / H1 / X medicine).')}</p>}
           <DocPhotos
             photos={doc.photos ?? []}
             info={doc.photoInfo ?? []}

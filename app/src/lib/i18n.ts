@@ -2,6 +2,11 @@ import { LANGS, type Lang } from '@invoice/shared';
 import gu from '../i18n/gu.json';
 import hi from '../i18n/hi.json';
 import pa from '../i18n/pa.json';
+import mr from '../i18n/mr.json';
+import bn from '../i18n/bn.json';
+import ta from '../i18n/ta.json';
+import te from '../i18n/te.json';
+import kn from '../i18n/kn.json';
 import { kv } from './storage';
 
 /*
@@ -13,7 +18,7 @@ import { kv } from './storage';
  * changing it restarts the app. Printed bills use the store's bill language instead (billT).
  */
 
-const DICTS: Record<Exclude<Lang, 'en'>, Record<string, string>> = { hi, gu, pa };
+const DICTS: Record<Exclude<Lang, 'en'>, Record<string, string>> = { hi, gu, pa, mr, bn, ta, te, kn };
 const KEY = 'app.language';
 let current: Lang = 'en';
 

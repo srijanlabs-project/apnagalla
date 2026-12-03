@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { FormSection, MoneyField, NumberField, SelectField } from '../../components/Fields';
 import PageShell from '../../components/PageShell';
+import SendPricesCard from '../../components/SendPricesCard';
 import { useBusiness } from '../../lib/business';
 import { flattenCategories, useCategories, withDescendants } from '../../lib/categories';
 import { db } from '../../lib/db';
@@ -93,6 +94,7 @@ export default function BulkPriceScreen() {
           {t('Change {count} prices', { count: preview.length })}
         </IonButton>
       </FormSection>
+      <SendPricesCard />
       <IonList inset className="flush-list">
         <IonListHeader>
           <IonLabel>{t('Preview')}</IonLabel>

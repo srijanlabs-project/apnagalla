@@ -31,6 +31,15 @@ export interface PrinterConfig {
   autoPrint: boolean;
   /** Wi-Fi printers: the raw printing port (9100 on almost all). */
   port?: number;
+  /** R15: a cash drawer is plugged into the printer; open it after each receipt. */
+  drawer?: boolean;
+}
+
+/** ESC p 0 25 250: pulse pin 2, the drawer port on almost every receipt printer. */
+export const DRAWER_KICK = new Uint8Array([0x1b, 0x70, 0x00, 0x19, 0xfa]);
+
+export async function openDrawer(p: PrinterConfig): Promise<void> {
+  await sendToPrinter(p, DRAWER_KICK);
 }
 
 /** A Wi-Fi / LAN printer address: four numbers 0-255. */
@@ -108,6 +117,28 @@ export async function sendToPrinter(p: PrinterConfig, bytes: Uint8Array): Promis
 export async function printReceipt(p: PrinterConfig, input: Omit<ReceiptInput, 'paper' | 'showLogo'>): Promise<void> {
   const canvas = await renderReceipt({ ...input, paper: p.paper, showLogo: p.logo });
   await sendToPrinter(p, canvasToJob(canvas));
+  if (p.drawer) await openDrawer(p).catch(() => undefined);
+}
+
+/** R15 T1: a kitchen ticket (KOT): table, time and the new items only, in large type. */
+export async function printKot(p: PrinterConfig, table: string, lines: { name: string; qty: number; unit: string; note?: string }[]): Promise<void> {
+  const W = p.paper === 58 ? 384 : 576;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = 110 + lines.length * 44;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, c.height);
+  ctx.fillStyle = '#000';
+  ctx.textBaseline = 'top';
+  ctx.font = '700 34px sans-serif';
+  ctx.fillText(`KOT · ${table}`, 4, 6);
+  ctx.font = '22px sans-serif';
+  ctx.fillText(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), 4, 50);
+  ctx.fillRect(0, 84, W, 3);
+  ctx.font = '600 30px sans-serif';
+  lines.forEach((l, i) => ctx.fillText(`${l.qty} ${l.unit === 'pcs' ? '×' : l.unit}  ${l.name}`.slice(0, 40), 4, 96 + i * 44));
+  await sendToPrinter(p, canvasToJob(c));
 }
 
 /** A short test page: shows the paper width is right and all four scripts print. */

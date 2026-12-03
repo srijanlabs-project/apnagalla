@@ -2,11 +2,40 @@ import { IonButton, IonIcon, IonItem, IonLabel, IonList } from '@ionic/react';
 import { addOutline, removeOutline } from 'ionicons/icons';
 import { isAreaLine, lineSize, rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
+import { useEffect, useState } from 'react';
 import type { SaleCtx } from './saleTypes';
 
+/** True on a computer-wide screen (two-pane counter billing). */
+export function useWide(): boolean {
+  const q = '(min-width: 1024px)';
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia?.(q);
+    if (!m) return;
+    const on = () => setWide(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
+/** Big tap tiles of the quick items (wide screens). */
+export function QuickGrid({ c }: { c: SaleCtx }) {
+  return (
+    <div className="sale-quick sale-quick-grid">
+      {c.quick.map((it) => (
+        <IonButton key={it.id} fill="outline" onClick={() => c.addItem(it)}>
+          {it.name}
+        </IonButton>
+      ))}
+    </div>
+  );
+}
+
 /** The bill so far (or quick items when it is empty). */
-export default function Cart({ c }: { c: SaleCtx }) {
-  const { bill, quick, addItem, setEditing, totals, step } = c;
+export default function Cart({ c, noQuick }: { c: SaleCtx; noQuick?: boolean }) {
+  const { bill, addItem, setEditing, totals, step } = c;
+  const quick = noQuick ? [] : c.quick;
   return (
     <>
       {bill.lines.length === 0 ? (

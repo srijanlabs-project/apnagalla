@@ -190,7 +190,7 @@ describe('R4.6 logins, locks and Tally', () => {
 
 describe('R4.7 stores and staff', () => {
   it('a transfer moves stock between two stores, adding the item where missing', async () => {
-    const { transferStock, transfersOf } = await import('./transfers');
+    const { incomingTransfers, receiveTransfer, transferStock, transfersOf } = await import('./transfers');
     const { setOpeningStock, stockLevels } = await import('./stock');
     await ensureBusinessRecords('b2', 'Branch');
     const item = await putRecord('items', owner, { id: 'it1', name: 'Fan', unit: 'pcs', rate: 150000, taxPct: 18, barcode: '8901' } as never);
@@ -200,7 +200,12 @@ describe('R4.7 stores and staff', () => {
     const there = await db.items.where('businessId').equals('b2').toArray();
     expect(there).toHaveLength(1);
     expect(there[0]!.barcode).toBe('8901');
+    // R14: on the way until the branch marks it received.
+    expect((await stockLevels('b2')).get(there[0]!.id) ?? 0).toBe(0);
+    const [coming] = await incomingTransfers('b2');
+    await receiveTransfer({ ...owner, businessId: 'b2' }, coming!.moves);
     expect((await stockLevels('b2')).get(there[0]!.id)).toBe(4);
+    expect(await incomingTransfers('b2')).toEqual([]);
     // A second transfer finds the same item there.
     await transferStock(owner, { businessId: 'b2', name: 'Branch', isOwner: true }, 'Test Co', [{ itemId: 'it1', qty: 1 }]);
     expect(await db.items.where('businessId').equals('b2').count()).toBe(1);

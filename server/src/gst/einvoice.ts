@@ -17,6 +17,8 @@ export interface EInvoiceProvider {
   readonly name: string;
   generate(gstin: string, payload: unknown): Promise<EInvoiceResult>;
   cancel(gstin: string, irn: string, reason: '1' | '2' | '3' | '4', remark: string): Promise<void>;
+  /** R13: an e-way bill from the portal's bill JSON (one bill of the bulk file). */
+  ewayBill?(gstin: string, bill: unknown): Promise<{ ewbNo: string; ewbDate: string; validUpto: string }>;
 }
 
 export class EInvoiceError extends Error {}
@@ -82,6 +84,15 @@ export class GenericGspProvider implements EInvoiceProvider {
 
   async cancel(gstin: string, irn: string, reason: '1' | '2' | '3' | '4', remark: string): Promise<void> {
     await this.call('/einvoice/cancel', gstin, { Irn: irn, CnlRsn: reason, CnlRem: remark.slice(0, 100) || 'Cancelled' });
+  }
+
+  async ewayBill(gstin: string, bill: unknown): Promise<{ ewbNo: string; ewbDate: string; validUpto: string }> {
+    const j = await this.call('/ewaybill/generate', gstin, bill);
+    for (const b of bodyOf(j)) {
+      const ewbNo = pick(b, 'ewayBillNo', 'EwbNo', 'ewbNo', 'eway_bill_no');
+      if (ewbNo) return { ewbNo, ewbDate: pick(b, 'ewayBillDate', 'EwbDt', 'ewbDt') ?? '', validUpto: pick(b, 'validUpto', 'EwbValidTill', 'valid_upto') ?? '' };
+    }
+    throw new EInvoiceError('The GST provider did not send an e-way bill number');
   }
 }
 

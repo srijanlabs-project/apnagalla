@@ -1,9 +1,10 @@
 import { IonButton, IonIcon, IonInput, IonItem, IonLabel, IonList, IonListHeader, IonSearchbar, IonSegment, IonSegmentButton, IonSpinner, useIonToast, IonChip, IonRouterLink } from '@ionic/react';
 import { financialYearLabel, formatPaise, todayISO } from '@invoice/shared';
-import { documentOutline, gridOutline } from 'ionicons/icons';
+import { chatbubbleEllipsesOutline, documentOutline, gridOutline } from 'ionicons/icons';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
+import { askQuestion, type AskPreset } from '../../lib/ask';
 import { SelectField } from '../../components/Fields';
 import PageShell from '../../components/PageShell';
 import CustomerPicker from '../docs/CustomerPicker';
@@ -42,10 +43,23 @@ export function ReportsScreen() {
   const [q, setQ] = useState('');
   const needle = q.trim().toLowerCase();
   const match = (title: string) => !needle || title.toLowerCase().includes(needle);
+  const asked = needle.includes(' ') ? askQuestion(q) : null;
+  const askedInfo = asked ? REPORTS.find((r) => r.id === asked.report && allowed(r)) : undefined;
   const top = MOST_USED.map((id) => REPORTS.find((r) => r.id === id)).filter((r): r is ReportInfo => !!r && allowed(r));
   return (
     <PageShell title={t('Reports')} backHref="/tabs/more" padded={false}>
-      <IonSearchbar value={q} onIonInput={(e) => setQ(String(e.detail.value ?? ''))} placeholder={t('Search reports')} />
+      <IonSearchbar value={q} onIonInput={(e) => setQ(String(e.detail.value ?? ''))} placeholder={t('Search reports, or ask: aaj kitni bikri hui?')} />
+      {asked && askedInfo && (
+        <IonList inset>
+          <IonItem routerLink={`/tabs/reports/${askedInfo.id}${asked.preset ? `?p=${asked.preset}` : ''}`} detail color="light">
+            <IonIcon slot="start" icon={chatbubbleEllipsesOutline} />
+            <IonLabel>
+              <h3>{askedInfo.title()}</h3>
+              <p>{asked.preset ? PRESET_LABEL[asked.preset]() : t('This month')}</p>
+            </IonLabel>
+          </IonItem>
+        </IonList>
+      )}
       {!needle && top.length > 0 && (
         <div className="report-tiles">
           {top.map((r) => (
@@ -103,6 +117,16 @@ export function ReportsScreen() {
   );
 }
 
+const PRESET_LABEL: Record<AskPreset, () => string> = {
+  today: () => t('Today'),
+  yesterday: () => t('Yesterday'),
+  week: () => t('This week'),
+  month: () => t('This month'),
+  lastMonth: () => t('Last month'),
+  fy: () => t('This year'),
+  lastFy: () => t('Last year'),
+};
+
 export type Preset = 'today' | 'yesterday' | 'week' | 'month' | 'lastMonth' | 'fy' | 'lastFy' | 'custom';
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -146,7 +170,8 @@ export function ReportScreen() {
   const [toast] = useIonToast();
   const allowed = useAllowed();
   const info = REPORTS.find((r) => r.id === id);
-  const [preset, setPreset] = useState<Preset>('month');
+  const askedPreset = new URLSearchParams(useLocation().search).get('p') as Preset | null;
+  const [preset, setPreset] = useState<Preset>(askedPreset && askedPreset in PRESET_LABEL ? askedPreset : 'month');
   const [custom, setCustom] = useState<Period>({ from: todayISO(), to: todayISO() });
   const [staffId, setStaffId] = useState('');
   const [customer, setCustomer] = useState<{ id: string; name: string } | null>(null);

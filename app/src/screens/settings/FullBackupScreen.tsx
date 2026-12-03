@@ -1,9 +1,9 @@
-import { IonButton, IonIcon, IonSpinner, useIonAlert, useIonToast } from '@ionic/react';
+import { IonButton, IonIcon, IonInput, IonSpinner, useIonAlert, useIonToast } from '@ionic/react';
 import { cloudDownloadOutline, refreshOutline } from 'ionicons/icons';
 import { useRef, useState } from 'react';
 import { FormSection } from '../../components/Fields';
 import PageShell from '../../components/PageShell';
-import { backupFileName, makeBackup, readBackup, restoreBackup, restorePlan } from '../../lib/backup';
+import { backupFileName, isLockedBackup, lockBackup, makeBackup, readBackup, restoreBackup, restorePlan, unlockBackup } from '../../lib/backup';
 import { useBusiness } from '../../lib/business';
 import { shareFile } from '../../lib/exportTable';
 import { dateIN } from '../../lib/format';
@@ -15,6 +15,7 @@ export default function FullBackupScreen() {
   const [toast] = useIonToast();
   const [alert] = useIonAlert();
   const [busy, setBusy] = useState<'make' | 'read' | null>(null);
+  const [password, setPassword] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const fail = (e: unknown) => void toast({ message: (e as Error).message, duration: 3000, color: 'danger' });
   if (!isOwner) return <PageShell title={t('Backup and restore')} backHref="/tabs/more">{t('Only the owner can do this.')}</PageShell>;
@@ -23,7 +24,9 @@ export default function FullBackupScreen() {
     setBusy('make');
     try {
       const b = await makeBackup(actor.businessId, profile.name);
-      const r = await shareFile(backupFileName(profile.name), new Blob([JSON.stringify(b)], { type: 'application/json' }), t('ApnaGalla backup of {store}', { store: profile.name }));
+      if (password && password.length < 6) throw new Error(t('Use a password of at least 6 characters'));
+      const body = password ? await lockBackup(b, password) : JSON.stringify(b);
+      const r = await shareFile(backupFileName(profile.name), new Blob([body], { type: 'application/json' }), t('ApnaGalla backup of {store}', { store: profile.name }));
       if (r === 'downloaded') void toast({ message: t('Backup file downloaded'), duration: 1800 });
     } catch (e) {
       fail(e);
@@ -35,7 +38,12 @@ export default function FullBackupScreen() {
   async function restore(f: File) {
     setBusy('read');
     try {
-      const b = readBackup(await f.text());
+      const text = await f.text();
+      let b;
+      if (isLockedBackup(text)) {
+        const pw = window.prompt(t('This backup is locked. Enter its password:')) ?? '';
+        b = await unlockBackup(text, pw);
+      } else b = readBackup(text);
       if (b.businessId !== actor.businessId) throw new Error(t('This backup is of another store ({name})', { name: b.storeName }));
       const plan = await restorePlan(b);
       const count = plan.reduce((a, p) => a + p.rows.length, 0);
@@ -67,6 +75,7 @@ export default function FullBackupScreen() {
   return (
     <PageShell title={t('Backup and restore')} backHref="/tabs/more">
       <FormSection title={t('Back up now')} note={t('One file with everything in this store: bills, customers, items, stock, money and settings. Share it to Google Drive or WhatsApp yourself, or save it on the phone. Your data is also kept safe on the ApnaGalla server.')}>
+        <IonInput className="field" fill="outline" labelPlacement="floating" type="password" label={t('Password to lock the file (optional)')} helperText={t('Then nobody can open the file without it. Keep it safe: it cannot be recovered.')} value={password} onIonInput={(e) => setPassword(String(e.detail.value ?? ''))} />
         <IonButton expand="block" disabled={!!busy} onClick={() => void backUp()}>
           {busy === 'make' ? <IonSpinner name="dots" /> : <IonIcon icon={cloudDownloadOutline} slot="start" />} {t('Back up now')}
         </IonButton>

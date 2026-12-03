@@ -5,7 +5,7 @@ import { FormSection, SelectField, TextField, ToggleRow } from '../../components
 import PageShell from '../../components/PageShell';
 import { useBusiness } from '../../lib/business';
 import { t } from '../../lib/i18n';
-import { canPrint, isIpAddress, loadPrinter, pairedClassicPrinters, pickBlePrinter, savePrinter, testPrint, type PrinterConfig } from '../../lib/printer';
+import { canPrint, isIpAddress, loadPrinter, openDrawer, pairedClassicPrinters, pickBlePrinter, savePrinter, testPrint, type PrinterConfig } from '../../lib/printer';
 
 /** This phone's receipt printer: pick it, paper width, logo, auto-print, test print. */
 export default function PrinterScreen() {
@@ -153,6 +153,12 @@ export default function PrinterScreen() {
             checked={printer.autoPrint}
             onChange={(autoPrint) => void update({ ...printer, autoPrint })}
           />
+          <ToggleRow label={t('Open the cash drawer after each receipt')} checked={!!printer.drawer} onChange={(drawer) => void update({ ...printer, drawer })} />
+          {printer.drawer && (
+            <IonButton expand="block" fill="outline" onClick={() => void openDrawer(printer).catch((e: Error) => void toast({ message: e.message, duration: 3000, color: 'danger' }))}>
+              {t('Open the drawer now')}
+            </IonButton>
+          )}
           <IonButton
             expand="block"
             disabled={!!busy}

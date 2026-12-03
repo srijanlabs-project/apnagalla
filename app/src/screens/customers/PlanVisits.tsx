@@ -1,4 +1,4 @@
-import { IonButton, IonButtons, IonCheckbox, IonContent, IonHeader, IonItem, IonLabel, IonList, IonModal, IonSearchbar, IonTitle, IonToolbar, useIonToast } from '@ionic/react';
+import { IonButton, IonButtons, IonCheckbox, IonChip, IonContent, IonHeader, IonItem, IonLabel, IonList, IonModal, IonSearchbar, IonTitle, IonToolbar, useIonToast } from '@ionic/react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { SelectField } from '../../components/Fields';
@@ -36,12 +36,20 @@ export default function PlanVisits({ isOpen, onClose, date }: { isOpen: boolean;
     [actor.businessId],
   );
   const s = q.trim().toLowerCase();
-  const shown = (customers ?? []).filter((c) => !s || c.name.toLowerCase().includes(s) || (c.billingAddress?.city ?? '').toLowerCase().includes(s));
+  const shown = (customers ?? []).filter((c) => !s || c.name.toLowerCase().includes(s) || (c.billingAddress?.city ?? '').toLowerCase().includes(s) || (c.beat ?? '').toLowerCase().includes(s));
+  const beats = [...new Set((customers ?? []).map((c) => c.beat).filter((b): b is string => !!b))].sort();
+  const [weeks, setWeeks] = useState(1);
 
   async function save() {
     const who = team.find((m) => m.userId === person) ?? team[0]!;
     const list = (customers ?? []).filter((c) => picked.has(c.id));
-    const n = await planVisits(actor, day, who, list);
+    let n = 0;
+    // R14: a beat repeats on the same weekday.
+    for (let w = 0; w < weeks; w++) {
+      const d = new Date(`${day}T00:00:00`);
+      d.setDate(d.getDate() + 7 * w);
+      n += await planVisits(actor, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, who, list);
+    }
     void toast({ message: t('{n} visits planned for {name}', { n, name: who.name }), duration: 1800, position: 'top', color: 'success' });
     onClose();
   }
@@ -63,6 +71,18 @@ export default function PlanVisits({ isOpen, onClose, date }: { isOpen: boolean;
             <span>{t('Day')}</span>
             <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
           </label>
+        </div>
+        {beats.length > 0 && (
+          <div className="filter-chips ion-padding-horizontal">
+            {beats.map((b) => (
+              <IonChip key={b} onClick={() => setPicked(new Set([...picked, ...(customers ?? []).filter((c) => c.beat === b).map((c) => c.id)]))}>
+                {t('Beat: {name}', { name: b })}
+              </IonChip>
+            ))}
+          </div>
+        )}
+        <div className="ion-padding-horizontal">
+          <SelectField label={t('Repeat')} value={String(weeks)} options={[{ value: '1', label: t('Only this day') }, { value: '4', label: t('Same day every week, 4 weeks') }, { value: '8', label: t('Same day every week, 8 weeks') }]} onChange={(v) => setWeeks(Number(v))} />
         </div>
         <IonSearchbar value={q} onIonInput={(e) => setQ(String(e.detail.value ?? ''))} placeholder={t('Search customer or city')} />
         <IonList>

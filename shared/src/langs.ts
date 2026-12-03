@@ -5,16 +5,20 @@
  */
 import { amountInWords as englishAmountInWords } from './words';
 
-export const LANGS = ['en', 'hi', 'gu', 'pa'] as const;
+export const LANGS = ['en', 'hi', 'gu', 'pa', 'mr', 'bn', 'ta', 'te', 'kn'] as const;
 export type Lang = (typeof LANGS)[number];
 
 /** Each language's name in its own script, for pickers. */
-export const LANG_NAMES: Record<Lang, string> = { en: 'English', hi: 'हिन्दी', gu: 'ગુજરાતી', pa: 'ਪੰਜਾਬੀ' };
+export const LANG_NAMES: Record<Lang, string> = { en: 'English', hi: 'हिन्दी', gu: 'ગુજરાતી', pa: 'ਪੰਜਾਬੀ', mr: 'मराठी', bn: 'বাংলা', ta: 'தமிழ்', te: 'తెలుగు', kn: 'ಕನ್ನಡ' };
+
+/** Languages with their own amount-in-words; the others print it in English (R14). */
+export type WordLang = 'hi' | 'gu' | 'pa';
+const hasWords = (l: Lang): l is WordLang => l === 'hi' || l === 'gu' || l === 'pa';
 
 const words = (s: string) => ['', ...s.trim().split(/\s+/)];
 
 /** 0 = '', 1…99. */
-const UPTO_99: Record<Exclude<Lang, 'en'>, string[]> = {
+const UPTO_99: Record<WordLang, string[]> = {
   hi: words(`एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस
     इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस चालीस
     इकतालीस बयालीस तैंतालीस चवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास इक्यावन बावन तिरपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ साठ
@@ -33,14 +37,14 @@ const UPTO_99: Record<Exclude<Lang, 'en'>, string[]> = {
 };
 
 /** hundred, thousand, lakh, crore, zero, "Rupees", "Only", "and", "Paise". */
-const UNITS: Record<Exclude<Lang, 'en'>, { hundred: string; thousand: string; lakh: string; crore: string; zero: string; rupees: string; only: string; and: string; paise: string }> = {
+const UNITS: Record<WordLang, { hundred: string; thousand: string; lakh: string; crore: string; zero: string; rupees: string; only: string; and: string; paise: string }> = {
   hi: { hundred: 'सौ', thousand: 'हज़ार', lakh: 'लाख', crore: 'करोड़', zero: 'शून्य', rupees: 'रुपये', only: 'मात्र', and: 'और', paise: 'पैसे' },
   gu: { hundred: 'સો', thousand: 'હજાર', lakh: 'લાખ', crore: 'કરોડ', zero: 'શૂન્ય', rupees: 'રૂપિયા', only: 'પૂરા', and: 'અને', paise: 'પૈસા' },
   pa: { hundred: 'ਸੌ', thousand: 'ਹਜ਼ਾਰ', lakh: 'ਲੱਖ', crore: 'ਕਰੋੜ', zero: 'ਸਿਫ਼ਰ', rupees: 'ਰੁਪਏ', only: 'ਮਾਤਰ', and: 'ਅਤੇ', paise: 'ਪੈਸੇ' },
 };
 
 /** Whole number in Indian words (hundred / thousand / lakh / crore) for hi, gu or pa. */
-export function numberInWords(n: number, lang: Exclude<Lang, 'en'>): string {
+export function numberInWords(n: number, lang: WordLang): string {
   const w = UPTO_99[lang];
   const u = UNITS[lang];
   n = Math.floor(Math.abs(n));
@@ -64,7 +68,7 @@ export function numberInWords(n: number, lang: Exclude<Lang, 'en'>): string {
 
 /** "Rupees … Only" in the bill's language. */
 export function amountInWordsIn(paise: number, lang: Lang): string {
-  if (lang === 'en') return englishAmountInWords(paise);
+  if (!hasWords(lang)) return englishAmountInWords(paise);
   const u = UNITS[lang];
   const abs = Math.abs(Math.round(paise));
   const rupees = Math.floor(abs / 100);

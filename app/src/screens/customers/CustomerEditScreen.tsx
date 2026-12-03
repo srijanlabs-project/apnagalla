@@ -136,8 +136,27 @@ export default function CustomerEditScreen() {
       <FormSection title={t('Opening balance')} note={t('Amount this customer already owed you before you started using the app. Added to their pending total.')}>
         <MoneyField label={t('Opening balance')} value={c.openingBalance} onChange={(v) => patch({ openingBalance: v ?? 0 })} disabled={!isOwner && !isNew} />
       </FormSection>
+      <FormSection title={t('Enquiry (lead)')} note={t('Someone who asked but hasn’t bought yet. Their first bill makes them a customer.')}>
+        <SelectField
+          label={t('Status')}
+          value={c.stage ?? 'customer'}
+          options={[
+            { value: 'customer', label: t('Customer') },
+            { value: 'lead', label: t('Enquiry, not bought yet') },
+            { value: 'lost', label: t('Enquiry lost') },
+          ]}
+          onChange={(v) => patch({ stage: v === 'customer' ? null : (v as 'lead' | 'lost') })}
+        />
+        {c.stage === 'lead' && (
+          <>
+            <TextField label={t('What they asked about')} value={c.enquiry} onChange={(enquiry) => patch({ enquiry: enquiry || undefined })} maxlength={200} />
+            <TextField label={t('Follow up on')} type="date" value={c.followUp ?? ''} onChange={(d) => patch({ followUp: d || null })} />
+          </>
+        )}
+      </FormSection>
       <FormSection title={t('Group')} note={t('Put customers in groups (Hotels, Contractors, Family…) to find them, remind them and see reports by group.')}>
         <GroupField value={c.group} groups={groups ?? []} onChange={(group) => patch({ group })} />
+        <TextField label={t('Beat / route (field sales)')} value={c.beat} onChange={(beat) => patch({ beat: beat.trim() || undefined })} maxlength={60} />
       </FormSection>
       <FormSection title={t('Customer type')} note={t('Wholesale and special customers get the items’ wholesale or special prices.')}>
         <SelectField

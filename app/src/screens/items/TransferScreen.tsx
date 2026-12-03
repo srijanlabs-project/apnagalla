@@ -12,7 +12,7 @@ import { godownsOf, moveBetweenGodowns, placeName, SHOP, stockByPlace } from '..
 import { t } from '../../lib/i18n';
 import { useSession } from '../../lib/session';
 import { qtyText } from '../../lib/stock';
-import { transferStock, transfersOf } from '../../lib/transfers';
+import { incomingTransfers, receiveTransfer, transferStock, transfersOf } from '../../lib/transfers';
 
 /** A place stock can be: a store (its shop counter or one of its godowns). Key "storeId|godownId". */
 interface Place {
@@ -52,6 +52,7 @@ export default function TransferScreen() {
   const [busy, setBusy] = useState(false);
   const places = useLiveQuery(() => stockByPlace(actor.businessId), [actor.businessId]);
   const history = useLiveQuery(() => transfersOf(actor.businessId), [actor.businessId]);
+  const incoming = useLiveQuery(() => incomingTransfers(actor.businessId), [actor.businessId]);
   const godownMoves = useLiveQuery(
     async () =>
       (await db.stockMoves.where('businessId').equals(actor.businessId).filter((m) => m.kind === 'transfer' && !m.otherBusinessId && !!m.transferId && m.qty < 0 && !m.voidedAt && !m.deleted).toArray())
@@ -89,6 +90,28 @@ export default function TransferScreen() {
 
   return (
     <PageShell title={t('Stock transfer')} backHref="/tabs/items">
+      {(incoming ?? []).map((tr) => (
+        <FormSection key={tr.transferId} title={t('On the way from {store} ({date})', { store: nameOf(tr.otherBusinessId), date: tr.date })}>
+          <IonList lines="none">
+            {tr.moves.map((m) => (
+              <IonItem key={m.id}>
+                <IonLabel>{m.itemName}</IonLabel>
+                <IonNote slot="end">{m.qty}</IonNote>
+              </IonItem>
+            ))}
+          </IonList>
+          <IonButton
+            expand="block"
+            onClick={() =>
+              void receiveTransfer(actor, tr.moves)
+                .then((n) => toast({ message: t('{n} items added to stock', { n }), duration: 1800, color: 'success' }))
+                .catch((e: Error) => toast({ message: e.message, duration: 2500, color: 'danger' }))
+            }
+          >
+            {t('Received: add to stock')}
+          </IonButton>
+        </FormSection>
+      ))}
       {targets.length === 0 ? (
         <p className="ion-padding">{t('Add a godown (Items → Godowns) or another store (More → Stores) to move stock between them.')}</p>
       ) : (

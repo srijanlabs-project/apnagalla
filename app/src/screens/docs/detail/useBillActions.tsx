@@ -2,7 +2,7 @@ import { IonButton, IonIcon, IonSpinner, useIonAlert, useIonRouter, useIonToast 
 import { formatDateIN } from '@invoice/shared';
 
 import { ellipsisHorizontal, logoWhatsapp, shareSocialOutline, swapHorizontalOutline, walletOutline } from 'ionicons/icons';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { api } from '../../../lib/api';
 import { useBusiness } from '../../../lib/business';
@@ -63,6 +63,18 @@ export function useBillActions(p: BillData, d: Derived) {
   const [alert] = useIonAlert();
   const [menu, setMenu] = useState(false);
   const [payOpen, setPayOpen] = useState<'payment' | 'refund' | null>(null);
+  // R14: a quotation sent for approval that the client accepted online becomes accepted here.
+  const estId = est?.status === 'open' ? est.id : null;
+  useEffect(() => {
+    if (!estId) return;
+    void import('../../../lib/links')
+      .then((m) => m.quoteAccepted(actor.businessId, estId))
+      .then((a) => {
+        if (!a) return;
+        void setEstimateStatus(actor, estId, 'accepted');
+        void toast({ message: t('{name} accepted this quotation online', { name: a.by }), duration: 3000, color: 'success', position: 'top' });
+      });
+  }, [estId, actor]);
   const [creditPay, setCreditPay] = useState(false);
   const [advanceOpen, setAdvanceOpen] = useState<'take' | 'refund' | null>(null);
   const printer = usePrint();
@@ -194,6 +206,27 @@ export function useBillActions(p: BillData, d: Derived) {
     printerLabel: printer.canPrint ? t('Print receipt') : t('Receipt'),
     hasPhone: !!phone,
     act: {
+      repeat: (every) =>
+        void import('../../../lib/repeatBills')
+          .then((m) => m.setRepeat(actor, inv!, every))
+          .then(() => toast({ message: every ? t('This bill will repeat. Home shows when the next one is due.') : t('Stopped repeating'), duration: 2500, color: 'success' }))
+          .catch(fail),
+      sendQuote: () =>
+        void import('../../../lib/links')
+          .then((m) => m.quoteLink(actor.businessId, est!))
+          .then((url) => {
+            const text = t('Quotation {number} from {store}. Please see and accept it here: {url}', { number: doc.number, store: profile.name, url });
+            window.open(phone ? `https://wa.me/${phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+          })
+          .catch(fail),
+      sendLink: () =>
+        void import('../../../lib/links')
+          .then((m) => m.billLink(actor.businessId, inv!))
+          .then((url) => {
+            const text = t('Your bill {number} from {store}: {url}', { number: doc.number, store: profile.name, url });
+            window.open(phone ? `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+          })
+          .catch(fail),
       whatsappToNumber: () =>
         void alert({
           header: t('WhatsApp to a number'),
@@ -371,11 +404,12 @@ export function useBillActions(p: BillData, d: Derived) {
           <IonIcon icon={swapHorizontalOutline} slot="start" /> {t('Exchange: new bill')}
         </IonButton>,
       );
-    next.push(
-      <IonButton key="refund" size="small" fill="outline" color="danger" onClick={() => setPayOpen('refund')}>
-        {t('Refund {amount}', { amount: rupees(refundDue) })}
-      </IonButton>,
-    );
+    if (!settings.exchangeOnly || isOwner)
+      next.push(
+        <IonButton key="refund" size="small" fill="outline" color="danger" onClick={() => setPayOpen('refund')}>
+          {t('Refund {amount}', { amount: rupees(refundDue) })}
+        </IonButton>,
+      );
     if (keepNote)
       next.push(
         <IonButton key="keep" size="small" fill="outline" onClick={() => void keepAsCredit(actor, keepNote).catch(fail)}>

@@ -58,7 +58,8 @@ export async function stockEvents(businessId: string, upTo?: string): Promise<Ma
     list.push(e);
   };
   for (const m of moves) {
-    if (m.deleted || m.voidedAt) continue;
+    // R14: goods on the way from another store count once they are received (a separate entry).
+    if (m.deleted || m.voidedAt || m.inTransit) continue;
     add(m.itemId, { date: m.date, qty: m.qty, kind: m.kind, label: m.kind === 'opening' ? t('Opening stock') : m.kind === 'transfer' ? (m.note ?? reasonLabel(m.reason)) : reasonLabel(m.reason), move: m, batch: m.batch, expiry: m.expiry, godownId: m.godownId });
   }
   for (const c of challans) {

@@ -12,6 +12,9 @@ import fastifyStatic from '@fastify/static';
 import { OnlineStoreService, onlineOrderBody } from './services/store';
 import { eInvoiceProviderFromEnv, type EInvoiceProvider } from './gst/einvoice';
 import { renderStorePage, storeClosed, storeNotFound } from './services/storePage';
+import { LinkService, linkBody, linkGone, renderLink } from './services/links';
+import { centralPricesBody, sendPrices } from './services/centralPrices';
+import { OpenApiService, apiKeyBody, webhookBody } from './services/openApi';
 import { and, count, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import { auditLog, businesses, syncRecords, users } from './db/schema';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
@@ -118,6 +121,9 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
   app.addHook('onRoute', (r) => {
     for (const m of [r.method].flat()) if (m !== 'HEAD' && m !== 'OPTIONS') routes.push({ method: m, url: r.url });
   });
+
+  // R14: the quotation page's Accept form posts a plain HTML form.
+  app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 4096 }, (_req, body, done) => done(null, Object.fromEntries(new URLSearchParams(String(body)))));
 
   const db = database.db;
   const tokens = new TokenService(db, env.JWT_SECRET);
@@ -466,7 +472,54 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
       changes,
     );
     if (changes.some((c) => c.table === 'invoices')) billing.forget(req.params.businessId);
+    // R15 X5: the store's webhooks hear about what was saved (in the background).
+    const ok = new Set(results.filter((r) => r.status === 'ok').map((r) => `${r.table}:${r.id}`));
+    const saved = changes.filter((c) => ok.has(`${c.table}:${c.id}`));
+    if (saved.length) void openApi.notify(req.params.businessId, saved as never).catch((e) => app.log.warn(e, 'webhook failed'));
     return { results };
+  });
+
+  /* ---------- R15 X5 open API: keys, read endpoints, webhooks (owner) ---------- */
+  const openApi = new OpenApiService(db);
+  app.get<{ Params: BizParams }>('/v1/businesses/:businessId/api-keys', authed, async (req) => {
+    await accounts.requireRole(uid(req), req.params.businessId, ['owner']);
+    return { keys: await openApi.listKeys(req.params.businessId), webhooks: await openApi.listWebhooks(req.params.businessId) };
+  });
+  app.post<{ Params: BizParams }>('/v1/businesses/:businessId/api-keys', { ...authed, config: { rateLimit: { max: 20, timeWindow: '1 hour' } } }, async (req, reply) => {
+    await accounts.requireRole(uid(req), req.params.businessId, ['owner']);
+    const b = parse(apiKeyBody, req.body);
+    if ((await openApi.listKeys(req.params.businessId)).length >= 10) throw badRequest('too_many_keys', 'Up to 10 keys. Remove one first.');
+    const k = await openApi.createKey(req.params.businessId, b.name);
+    await audit(db, { businessId: req.params.businessId, actorUserId: uid(req), action: 'apikey.created', detail: { name: b.name, prefix: k.prefix } });
+    return reply.status(201).send(k);
+  });
+  app.delete<{ Params: BizParams & { keyId: string } }>('/v1/businesses/:businessId/api-keys/:keyId', authed, async (req) => {
+    await accounts.requireRole(uid(req), req.params.businessId, ['owner']);
+    await openApi.revokeKey(req.params.businessId, parse(z.string().uuid(), req.params.keyId));
+    await audit(db, { businessId: req.params.businessId, actorUserId: uid(req), action: 'apikey.revoked', detail: { id: req.params.keyId } });
+    return { ok: true };
+  });
+  app.post<{ Params: BizParams }>('/v1/businesses/:businessId/webhooks', { ...authed, config: { rateLimit: { max: 20, timeWindow: '1 hour' } } }, async (req, reply) => {
+    await accounts.requireRole(uid(req), req.params.businessId, ['owner']);
+    const b = parse(webhookBody, req.body);
+    if ((await openApi.listWebhooks(req.params.businessId)).length >= 5) throw badRequest('too_many_webhooks', 'Up to 5 webhooks. Remove one first.');
+    const w = await openApi.createWebhook(req.params.businessId, b.url, b.events);
+    await audit(db, { businessId: req.params.businessId, actorUserId: uid(req), action: 'webhook.created', detail: { url: b.url } });
+    return reply.status(201).send(w);
+  });
+  app.delete<{ Params: BizParams & { hookId: string } }>('/v1/businesses/:businessId/webhooks/:hookId', authed, async (req) => {
+    await accounts.requireRole(uid(req), req.params.businessId, ['owner']);
+    await openApi.deleteWebhook(req.params.businessId, parse(z.string().uuid(), req.params.hookId));
+    return { ok: true };
+  });
+  /** Read with a key: GET /v1/open/invoices?from=2026-12-01&to=2026-12-31&limit=100&offset=0, header Authorization: Bearer ag_… */
+  app.get<{ Params: { table: string } }>('/v1/open/:table', { config: { rateLimit: { max: 600, timeWindow: '1 hour' } } }, async (req) => {
+    const key = String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+    const businessId = key ? await openApi.storeOfKey(key) : null;
+    if (!businessId) throw new HttpError(401, 'bad_key', 'Send a valid API key as Authorization: Bearer <key>');
+    const table = parse(z.enum(['invoices', 'payments', 'items', 'customers']), req.params.table);
+    const q = parse(z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), limit: z.coerce.number().int().min(1).max(500).default(100), offset: z.coerce.number().int().min(0).default(0) }), req.query);
+    return { data: await openApi.records(businessId, table, q) };
   });
 
   app.get<{ Params: BizParams; Querystring: { since?: string; schema?: string } }>('/v1/businesses/:businessId/sync/pull', authed, async (req) => {
@@ -520,6 +573,43 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
     return { rows: rows.map((r) => ({ at: r.at.toISOString(), action: r.action, detail: r.detail ?? {}, by: r.name || r.phone || '' })) };
   });
 
+  /* ---------- R14 central prices across the owner's stores ---------- */
+  app.post<{ Params: BizParams }>('/v1/businesses/:businessId/send-prices', { ...authed, bodyLimit: 2_000_000 }, async (req) => {
+    await accounts.requireRole(uid(req), req.params.businessId, ['owner']);
+    const b = parse(centralPricesBody, req.body);
+    const out: { businessId: string; updated: number; notFound: number }[] = [];
+    for (const to of b.to) {
+      if (to === req.params.businessId) continue;
+      await accounts.requireRole(uid(req), to, ['owner']);
+      out.push({ businessId: to, ...(await sendPrices(db, syncService, uid(req), to, b.items)) });
+    }
+    return { stores: out };
+  });
+
+  /* ---------- R13 bill and khata links ---------- */
+  const links = new LinkService(db);
+  app.post<{ Params: BizParams }>('/v1/businesses/:businessId/links', { ...authed, bodyLimit: 1_000_000 }, async (req) => {
+    await accounts.requireRole(uid(req), req.params.businessId);
+    const token = await links.save(req.params.businessId, parse(linkBody, req.body));
+    return { token, url: `${req.protocol}://${req.host}/p/${token}` };
+  });
+  app.get<{ Params: { token: string } }>('/p/:token', async (req, reply) => {
+    const l = await links.open(req.params.token);
+    reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8');
+    if (!l) return reply.status(404).send(linkGone());
+    return reply.send(renderLink(l.kind, l.data, l.updatedAt, req.params.token));
+  });
+  app.post<{ Params: { token: string } }>('/p/:token/accept', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req, reply) => {
+    const body = (req.body ?? {}) as { name?: unknown };
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name || !(await links.accept(req.params.token, name))) return reply.status(400).type('text/html; charset=utf-8').send(linkGone());
+    return reply.redirect(`/p/${req.params.token}`, 303);
+  });
+  app.get<{ Params: BizParams & { kind: string; refId: string } }>('/v1/businesses/:businessId/links/:kind/:refId', authed, async (req) => {
+    await accounts.requireRole(uid(req), req.params.businessId);
+    return { link: await links.status(req.params.businessId, req.params.kind, req.params.refId) };
+  });
+
   /* ---------- R9 online store ---------- */
   const store = new OnlineStoreService(db);
   app.get<{ Params: { slug: string } }>('/s/:slug', async (req, reply) => {
@@ -542,7 +632,7 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
   /* ---------- bill scanning ---------- */
   const scanner = billScanner === undefined ? billScannerFromEnv(env) : billScanner;
   const eInvoice = eInvoiceProvider === undefined ? eInvoiceProviderFromEnv(env) : eInvoiceProvider;
-  app.get('/v1/features', authed, async () => ({ scanBill: !!scanner, readOrder: !!scanner?.readOrder, email: emailReady(env), eInvoice: !!eInvoice }));
+  app.get('/v1/features', authed, async () => ({ scanBill: !!scanner, readOrder: !!scanner?.readOrder, readProduct: !!scanner?.readProduct, email: emailReady(env), eInvoice: !!eInvoice }));
 
   /* ---------- R11 read a WhatsApp order ---------- */
   app.post<{ Params: BizParams }>('/v1/businesses/:businessId/read-order', { ...authed, config: { rateLimit: { max: 60, timeWindow: '1 hour' } } }, async (req) => {
@@ -592,6 +682,19 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
     }
   });
   const eInvoiceCancelBody = z.object({ gstin: z.string().regex(/^\d{2}[A-Z0-9]{13}$/), irn: z.string().min(10).max(80), reason: z.enum(['1', '2', '3', '4']), remark: z.string().max(100).default('') });
+  app.post<{ Params: BizParams }>('/v1/businesses/:businessId/ewaybill', { ...authed, config: { rateLimit: { max: 60, timeWindow: '1 hour' } } }, async (req) => {
+    await accounts.requireRole(uid(req), req.params.businessId);
+    if (!eInvoice?.ewayBill) throw badRequest('einvoice_off', 'Online e-way bills start once the store’s GST provider details are set up');
+    const b = parse(z.object({ gstin: z.string().regex(/^[0-9A-Z]{15}$/), bill: z.record(z.string(), z.unknown()) }), req.body);
+    if ((await storeGstin(req.params.businessId)) !== b.gstin) throw badRequest('gstin_mismatch', 'The GSTIN is not this store’s');
+    try {
+      const r = await eInvoice.ewayBill(b.gstin, b.bill);
+      await audit(db, { businessId: req.params.businessId, actorUserId: uid(req), action: 'ewaybill.generated', detail: { ewbNo: r.ewbNo } });
+      return r;
+    } catch (e) {
+      throw badRequest('ewaybill_failed', (e as Error).message);
+    }
+  });
   app.post<{ Params: BizParams }>('/v1/businesses/:businessId/einvoice/cancel', authed, async (req) => {
     await accounts.requireRole(uid(req), req.params.businessId, ['owner']);
     if (!eInvoice) throw badRequest('einvoice_off', 'E-invoicing is not set up yet');
@@ -659,6 +762,25 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
     await sendEmail(env, to, `${store}: ${what}`, `Please find ${what} from ${store} attached.\n\nSent through ApnaGalla on behalf of ${store}.`, { fileName: b.fileName, buffer: pdf });
     await audit(db, { businessId, actorUserId: uid(req), action: 'email.sent', detail: { to, file: b.fileName } });
     return { sent: true };
+  });
+
+  /* ---------- R15 add an item from a product photo (counts against the day's scans) ---------- */
+  app.post<{ Params: BizParams; Body: { image?: string; mediaType?: string } }>('/v1/businesses/:businessId/read-product', { ...authed, bodyLimit: 12_000_000 }, async (req) => {
+    await accounts.requireRole(uid(req), req.params.businessId);
+    if (!scanner?.readProduct) throw badRequest('scan_off', 'Reading product photos is not set up yet');
+    const mediaType = req.body?.mediaType;
+    if (!req.body?.image || (mediaType !== 'image/jpeg' && mediaType !== 'image/png' && mediaType !== 'image/webp')) throw badRequest('bad_image', 'Send a JPEG, PNG or WebP photo');
+    const counted = await db.execute<{ n: number }>(sql`select count(*)::int as n from audit_log where business_id = ${req.params.businessId} and action = 'bill.scanned' and at > now() - interval '1 day'`);
+    if (Number(counted.rows[0]?.n ?? 0) >= (await billing.scansPerDay(req.params.businessId, env.SCAN_PER_DAY))) throw tooMany('Today’s photo reads are used up. Enter the item by hand or try tomorrow.', 3600);
+    try {
+      const product = await scanner.readProduct({ mediaType, base64: req.body.image });
+      await audit(db, { businessId: req.params.businessId, actorUserId: uid(req), action: 'bill.scanned', detail: { kind: 'product', provider: scanner.name } });
+      return { product };
+    } catch (e) {
+      if (e instanceof ScanError) throw badRequest('scan_failed', e.message);
+      app.log.error(e, 'product read failed');
+      throw new HttpError(502, 'scan_failed', 'The photo could not be read right now. Try again, or enter the item by hand.');
+    }
   });
 
   app.post<{ Params: BizParams; Body: { image?: string; mediaType?: string; kind?: string } }>(

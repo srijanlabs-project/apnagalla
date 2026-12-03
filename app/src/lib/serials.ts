@@ -1,4 +1,5 @@
 import { db, type DocLine } from './db';
+import type { ExportTable } from './exportTable';
 import { t } from './i18n';
 
 /**
@@ -83,3 +84,33 @@ export const SERIAL_KIND_TEXT: Record<SerialEvent['kind'], () => string> = {
   sold: () => t('Sold'),
   returned_by_customer: () => t('Returned by customer'),
 };
+
+/** R14: pieces sold with a warranty that ends within `days` (to offer an extended warranty or a service). */
+export async function warrantiesEnding(businessId: string, days = 30, today = new Date().toISOString().slice(0, 10)) {
+  const until = new Date(`${today}T00:00:00`);
+  until.setDate(until.getDate() + days);
+  const last = `${until.getFullYear()}-${String(until.getMonth() + 1).padStart(2, '0')}-${String(until.getDate()).padStart(2, '0')}`;
+  const invoices = await db.invoices.where('businessId').equals(businessId).filter((d) => d.status === 'saved' && !d.deleted).toArray();
+  const customers = new Map((await db.customers.where('businessId').equals(businessId).toArray()).map((c) => [c.id, c]));
+  const out: { item: string; serial: string; customer: string; phone: string; sold: string; ends: string; invoiceId: string }[] = [];
+  for (const inv of invoices)
+    for (const l of inv.lines) {
+      if (!l.warrantyMonths) continue;
+      const ends = warrantyEnd(inv.date, l.warrantyMonths);
+      if (ends < today || ends > last) continue;
+      const c = inv.billTo?.customerId ? customers.get(inv.billTo.customerId) : undefined;
+      for (const s of l.serials?.length ? l.serials : ['']) out.push({ item: l.name, serial: s, customer: inv.billTo?.name ?? '', phone: c?.phone ?? '', sold: inv.date, ends, invoiceId: inv.id });
+    }
+  return out.sort((a, b) => a.ends.localeCompare(b.ends));
+}
+
+export async function warrantyTable(businessId: string): Promise<ExportTable> {
+  const list = await warrantiesEnding(businessId, 60);
+  return {
+    title: t('Warranties ending in 60 days'),
+    subtitle: [t('Call or WhatsApp them for an extended warranty or a service')],
+    columns: [{ label: t('Item') }, { label: 'IMEI / S.No' }, { label: t('Customer') }, { label: t('Mobile') }, { label: t('Sold on'), kind: 'date' }, { label: t('Warranty till'), kind: 'date' }],
+    rows: list.map((w) => [w.item, w.serial, w.customer, w.phone, w.sold, w.ends]),
+    fileBase: 'Warranties-ending',
+  };
+}

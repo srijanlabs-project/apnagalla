@@ -4,7 +4,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import BarcodeScanner from '../../components/BarcodeScanner';
-import { loadPrinter } from '../../lib/printer';
+import { canPrint, loadPrinter, printKot } from '../../lib/printer';
+import { extraOn } from '../../lib/shopExtras';
 import { usePrint } from '../../lib/usePrint';
 import PaySheet from '../../components/PaySheet';
 import { useBusiness } from '../../lib/business';
@@ -23,7 +24,10 @@ import { applyExchange, creditOverLimit } from '../../lib/khata';
 import { moneyOf } from '../../lib/ledger';
 import { repriceLines, sellable } from '../../lib/pricing';
 import { useQuickItems } from '../../lib/quickItems';
+import { splitQty } from './ItemSearch';
+import { QuickGrid, useWide } from './Cart';
 import { useScanToBill } from '../../lib/useScanToBill';
+import { postDisplay } from '../../lib/customerDisplay';
 import { useOffers } from '../../lib/useOffers';
 import LineEditor, { lineFromItem } from '../docs/LineEditor';
 import SaleDone from './SaleDone';
@@ -57,11 +61,13 @@ export default function SaleScreen() {
   const router = useIonRouter();
   const [toast] = useIonToast();
   const [alert] = useIonAlert();
+  const [alertTable] = useIonAlert();
   const [bill, setBill] = useState<Invoice | null>(null);
   const [q, setQ] = useState('');
   const [picker, setPicker] = useState(false);
   const [editing, setEditing] = useState<{ line: DocLine; isNew: boolean; saveNew?: boolean } | null>(null);
   const [paying, setPaying] = useState(false);
+  const wide = useWide();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -120,9 +126,10 @@ export default function SaleScreen() {
     [actor.businessId],
   );
   const matches = useMemo(() => {
-    const s = q.trim().toLowerCase();
+    const raw = splitQty(q)?.text ?? q.trim();
+    const s = raw.toLowerCase();
     if (!s) return [];
-    return (items ?? []).filter((i) => i.name.toLowerCase().includes(s) || i.barcode === q.trim()).slice(0, 30);
+    return (items ?? []).filter((i) => i.name.toLowerCase().includes(s) || i.barcode === raw || (!!i.salt && i.salt.toLowerCase().includes(s))).slice(0, 30);
   }, [items, q]);
 
   // "20 dhania" / "₹20 dhania": sell that many rupees' worth (loose goods), worked out from the item's price.
@@ -142,6 +149,11 @@ export default function SaleScreen() {
   }
 
   const totals = useMemo(() => (bill ? computeTotals(bill) : null), [bill]);
+  // R15 B8: the customer display (a second window) follows the cart.
+  useEffect(() => {
+    if (!bill || !totals) return;
+    postDisplay({ shop: profile.name, lines: bill.lines.map((l, i) => ({ name: l.name, qty: l.qty, unit: l.unit, amount: totals.lines[i]?.amount ?? 0 })), total: totals.grandTotal, upi: null });
+  }, [bill, totals, profile.name]);
   useOffers(actor.businessId, bill?.lines, bill?.date, !!bill, (lines) => setBill((cur) => (cur ? { ...cur, lines } : cur)), bill?.coupon, bill?.taxMode === 'none');
 
   // Camera scans: a repeat asks "Add 1 more?" when the store wants it.
@@ -157,6 +169,26 @@ export default function SaleScreen() {
     scale: scaleOf(settings),
     addWeighed: (it, qty) => patch((cur) => ({ lines: [...cur.lines, { ...lineFromItem(it, level, custom), qty }] })),
     unknown: (code) => void byBarcode(code),
+  });
+
+  // R13 keyboard billing (a computer at the counter): F2 hold and start a new bill, F4 search, F8 pay, Esc clears the search.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (done || paying) return;
+      if (e.key === 'F2') {
+        e.preventDefault();
+        if (bill?.lines.length) void hold();
+        else startNew();
+      } else if (e.key === 'F4') {
+        e.preventDefault();
+        void (document.querySelector('.sale-content ion-searchbar') as HTMLIonSearchbarElement | null)?.setFocus();
+      } else if (e.key === 'F8') {
+        e.preventDefault();
+        if (bill?.lines.length) setPaying(true);
+      } else if (e.key === 'Escape' && q) setQ('');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   });
 
   if (!CAN_CREATE_INVOICES) {
@@ -214,7 +246,7 @@ export default function SaleScreen() {
   const patch = (p: Partial<Invoice> | ((cur: Invoice) => Partial<Invoice>)) => setBill((cur) => (cur ? { ...cur, ...(typeof p === 'function' ? p(cur) : p) } : cur));
   const fail = (e: unknown) => void toast({ message: e instanceof Error ? e.message : t('Something went wrong'), duration: 2500, color: 'danger' });
 
-  function addItem(it: Item) {
+  function addItem(it: Item, qty = 1) {
     // Priced by size: ask for the size straight away.
     if (isAreaPricing(it.pricing) || it.trackSerial) {
       setEditing({ line: lineFromItem(it, level, custom), isNew: true });
@@ -223,8 +255,8 @@ export default function SaleScreen() {
     }
     patch((cur) => {
       const same = cur.lines.find((l) => l.itemId === it.id && !l.dims);
-      if (same) return { lines: cur.lines.map((l) => (l === same ? { ...l, qty: l.qty + 1 } : l)) };
-      return { lines: [...cur.lines, lineFromItem(it, level, custom)] };
+      if (same) return { lines: cur.lines.map((l) => (l === same ? { ...l, qty: l.qty + qty } : l)) };
+      return { lines: [...cur.lines, { ...lineFromItem(it, level, custom), qty }] };
     });
     setQ('');
   }
@@ -257,6 +289,32 @@ export default function SaleScreen() {
     setQ('');
     if (heldId) router.push('/tabs/sale', 'none', 'replace');
     void newInvoiceDraft(actor).then((d) => setBill({ ...d, billTo: WALK_IN, notes: '' }));
+  }
+
+
+  /** R15 T1: name the table, send the new lines to the kitchen, and keep the bill running. */
+  const tablesOn = extraOn(settings, 'tables');
+  function pickTable() {
+    if (!bill) return;
+    void alertTable({
+      header: t('Table'),
+      inputs: [{ name: 'table', placeholder: t('T1, Garden 2, Parcel…'), value: bill.table ?? '' }],
+      buttons: [{ text: t('Cancel'), role: 'cancel' }, { text: t('OK'), handler: (v: { table: string }) => setBill({ ...bill, table: v.table.trim().slice(0, 20) || undefined }) }],
+    });
+  }
+  async function sendKot() {
+    if (!bill || !bill.lines.length) return;
+    const fresh = bill.lines.slice(bill.kotSent ?? 0);
+    if (!fresh.length) return void toast({ message: t('Nothing new for the kitchen.'), duration: 1500 });
+    try {
+      const p = await loadPrinter();
+      if (p && canPrint()) await printKot(p, bill.table || t('Counter'), fresh);
+      await saveInvoice(actor, { ...bill, held: true, kotSent: bill.lines.length }, { finalize: false });
+      void toast({ message: p && canPrint() ? t('Kitchen ticket printed. Bill kept open for the table.') : t('Sent. Bill kept open for the table (no printer set).'), duration: 1800 });
+      startNew();
+    } catch (e) {
+      fail(e);
+    }
   }
 
   async function hold() {
@@ -347,7 +405,8 @@ export default function SaleScreen() {
               <span className="held-label">{t('Held:')}</span>
               {heldBills.map((h) => (
                 <IonChip key={h.id} outline={h.id !== bill.id} color={h.id === bill.id ? 'primary' : undefined} onClick={() => router.push(`/tabs/sale?held=${h.id}`, 'none', 'replace')}>
-                  {h.billTo?.customerId ? h.billTo.name : t('Walk-in')} · {rupees(computeTotals(h).grandTotal)}
+                  {h.table ? `${h.table} · ` : ''}
+                  {h.billTo?.customerId ? h.billTo.name : h.table ? '' : t('Walk-in')} · {rupees(computeTotals(h).grandTotal)}
                 </IonChip>
               ))}
             </div>
@@ -361,9 +420,26 @@ export default function SaleScreen() {
         </IonContent>
       ) : (
         <IonContent className="sale-content">
-          <SaleTop c={c} />
-          <ItemSearch c={c} />
-          {q.trim() ? <SearchResults c={c} /> : <Cart c={c} />}
+          {wide ? (
+            // R13: a computer at the counter: search and quick buttons on the left, the bill on the right.
+            <div className="sale-wide">
+              <div className="sale-wide-left">
+                <SaleTop c={c} />
+                <ItemSearch c={c} />
+                {q.trim() ? <SearchResults c={c} /> : <QuickGrid c={c} />}
+                <p className="section-note sale-keys">{t('Keys: Enter adds the top item · 3*rice adds 3 · F2 new bill (holds this one) · F4 search · F8 pay · Esc clears')}</p>
+              </div>
+              <div className="sale-wide-right">
+                <Cart c={c} noQuick />
+              </div>
+            </div>
+          ) : (
+            <>
+              <SaleTop c={c} />
+              <ItemSearch c={c} />
+              {q.trim() ? <SearchResults c={c} /> : <Cart c={c} />}
+            </>
+          )}
         </IonContent>
       )}
 
@@ -377,6 +453,16 @@ export default function SaleScreen() {
                 </span>
                 <strong>{rupees(totals.grandTotal)}</strong>
               </div>
+              {tablesOn && (
+                <IonButton fill="clear" onClick={pickTable}>
+                  {bill.table || t('Table')}
+                </IonButton>
+              )}
+              {tablesOn && bill.lines.length > (bill.kotSent ?? 0) && (
+                <IonButton fill="outline" color="warning" onClick={() => void sendKot()}>
+                  {t('KOT')}
+                </IonButton>
+              )}
               {bill.lines.length > 0 && (
                 <IonButton fill="outline" onClick={() => void hold()}>
                   {t('Hold')}

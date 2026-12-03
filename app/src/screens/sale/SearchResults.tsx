@@ -6,6 +6,7 @@ import { t } from '../../lib/i18n';
 import { newId } from '../../lib/repo';
 import { qtyForAmount } from '../../lib/fresh';
 import { lineFromItem } from '../docs/LineEditor';
+import { splitQty } from './ItemSearch';
 import type { SaleCtx } from './saleTypes';
 
 /** What matches the search: items, "₹20 of …", sell something not in the catalogue, catalogue suggestions. */
@@ -27,10 +28,10 @@ export default function SearchResults({ c }: { c: SaleCtx }) {
                 );
               })}
               {matches.map((it) => (
-                <IonItem key={it.id} button detail={false} onClick={() => addItem(it)}>
+                <IonItem key={it.id} button detail={false} onClick={() => addItem(it, splitQty(c.q)?.qty ?? 1)}>
                   <IonLabel>
                     <h2>{it.name}</h2>
-                    <p>{t('per {unit}', { unit: it.unit })}</p>
+                    <p>{it.salt ? `${it.salt} · ` : ''}{t('per {unit}', { unit: it.unit })}</p>
                   </IonLabel>
                   <IonNote slot="end">{rupees(it.rate)}</IonNote>
                 </IonItem>

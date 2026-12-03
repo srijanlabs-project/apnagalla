@@ -51,6 +51,9 @@ export type ReportId =
   | 'stores'
   | 'deliveries'
   | 'receivables'
+  | 'ageing'
+  | 'warranties'
+  | 'projects'
   | 'payables'
   | 'pnl'
   | 'cashFlow'
@@ -580,6 +583,9 @@ async function dayBook(ctx: ReportContext): Promise<ExportTable> {
 
 /* ---------- people, stores, deliveries, balances ---------- */
 
+/** A monthly target scaled to a period: a full month gives the whole target. */
+export const staffTarget = (monthly: number, days: number) => (days >= 28 && days <= 31 ? monthly : Math.round((monthly * days) / 30));
+
 async function staff(ctx: ReportContext): Promise<ExportTable> {
   const { invoices, notes, payments } = await salesData({ ...ctx, staffId: null });
   const m = new Map<string, { name: string; bills: number; sales: number; returns: number; received: number }>();
@@ -591,13 +597,33 @@ async function staff(ctx: ReportContext): Promise<ExportTable> {
   }
   for (const n of notes) slot(n.createdBy, makerName(n)).returns += n.totals.grandTotal;
   for (const p of payments) if (p.mode !== 'advance' && p.mode !== 'creditnote' && p.kind === 'payment') slot(p.receivedBy, p.receivedByName ?? '').received += p.amount;
-  const rows = [...m.values()].sort((a, b) => b.sales - a.sales).map((s) => [s.name || '—', s.bills, s.sales, s.returns, s.received] as CellValue[]);
+  const settings = await db.settings.get(ctx.businessId);
+  const targets = settings?.staffTargets ?? {};
+  const hasTargets = Object.keys(targets).length > 0;
+  const days = Math.round((Date.parse(ctx.to) - Date.parse(ctx.from)) / 86_400_000) + 1;
+  const rows = [...m.entries()]
+    .sort((a, b) => b[1].sales - a[1].sales)
+    .map(([id, s]) => {
+      const base = [s.name || '—', s.bills, s.sales, s.returns, s.received] as CellValue[];
+      if (!hasTargets) return base;
+      const tg = targets[id];
+      const target = tg ? staffTarget(tg.target, days) : null;
+      const net = s.sales - s.returns;
+      return [...base, target, target ? `${Math.round((net / target) * 100)}%` : '', tg && target ? Math.round((Math.max(0, net - target) * tg.pct) / 100) : null];
+    });
   return {
     title: t('Staff-wise sales'),
-    subtitle: [periodText(ctx)],
-    columns: [{ label: t('Person') }, { label: t('Bills'), kind: 'qty' }, { label: t('Sales'), kind: 'money' }, { label: t('Returns'), kind: 'money' }, { label: t('Money received'), kind: 'money' }],
+    subtitle: [periodText(ctx), ...(hasTargets ? [t('Target is the monthly target for the days in this period. Incentive is paid on sales (less returns) above it.')] : [])],
+    columns: [
+      { label: t('Person') },
+      { label: t('Bills'), kind: 'qty' },
+      { label: t('Sales'), kind: 'money' },
+      { label: t('Returns'), kind: 'money' },
+      { label: t('Money received'), kind: 'money' },
+      ...(hasTargets ? [{ label: t('Target'), kind: 'money' as const }, { label: t('Done') }, { label: t('Incentive'), kind: 'money' as const }] : []),
+    ],
     rows,
-    foot: [[t('Total'), sum(rows, 1), sum(rows, 2), sum(rows, 3), sum(rows, 4)]],
+    foot: [[t('Total'), sum(rows, 1), sum(rows, 2), sum(rows, 3), sum(rows, 4), ...(hasTargets ? [sum(rows, 5), '', sum(rows, 7)] : [])]],
     fileBase: `Staff-sales-${ctx.from}-${ctx.to}`,
   };
 }
@@ -897,6 +923,9 @@ export const REPORTS: ReportInfo[] = [
   { id: 'expensesByPaidTo', title: () => t('Expenses by who was paid'), group: 'money', period: true, ownerOnly: true, run: expensesByPaidTo },
   { id: 'dayBook', title: () => t('Day book'), group: 'money', period: true, ownerOnly: true, run: dayBook },
   { id: 'receivables', title: () => t('To collect from customers'), group: 'money', period: false, run: receivablesReport },
+  { id: 'projects', title: () => t('Projects: quoted, billed and received'), group: 'sales', period: true, ownerOnly: true, run: (c) => import('./projects').then((m) => m.projectsTable(c.businessId, c)) },
+  { id: 'warranties', title: () => t('Warranties ending soon (IMEI / serial)'), group: 'people', period: false, run: (c) => import('./serials').then((m) => m.warrantyTable(c.businessId)) },
+  { id: 'ageing', title: () => t('Ageing: 0–30, 31–60, 61–90, 90+ days'), group: 'money', period: false, run: (c) => import('./ageing').then((m) => m.ageingTable(c.businessId)) },
   { id: 'payables', title: () => t('To pay suppliers'), group: 'money', period: false, cost: true, run: payablesReport },
   { id: 'balanceSheet', title: () => t('Balance sheet'), group: 'money', period: true, ownerOnly: true, run: (c) => import('./books').then((m) => m.balanceSheetTable(c.businessId, c.to)) },
   { id: 'trialBalance', title: () => t('Trial balance'), group: 'money', period: true, ownerOnly: true, run: (c) => import('./books').then((m) => m.trialBalanceTable(c.businessId, c.to)) },

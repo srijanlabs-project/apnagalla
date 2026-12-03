@@ -23,7 +23,9 @@ interface LockConfig {
   failed: number;
 }
 
-export const lockSupported = () => Capacitor.isNativePlatform();
+/** R13: the web app too (a shop computer); fingerprint only on the phone. */
+export const lockSupported = () => true;
+const onPhone = () => Capacitor.isNativePlatform();
 
 const b64 = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b instanceof Uint8Array ? b : new Uint8Array(b))));
 const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -82,7 +84,7 @@ export async function triesLeft(): Promise<number> {
 
 /** Is a fingerprint (or face) enrolled on this phone? */
 export async function biometricAvailable(): Promise<boolean> {
-  if (!lockSupported()) return false;
+  if (!onPhone()) return false;
   try {
     const { BiometricAuth } = await import('@aparajita/capacitor-biometric-auth');
     return (await BiometricAuth.checkBiometry()).isAvailable;

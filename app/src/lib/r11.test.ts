@@ -174,7 +174,7 @@ describe('27 Nov fixes', () => {
     const d = await newInvoiceDraft(owner);
     void d;
     await putRecord('stockMoves', owner, { id: 'o1', itemId: 'tom', itemName: 'Tomato', qty: 50, kind: 'opening', reason: 'opening', date: D, godownId: 'g1' } as never);
-    await transferStock(owner, { businessId: 'b2', name: 'Branch', isOwner: true }, 'Test Co', [{ itemId: 'tom', qty: 20 }], { fromGodown: 'g1', toGodown: 'g9' });
+    await transferStock(owner, { businessId: 'b2', name: 'Branch', isOwner: true }, 'Test Co', [{ itemId: 'tom', qty: 20 }], { fromGodown: 'g1', toGodown: 'g9', inTransit: false });
     expect((await stockByPlace('b1')).get('tom')!.get('g1')).toBe(30);
     const there = (await db.items.where('businessId').equals('b2').toArray())[0]!;
     expect((await stockByPlace('b2')).get(there.id)!.get('g9')).toBe(20);
