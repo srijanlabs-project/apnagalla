@@ -319,7 +319,7 @@ export interface PlatformInvoiceDto {
   gstPct: number;
   total: number;
   seller: { name: string; gstin: string | null; address: string; sac: string };
-  buyer: { name: string; place: string };
+  buyer: { name: string; place: string; gstin?: string | null };
 }
 
 /** period: months ("6", "12", "36"); "month" / "year" are older plans. */

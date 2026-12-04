@@ -444,3 +444,188 @@ export const appReleases = pgTable('app_releases', {
   notes: text('notes').notNull().default(''),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/* ---------- R18 AI credits, the ApnaGalla team and its activity log ---------- */
+
+/**
+ * One AI wallet per owner account (shared by all the owner's stores). Credits are kept in halves
+ * (1 credit = 2). Pools, used in this order: free (this month's plan credits, they expire at month
+ * end), bonus (given by ApnaGalla or the one-time welcome, never expire), paid (bought, never expire).
+ */
+export const aiWallets = pgTable('ai_wallets', {
+  ownerUserId: uuid('owner_user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  freeMonth: text('free_month').notNull().default(''),
+  freeHalves: integer('free_halves').notNull().default(0),
+  freeGrantedHalves: integer('free_granted_halves').notNull().default(0),
+  bonusHalves: integer('bonus_halves').notNull().default(0),
+  paidHalves: integer('paid_halves').notNull().default(0),
+  welcomeGiven: boolean('welcome_given').notNull().default(false),
+  /** active | paused (unusual use, until an owner confirms) | off (by ApnaGalla). */
+  status: text('status').notNull().default('active'),
+  pausedAt: timestamp('paused_at', { withTimezone: true }),
+  pausedDetail: jsonb('paused_detail').$type<Record<string, unknown>>(),
+  /** Rules an owner confirmed today: { date, rules }. */
+  spikeOk: jsonb('spike_ok').$type<{ date: string; rules: string[] }>(),
+  /** The owner's limits for staff logins, by user id. */
+  staffRules: jsonb('staff_rules').$type<Record<string, { off?: boolean; dailyCredits?: number }>>().notNull().default({}),
+  /** ApnaGalla's own test account: AI is free and left out of revenue. */
+  staffTest: boolean('staff_test').notNull().default(false),
+  lowNoticeAt: timestamp('low_notice_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Every movement of credits (halves, signed). */
+export const aiLedger = pgTable(
+  'ai_ledger',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerUserId: uuid('owner_user_id').notNull(),
+    businessId: uuid('business_id'),
+    /** grant | expire | welcome | purchase | add | use */
+    kind: text('kind').notNull(),
+    pool: text('pool').notNull(),
+    halves: integer('halves').notNull(),
+    callId: uuid('call_id'),
+    paymentId: uuid('payment_id'),
+    actorUserId: uuid('actor_user_id'),
+    /** For kind add: fault_fix | goodwill | promotion | support_testing | paid_offline. */
+    addType: text('add_type'),
+    reason: text('reason'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('ai_ledger_owner_at').on(t.ownerUserId, t.at)],
+);
+
+/** One row per AI call, kept as proof: who, which phone, what it cost, what it produced. */
+export const aiCalls = pgTable(
+  'ai_calls',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerUserId: uuid('owner_user_id').notNull(),
+    businessId: uuid('business_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    role: text('role').notNull(),
+    /** bill_scan | sale_scan | product | order | voice */
+    feature: text('feature').notNull(),
+    model: text('model'),
+    tokens: jsonb('tokens').$type<Record<string, number>>(),
+    /** Cost in 1/100 paise, so small calls are not rounded away. */
+    costCentiPaise: integer('cost_centi_paise').notNull().default(0),
+    halves: integer('halves').notNull().default(0),
+    /** charged | free (credits off, test account) | failed | refused */
+    result: text('result').notNull(),
+    requestId: text('request_id'),
+    sessionId: uuid('session_id'),
+    device: text('device'),
+    platform: text('platform'),
+    appVersion: text('app_version'),
+    ip: text('ip'),
+    error: text('error'),
+    output: jsonb('output'),
+    inputKept: boolean('input_kept').notNull().default(false),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('ai_calls_owner_at').on(t.ownerUserId, t.at), index('ai_calls_business_at').on(t.businessId, t.at)],
+);
+
+/** What was sent to AI (photo or text), kept for 30 days when the person agreed. */
+export const aiInputs = pgTable('ai_inputs', {
+  callId: uuid('call_id').primaryKey(),
+  mediaType: text('media_type'),
+  data: bytea('data'),
+  text: text('text'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+/** Each login's acceptance of the AI terms (per owner account), with the 30-day keeping choice. */
+export const aiConsents = pgTable(
+  'ai_consents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerUserId: uuid('owner_user_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    version: integer('version').notNull(),
+    pricePaise: integer('price_paise').notNull(),
+    keepInput: boolean('keep_input').notNull(),
+    device: text('device'),
+    ip: text('ip'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('ai_consents_owner_user').on(t.ownerUserId, t.userId, t.at)],
+);
+
+/** Credits a team member asked to add above their limit, waiting for approval. */
+export const aiCreditRequests = pgTable('ai_credit_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerUserId: uuid('owner_user_id').notNull(),
+  credits: integer('credits').notNull(),
+  addType: text('add_type').notNull(),
+  reason: text('reason').notNull(),
+  paymentRef: text('payment_ref'),
+  amountPaise: integer('amount_paise'),
+  requestedBy: uuid('requested_by').notNull(),
+  /** waiting | approved | rejected */
+  status: text('status').notNull().default('waiting'),
+  decidedBy: uuid('decided_by'),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Platform settings edited in Admin (key ai: AI credit settings). */
+export const platformSettings = pgTable('platform_settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').$type<Record<string, unknown>>().notNull(),
+  updatedBy: uuid('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** ApnaGalla's team (besides the Owners in ADMIN_PHONES): signs in with OTP, web only. */
+export const teamMembers = pgTable('team_members', {
+  phone: text('phone').primaryKey(),
+  name: text('name').notNull(),
+  /** admin | support | commercial | sales | operations | viewer */
+  roles: jsonb('roles').$type<string[]>().notNull().default([]),
+  /** Sales: their partner code (their own sellers). */
+  partnerCode: text('partner_code'),
+  active: boolean('active').notNull().default(true),
+  createdBy: uuid('created_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+});
+
+/** Everything the team does in Admin; never edited or deleted. */
+export const adminActions = pgTable(
+  'admin_actions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    actorUserId: uuid('actor_user_id').notNull(),
+    actorPhone: text('actor_phone').notNull(),
+    action: text('action').notNull(),
+    businessId: uuid('business_id'),
+    ownerUserId: uuid('owner_user_id'),
+    detail: jsonb('detail').$type<Record<string, unknown>>(),
+    ip: text('ip'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('admin_actions_at').on(t.at), index('admin_actions_actor').on(t.actorUserId, t.at)],
+);
+
+/**
+ * R19: a shop coupon held for a bill being made (about 10 minutes), so two counters can't use a
+ * one-time coupon at once. A saved bill with the coupon counts as its use; a cancelled bill frees it.
+ */
+export const couponHolds = pgTable(
+  'coupon_holds',
+  {
+    businessId: uuid('business_id')
+      .notNull()
+      .references(() => businesses.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    invoiceId: text('invoice_id').notNull(),
+    userId: uuid('user_id'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.businessId, t.code, t.invoiceId] })],
+);

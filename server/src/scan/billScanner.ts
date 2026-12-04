@@ -41,11 +41,11 @@ export type ScanKind = 'purchase' | 'sale';
 
 export interface BillScanner {
   readonly name: string;
-  scan(image: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }, kind?: ScanKind): Promise<ScannedBill>;
+  scan(image: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }, kind?: ScanKind): Promise<AiOut<ScannedBill>>;
   /** R11: a customer's order typed or forwarded as a message ("2 kg aloo, 1 doodh"). */
-  readOrder?(text: string): Promise<ReadOrder>;
+  readOrder?(text: string): Promise<AiOut<ReadOrder>>;
   /** R15: a photo of one product pack → name, MRP, barcode, HSN, GST. */
-  readProduct?(image: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }): Promise<ReadProduct>;
+  readProduct?(image: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }): Promise<AiOut<ReadProduct>>;
 }
 
 export const readProductShape = z.object({ name: z.string(), brand: z.string(), mrp: z.number(), barcode: z.string(), hsn: z.string(), taxPct: z.number(), unit: z.string(), size: z.string() });
@@ -80,7 +80,52 @@ const ORDER_SCHEMA = {
   },
 };
 
-export class ScanError extends Error {}
+/** R18: tokens one AI call used, per model (a declined call re-run on a fallback model has two). */
+export interface AiUsage {
+  model: string;
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+}
+export interface AiMeta {
+  usage: AiUsage[];
+  /** Anthropic's request id (or message id): links the call to Anthropic's own records. */
+  requestId: string | null;
+}
+/** What an AI read returns: the result and what it cost. */
+export interface AiOut<T> {
+  data: T;
+  meta: AiMeta;
+}
+
+/** The tokens a response used, per model. */
+export function metaOf(response: unknown): AiMeta {
+  const r = response as { id?: string; model?: string; _request_id?: string | null; usage?: Record<string, unknown> & { iterations?: unknown[] } };
+  const u = r.usage ?? {};
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  const one = (x: Record<string, unknown>, model: string): AiUsage => ({
+    model,
+    input: num(x.input_tokens),
+    output: num(x.output_tokens),
+    cacheRead: num(x.cache_read_input_tokens),
+    cacheWrite: num(x.cache_creation_input_tokens),
+  });
+  const iterations = Array.isArray(u.iterations) ? (u.iterations as Record<string, unknown>[]) : [];
+  const usage = iterations.length > 1 ? iterations.map((it) => one(it, typeof it.model === 'string' ? it.model : (r.model ?? ''))) : [one(u, r.model ?? '')];
+  return { usage, requestId: r._request_id ?? r.id ?? null };
+}
+
+export class ScanError extends Error {
+  /** What the failed call still used, when the AI answered. */
+  constructor(
+    message: string,
+    readonly meta?: AiMeta,
+    readonly refused = false,
+  ) {
+    super(message);
+  }
+}
 
 const TOOL_NAME = 'record_bill';
 
@@ -139,7 +184,7 @@ export class ClaudeBillScanner implements BillScanner {
     this.client = new Anthropic({ apiKey, timeout: 90_000, maxRetries: 1 });
   }
 
-  async scan(image: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }, kind: ScanKind = 'purchase'): Promise<ScannedBill> {
+  async scan(image: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }, kind: ScanKind = 'purchase'): Promise<AiOut<ScannedBill>> {
     const prompt = kind === 'sale' ? `${SALE_INTRO}\n${PROMPT.split('\n').slice(2).join('\n')}` : PROMPT;
     const response = await this.client.beta.messages.create({
       model: this.model,
@@ -160,17 +205,17 @@ export class ClaudeBillScanner implements BillScanner {
         },
       ],
     });
-    if (response.stop_reason === 'refusal') throw new ScanError('The bill could not be read. Please enter it by hand.');
+    const meta = metaOf(response);
+    if (response.stop_reason === 'refusal') throw new ScanError('The bill could not be read. Please enter it by hand.', meta, true);
     const call = response.content.find((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use' && b.name === TOOL_NAME);
-    if (!call) throw new ScanError('No bill found in the photo. Try a clearer photo of the whole bill.');
+    if (!call) throw new ScanError('No bill found in the photo. Try a clearer photo of the whole bill.', meta);
     const parsed = scannedBill.safeParse(call.input);
-    if (!parsed.success) throw new ScanError('The bill could not be read. Please enter it by hand.');
-    return parsed.data;
+    if (!parsed.success) throw new ScanError('The bill could not be read. Please enter it by hand.', meta);
+    return { data: parsed.data, meta };
   }
 
 /* readProduct is added to ClaudeBillScanner below. */
-  async readProduct(image: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }): Promise<ReadProduct> {
-  const self = this as unknown as { client: Anthropic; model: string };
+  async readProduct(image: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }): Promise<AiOut<ReadProduct>> {
   const response = await this.client.beta.messages.create({
     model: this.model,
     max_tokens: 2000,
@@ -183,11 +228,12 @@ export class ClaudeBillScanner implements BillScanner {
   });
   const call = response.content.find((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use' && b.name === 'record_product');
   const parsed = call ? readProductShape.safeParse(call.input) : null;
-  if (!parsed?.success) throw new ScanError('No product found in the photo. Try a closer photo of the front of the pack.');
-  return parsed.data;
+  const meta = metaOf(response);
+  if (!parsed?.success) throw new ScanError('No product found in the photo. Try a closer photo of the front of the pack.', meta, response.stop_reason === 'refusal');
+  return { data: parsed.data, meta };
 }
 
-  async readOrder(text: string): Promise<ReadOrder> {
+  async readOrder(text: string): Promise<AiOut<ReadOrder>> {
     const response = await this.client.beta.messages.create({
       model: this.model,
       max_tokens: 4000,
@@ -203,8 +249,9 @@ ${text.slice(0, 4000)}` }] }],
     });
     const call = response.content.find((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use' && b.name === 'record_order');
     const parsed = call ? readOrderShape.safeParse(call.input) : null;
-    if (!parsed?.success) throw new ScanError('No items found in the message.');
-    return parsed.data;
+    const meta = metaOf(response);
+    if (!parsed?.success) throw new ScanError('No items found in the message.', meta, response.stop_reason === 'refusal');
+    return { data: parsed.data, meta };
   }
 }
 

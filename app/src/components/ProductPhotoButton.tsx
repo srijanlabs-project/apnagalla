@@ -2,6 +2,8 @@ import { IonButton, IonIcon, IonSpinner, useIonToast } from '@ionic/react';
 import { cameraOutline } from 'ionicons/icons';
 import { useEffect, useState } from 'react';
 import { api, NetworkError } from '../lib/api';
+import { runAi } from '../lib/aiCredits';
+import AiLine from './AiLine';
 import { useBusiness } from '../lib/business';
 import type { Item } from '../lib/db';
 import { fileToResizedDataUrl } from '../lib/format';
@@ -26,7 +28,9 @@ export default function ProductPhotoButton({ onRead }: { onRead: (x: Partial<Ite
     setBusy(true);
     try {
       const photo = await fileToResizedDataUrl(file, 1200, true);
-      const { product: p } = await api.readProduct(actor.businessId, photo.split(',')[1]!, 'image/jpeg');
+      const r = await runAi(actor.businessId, () => api.readProduct(actor.businessId, photo.split(',')[1]!, 'image/jpeg'));
+      if (!r) return;
+      const p = r.product;
       const mrp = Math.round(p.mrp * 100);
       onRead({
         name: p.name.trim(),
@@ -53,6 +57,7 @@ export default function ProductPhotoButton({ onRead }: { onRead: (x: Partial<Ite
         {busy ? <IonSpinner name="dots" /> : <IonIcon slot="start" icon={cameraOutline} />}
         {t('Fill from a photo of the pack')}
       </IonButton>
+      <AiLine feature="product" />
     </>
   );
 }

@@ -54,6 +54,7 @@ import {
   cubeOutline,
   repeatOutline,
   locationOutline,
+  sparklesOutline,
 } from 'ionicons/icons';
 import PageShell from '../../components/PageShell';
 import { useBusiness } from '../../lib/business';
@@ -94,6 +95,7 @@ export default function MoreScreen() {
         { label: t('Gift vouchers'), icon: pricetagOutline, link: '/tabs/vouchers', show: on('vouchers') },
         { label: t('Rentals'), icon: repeatOutline, link: '/tabs/rentals', show: on('rentals') },
         { label: t('Loyalty points'), icon: giftOutline, link: '/tabs/more/loyalty', show: isOwner && on('loyalty') },
+        { label: t('Birthday and anniversary wishes'), icon: giftOutline, link: '/tabs/more/wishes', show: isOwner },
         { label: t('Online store'), icon: globeOutline, link: '/tabs/more/online-store', show: isOwner && on('onlineStore') },
       ],
     },
@@ -147,6 +149,7 @@ export default function MoreScreen() {
       rows: [
         { label: t('Help and support'), icon: helpCircleOutline, link: '/tabs/more/help', note: t('WhatsApp us, how-to guides') },
         { label: t('Plan and billing'), icon: ribbonOutline, link: '/tabs/more/plan' },
+        { label: t('AI credits'), icon: sparklesOutline, link: '/tabs/more/ai', note: t('Balance, history, recharge') },
         { label: t('Backup and restore'), icon: saveOutline, link: '/tabs/more/full-backup', show: isOwner },
         { label: t('Daily Excel backup'), icon: cloudUploadOutline, link: '/tabs/more/backup', show: isOwner },
         { label: t('Deleted (recycle bin)'), icon: trashOutline, link: '/tabs/more/deleted', show: isOwner },

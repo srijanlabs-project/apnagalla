@@ -156,7 +156,7 @@ export default function SaleScreen() {
     if (!bill || !totals) return;
     postDisplay({ shop: profile.name, lines: bill.lines.map((l, i) => ({ name: l.name, qty: l.qty, unit: l.unit, amount: totals.lines[i]?.amount ?? 0 })), total: totals.grandTotal, upi: null });
   }, [bill, totals, profile.name]);
-  useOffers(actor.businessId, bill?.lines, bill?.date, !!bill, (lines) => setBill((cur) => (cur ? { ...cur, lines } : cur)), bill?.coupon, bill?.taxMode === 'none');
+  useOffers(actor.businessId, bill?.lines, bill?.date, !!bill, (lines) => setBill((cur) => (cur ? { ...cur, lines } : cur)), bill?.coupon, bill?.taxMode === 'none', bill?.billTo?.customerId);
 
   // Camera scans: a repeat asks "Add 1 more?" when the store wants it.
   const scanToBill = useScanToBill({

@@ -1,6 +1,7 @@
 import PlanBanner from '../../components/PlanBanner';
 import DemoCard from '../../components/DemoCard';
 import RepeatBillsCard from '../../components/RepeatBillsCard';
+import WishesCard from '../../components/WishesCard';
 import QuickStartCard from '../../components/QuickStartCard';
 import { addDaysISO, todayISO } from '@invoice/shared';
 import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardSubtitle, IonCardTitle, IonIcon, IonItem, IonLabel, IonList, IonListHeader, IonRouterLink, useIonRouter } from '@ionic/react';
@@ -30,6 +31,23 @@ function dayLine(iso: string): string {
   }
 }
 
+export type DayEndNote = { date: string; block: boolean; open?: true; remind?: true } | null;
+
+/** Day-end: a past day still open blocks billing; after closing time, a reminder for today. */
+export function useDayEnd(billsHere: boolean): DayEndNote | undefined {
+  const { actor, settings, ledger } = useBusiness();
+  return useLiveQuery(async (): Promise<DayEndNote> => {
+    if (!billsHere) return null;
+    const blocked = await billingBlocked(actor.businessId, settings);
+    if (blocked) return { date: blocked.date, block: true };
+    if (await openingBlocked(actor.businessId, settings)) return { date: todayISO(), block: true, open: true };
+    const pending = await dayToClose(actor.businessId, settings);
+    if (pending) return { date: pending, block: false, remind: true };
+    if (await closingDue(actor.businessId, settings)) return { date: todayISO(), block: false };
+    return (await openingDue(actor.businessId, settings)) ? { date: todayISO(), block: false, open: true } : null;
+  }, [actor.businessId, settings, ledger, billsHere]);
+}
+
 /** Home: quick actions, today at a glance, deliveries and recent invoices. */
 export function HomeScreen() {
   const { me } = useSession();
@@ -45,20 +63,9 @@ export function HomeScreen() {
   const { perms, ledger, isOwner } = useBusiness();
   const canBuy = perms.seeCost;
   const seesMoney = isOwner || perms.access === 'readonly';
-  const { settings } = useBusiness();
   const billsHere = CAN_CREATE_INVOICES && perms.access !== 'readonly' && perms.access !== 'warehouse';
   const onlineOrders = useLiveQuery(() => db.estimates.where('businessId').equals(actor.businessId).filter((e) => !!e.online && e.status === 'draft' && !e.deleted).count(), [actor.businessId]);
-  // Day-end: a past day still open blocks billing; after closing time, a reminder for today.
-  const dayEnd = useLiveQuery(async () => {
-    if (!billsHere) return null;
-    const blocked = await billingBlocked(actor.businessId, settings);
-    if (blocked) return { date: blocked.date, block: true };
-    if (await openingBlocked(actor.businessId, settings)) return { date: todayISO(), block: true, open: true };
-    const pending = await dayToClose(actor.businessId, settings);
-    if (pending) return { date: pending, block: false, remind: true };
-    if (await closingDue(actor.businessId, settings)) return { date: todayISO(), block: false };
-    return (await openingDue(actor.businessId, settings)) ? { date: todayISO(), block: false, open: true } : null;
-  }, [actor.businessId, settings, ledger, billsHere]);
+  const dayEnd = useDayEnd(billsHere);
   const today = useLiveQuery(() => todaySummary(actor.businessId, canBuy, seesMoney && canBuy), [actor.businessId, canBuy, seesMoney, ledger]);
   const recent = useLiveQuery(
     () =>
@@ -151,6 +158,7 @@ export function HomeScreen() {
       <ChooseProductListCard />
       <QuickStartCard />
       <RepeatBillsCard />
+      <WishesCard />
       {(onlineOrders ?? 0) > 0 && (
         <IonRouterLink routerLink="/tabs/estimates">
           <p className="day-end-banner">{t('{n} new online orders: open Estimates → New online orders', { n: onlineOrders ?? 0 })}</p>

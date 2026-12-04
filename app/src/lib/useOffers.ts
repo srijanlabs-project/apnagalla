@@ -12,6 +12,8 @@ export function useOffers(
   onChange: (lines: DocLine[]) => void,
   coupon?: string | null,
   noTax = false,
+  /** R19: a personal coupon applies only on its customer's bill (changing the customer drops it). */
+  customerId?: string | null,
 ) {
   const data = useLiveQuery(async () => {
     const offers = (await db.offers.where('businessId').equals(businessId).toArray()).filter((o) => offerRuns(o, date));
@@ -22,8 +24,8 @@ export function useOffers(
   useEffect(() => {
     if (!enabled || !lines || !data) return;
     // No offers running: still clear discounts left by an offer that has ended.
-    const next = applyOffers(lines, data.offers, data.items, data.cats, date, coupon, noTax);
+    const next = applyOffers(lines, data.offers, data.items, data.cats, date, coupon, noTax, customerId);
     if (!sameOffers(lines, next)) onChange(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, lines, data, date, coupon, noTax]);
+  }, [enabled, lines, data, date, coupon, noTax, customerId]);
 }

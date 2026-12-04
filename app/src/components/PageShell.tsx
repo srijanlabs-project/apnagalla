@@ -22,9 +22,11 @@ interface Props {
   big?: boolean;
   /** Fixed under the title, on the header's white (search box, tabs, buttons). */
   below?: ReactNode;
+  /** Extra class on the content (desk-wide: a wider page on the desktop website). */
+  contentClass?: string;
 }
 
-export default function PageShell({ title, backHref, children, padded = true, titleLink, headerEnd, footer, avatar, subtitle, big, below }: Props) {
+export default function PageShell({ title, backHref, children, padded = true, titleLink, headerEnd, footer, avatar, subtitle, big, below, contentClass }: Props) {
   const text = titleLink ? (
     <IonRouterLink routerLink={titleLink} color="dark" className="title-link">
       {title}
@@ -62,7 +64,7 @@ export default function PageShell({ title, backHref, children, padded = true, ti
         </IonToolbar>
         {below && <div className="header-below">{below}</div>}
       </IonHeader>
-      <IonContent className={padded ? 'ion-padding' : undefined}>{children}</IonContent>
+      <IonContent className={[padded ? 'ion-padding' : '', contentClass ?? ''].join(' ').trim() || undefined}>{children}</IonContent>
       {footer && <IonFooter className="action-footer">{footer}</IonFooter>}
     </IonPage>
   );

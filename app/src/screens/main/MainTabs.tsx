@@ -3,6 +3,9 @@ import DayEndGate from '../../components/DayEndGate';
 import { CAN_CREATE_INVOICES } from '../../lib/platform';
 import SyncNotices from '../../components/SyncNotices';
 import PlanLimitSheet from '../../components/PlanLimitSheet';
+import AiHost from '../../components/AiHost';
+import DesktopNav from '../../components/DesktopNav';
+import { useDesktop } from '../../lib/desktop';
 import FeatureGate from '../../components/FeatureGate';
 import { IonIcon, IonLabel, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react';
 import { cubeOutline, documentTextOutline, ellipsisHorizontal, homeOutline, peopleOutline } from 'ionicons/icons';
@@ -30,12 +33,14 @@ const RecycleBinScreen = lazyScreen(() => import('./RecycleBinScreen'));
 const MessageOrderScreen = lazyScreen(() => import('../sale/MessageOrderScreen'));
 const FullBackupScreen = lazyScreen(() => import('../settings/FullBackupScreen'));
 const ActivityScreen = lazyScreen(() => import('./ActivityScreen'));
+const AiCreditsScreen = lazyScreen(() => import('../settings/AiCreditsScreen'));
 const RemindersScreen = lazyScreen(() => import('../customers/RemindersScreen'));
 const VisitsScreen = lazyScreen(() => import('../customers/VisitsScreen'));
 const CratesScreen = lazyScreen(() => import('../customers/CratesScreen'));
 const AssetsScreen = lazyScreen(() => import('../money/AssetsScreen'));
 const ContactImportScreen = lazyScreen(() => import('../customers/ContactImportScreen'));
 const LoyaltyScreen = lazyScreen(() => import('../settings/LoyaltyScreen'));
+const WishesScreen = lazyScreen(() => import('../settings/WishesScreen'));
 const RentalsScreen = lazyScreen(() => import('../money/ExtrasScreens').then((m) => ({ default: m.RentalsScreen })));
 const SchemesScreen = lazyScreen(() => import('../money/ExtrasScreens').then((m) => ({ default: m.SchemesScreen })));
 const VouchersScreen = lazyScreen(() => import('../money/ExtrasScreens').then((m) => ({ default: m.VouchersScreen })));
@@ -106,10 +111,18 @@ const SuppliersScreen = lazyScreen(() => import('../suppliers/SupplierScreens').
 
 export default function MainTabs() {
   useEffect(preloadScreens, []);
+  const desk = useDesktop();
+  // The website on a wide screen: a left menu in place of the bottom tabs (CSS keys off body.desk).
+  useEffect(() => {
+    document.body.classList.toggle('desk', desk);
+    return () => document.body.classList.remove('desk');
+  }, [desk]);
   return (
     <BusinessProvider>
       <SyncNotices />
       <PlanLimitSheet />
+      <AiHost />
+      {desk && <DesktopNav />}
       <IonTabs>
         <IonRouterOutlet>
           <Route path="home" element={<HomeOrDeliveries />} />
@@ -215,11 +228,13 @@ export default function MainTabs() {
           <Route path="more/lock" element={<LockSettingsScreen />} />
           <Route path="more/backup" element={<BackupScreen />} />
           <Route path="more/plan" element={<PlanScreen />} />
+          <Route path="more/ai" element={<AiCreditsScreen />} />
           <Route path="more/business" element={<BusinessProfileScreen />} />
           <Route path="more/payment" element={<PaymentDetailsScreen />} />
           <Route path="more/invoice-settings" element={<InvoiceSettingsScreen />} />
           <Route path="more/design" element={<DesignScreen />} />
           <Route path="more/loyalty" element={<LoyaltyScreen />} />
+          <Route path="more/wishes" element={<WishesScreen />} />
           <Route path="vouchers" element={<VouchersScreen />} />
           <Route path="rentals" element={<RentalsScreen />} />
           <Route path="books" element={<BooksScreen />} />

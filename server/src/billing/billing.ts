@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   DUKAN_FEATURES,
   FAIR_USE_BILLS_A_YEAR,
@@ -11,9 +11,9 @@ import {
   type PlanLimits,
   type PlatformInvoiceDto,
 } from '@invoice/shared';
-import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { DB } from '../db/client';
-import { businesses, coupons, memberships, plans, platformPayments, subscriptions } from '../db/schema';
+import { businesses, coupons, memberships, plans, platformPayments, subscriptions, syncRecords } from '../db/schema';
 import { badRequest } from '../errors';
 import { audit } from '../services/audit';
 
@@ -103,8 +103,13 @@ function addMonths(from: Date, period: string): Date {
 
 const periodLabel = (period: string) => (period === 'year' ? '12 months' : period === 'month' ? '1 month' : `${period} months`);
 
+/** A paid AI-credit recharge (R18): platform_payments row with planId 'credits', period = number of credits. */
+export type CreditsPaid = (tx: DB, p: { id: string; businessId: string; credits: number; invoiceNo: string; offlineRef: string | null }) => Promise<void>;
+
 export class BillingService {
   private cache = new Map<string, { at: number; value: BillingStatusDto }>();
+  /** Set by the app: adds bought AI credits to the owner's account inside the payment's transaction. */
+  onCreditsPaid?: CreditsPaid;
 
   constructor(
     private readonly db: DB,
@@ -207,6 +212,42 @@ export class BillingService {
       if (covered.some((x) => x.id === businessId)) return { until: s.periodEnd!, name: host.name, plan };
     }
     return null;
+  }
+
+  /**
+   * R18: the owner's whole account for More → Plan: each package (a paid plan on one store, covering
+   * up to its number of stores), every store and what covers it, and the stores no package covers.
+   */
+  async account(businessId: string, now = new Date()) {
+    const owner = await this.ownerOf(businessId);
+    if (!owner) return null;
+    const stores = await this.storesOfOwner(owner);
+    if (!stores.length) return null;
+    const rows = await Promise.all(stores.map(async (x) => ({ x, st: await this.status(x.id, now) })));
+    const all = await this.listPlans(true);
+    const subs = await this.db.select().from(subscriptions).where(inArray(subscriptions.businessId, stores.map((x) => x.id)));
+    const packages = subs
+      .filter((x) => x.periodEnd && x.periodEnd > now && x.planId !== 'free')
+      .map((x) => {
+        const plan = all.find((p) => p.id === x.planId);
+        return { businessId: x.businessId, store: stores.find((y) => y.id === x.businessId)?.name ?? '', planId: x.planId, planName: plan?.name ?? x.planId, until: x.periodEnd!.toISOString(), covers: plan?.limits.stores ?? 1 };
+      });
+    const list = rows.map(({ x, st }) => ({
+      businessId: x.id,
+      name: x.name,
+      planName: st.planName,
+      state: st.state,
+      until: st.until,
+      coveredBy: st.coveredBy ?? null,
+      covered: st.state === 'active' || st.state === 'grace' || st.state === 'trial',
+    }));
+    return {
+      packages,
+      stores: list,
+      storesCovered: packages.reduce((n, p) => n + p.covers, 0),
+      storesUsed: list.filter((x) => x.covered && x.state !== 'trial').length,
+      uncovered: list.filter((x) => !x.covered).map((x) => x.name),
+    };
   }
 
   /** Saved bills that count (cancelled ones too; sample shop bills never), since `from` (IST date). */
@@ -390,22 +431,37 @@ export class BillingService {
     const q = await this.quote(businessId, planId, period, code);
     const [biz] = await this.db.select({ name: businesses.name }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
     const [payment] = await this.db.insert(platformPayments).values({ businessId, planId, period, amount: q.amount, gst: q.gst, total: q.total, code: q.code }).returning({ id: platformPayments.id });
+    return this.razorpayLink(payment!.id, q.total, `ApnaGalla ${planId} (${periodLabel(period)}) — ${biz?.name ?? ''}`, { businessId, planId, period, userId });
+  }
+
+  /** R18: a Razorpay link for AI credits (web only; the price is worked out by the AI credit service). */
+  async createCreditLink(businessId: string, userId: string, q: { credits: number; amount: number; gst: number; total: number }): Promise<{ url: string }> {
+    if (!this.env.RAZORPAY_KEY_ID || !this.env.RAZORPAY_KEY_SECRET) throw badRequest('billing_off', 'Online payment is not set up yet. Please contact ApnaGalla.');
+    const [biz] = await this.db.select({ name: businesses.name }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
+    const [payment] = await this.db
+      .insert(platformPayments)
+      .values({ businessId, planId: 'credits', period: String(q.credits), amount: q.amount, gst: q.gst, total: q.total })
+      .returning({ id: platformPayments.id });
+    return this.razorpayLink(payment!.id, q.total, `ApnaGalla AI credits (${q.credits}) — ${biz?.name ?? ''}`, { businessId, planId: 'credits', period: String(q.credits), userId });
+  }
+
+  /** Admin: credits paid outside the app (cash, bank, UPI). Paid at once, with a GST invoice. */
+  async recordOfflineCredits(businessId: string, q: { credits: number; amount: number; gst: number; total: number }, ref: string): Promise<void> {
+    const linkId = `offline_${randomUUID()}`;
+    await this.db.insert(platformPayments).values({ businessId, planId: 'credits', period: String(q.credits), amount: q.amount, gst: q.gst, total: q.total, code: `offline:${ref}`.slice(0, 80), linkId });
+    await this.markPaid(linkId);
+  }
+
+  private async razorpayLink(paymentId: string, total: number, description: string, notes: Record<string, string>): Promise<{ url: string }> {
     const r = await fetch('https://api.razorpay.com/v1/payment_links', {
       method: 'POST',
       headers: { authorization: `Basic ${Buffer.from(`${this.env.RAZORPAY_KEY_ID}:${this.env.RAZORPAY_KEY_SECRET}`).toString('base64')}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        amount: q.total,
-        currency: 'INR',
-        description: `ApnaGalla ${planId} (${periodLabel(period)}) — ${biz?.name ?? ''}`.slice(0, 2048),
-        reference_id: payment!.id,
-        notes: { businessId, paymentId: payment!.id, planId, period, userId },
-        reminder_enable: true,
-      }),
+      body: JSON.stringify({ amount: total, currency: 'INR', description: description.slice(0, 2048), reference_id: paymentId, notes: { ...notes, paymentId }, reminder_enable: true }),
       signal: AbortSignal.timeout(20_000),
     });
     if (!r.ok) throw badRequest('billing', `Payment link could not be made (${r.status})`);
     const link = (await r.json()) as { id: string; short_url: string };
-    await this.db.update(platformPayments).set({ linkId: link.id, linkUrl: link.short_url }).where(eq(platformPayments.id, payment!.id));
+    await this.db.update(platformPayments).set({ linkId: link.id, linkUrl: link.short_url }).where(eq(platformPayments.id, paymentId));
     return { url: link.short_url };
   }
 
@@ -432,6 +488,12 @@ export class BillingService {
       const [count] = await tx.select({ n: sql<number>`count(*)::int` }).from(platformPayments).where(and(isNotNull(platformPayments.invoiceNo), sql`${platformPayments.invoiceNo} like ${`AG/${fy}/%`}`));
       const invoiceNo = `AG/${fy}/${String(Number(count?.n ?? 0) + 1).padStart(5, '0')}`;
       await tx.update(platformPayments).set({ status: 'paid', paidAt: now, invoiceNo }).where(eq(platformPayments.id, p.id));
+      if (p.planId === 'credits') {
+        if (!this.onCreditsPaid) throw new Error('AI credits are not set up');
+        await this.onCreditsPaid(tx as unknown as DB, { id: p.id, businessId: p.businessId, credits: Number(p.period), invoiceNo, offlineRef: p.code?.startsWith('offline:') ? p.code.slice(8) : null });
+        await audit(tx as unknown as DB, { businessId: p.businessId, actorUserId: null, action: 'billing.credits_paid', detail: { credits: Number(p.period), total: p.total, invoiceNo } });
+        return;
+      }
       const [s] = await tx.select().from(subscriptions).where(eq(subscriptions.businessId, p.businessId)).limit(1);
       // Renewing the same plan adds to its end; moving up starts now (the unused days came off the price).
       const from = s?.periodEnd && s.periodEnd > now && s.planId === p.planId ? s.periodEnd : now;
@@ -459,6 +521,14 @@ export class BillingService {
   async invoices(businessId: string): Promise<PlatformInvoiceDto[]> {
     const rows = await this.db.select().from(platformPayments).where(and(eq(platformPayments.businessId, businessId), eq(platformPayments.status, 'paid'))).orderBy(desc(platformPayments.paidAt));
     const [biz] = await this.db.select({ name: businesses.name, state: businesses.state, city: businesses.city }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
+    // The store's own GSTIN (from its business profile) goes on ApnaGalla's invoice so it can claim the input tax.
+    const [prof] = await this.db
+      .select({ data: syncRecords.data })
+      .from(syncRecords)
+      .where(and(eq(syncRecords.businessId, businessId), eq(syncRecords.tableName, 'profiles'), eq(syncRecords.id, businessId)))
+      .limit(1);
+    const g = String((prof?.data as { gstin?: unknown } | undefined)?.gstin ?? '').trim().toUpperCase();
+    const buyerGstin = /^\d{2}[A-Z0-9]{13}$/.test(g) ? g : null;
     return rows.map((p) => ({
       id: p.id,
       invoiceNo: p.invoiceNo!,
@@ -470,7 +540,7 @@ export class BillingService {
       gstPct: GST_PCT,
       total: p.total,
       seller: { name: this.env.APNAGALLA_LEGAL_NAME, gstin: this.env.APNAGALLA_GSTIN ?? null, address: this.env.APNAGALLA_ADDRESS, sac: this.env.PLAN_SAC },
-      buyer: { name: biz?.name ?? '', place: [biz?.city, biz?.state].filter(Boolean).join(', ') },
+      buyer: { name: biz?.name ?? '', place: [biz?.city, biz?.state].filter(Boolean).join(', '), gstin: buyerGstin },
     }));
   }
 

@@ -30,9 +30,13 @@ function useNames(businessId: string) {
 export function OffersScreen() {
   const { actor, isOwner } = useBusiness();
   const names = useNames(actor.businessId);
-  const offers = useLiveQuery(() => db.offers.where('businessId').equals(actor.businessId).filter((o) => !o.deleted).toArray(), [actor.businessId]);
+  const all = useLiveQuery(() => db.offers.where('businessId').equals(actor.businessId).filter((o) => !o.deleted).toArray(), [actor.businessId]);
+  // Personal coupons live on each customer's page; here only a count.
+  const offers = all?.filter((o) => !o.customerId);
+  const personal = (all ?? []).filter((o) => !!o.customerId && offerRuns(o)).length;
   return (
     <PageShell title={t('Offers')} backHref="/tabs/items" padded={false}>
+      {personal > 0 && <p className="section-note ion-padding-horizontal">{t('{n} personal coupons running (see each customer’s page → Profile).', { n: personal })}</p>}
       {offers && offers.length === 0 ? (
         <EmptyState icon={pricetagsOutline} title={t('No offers')} text={t('Festive % off a category, buy 2 get 1 free, or a combo price: bills apply them by themselves.')} />
       ) : (
@@ -139,7 +143,24 @@ export function OfferEditScreen() {
       <FormSection title={t('Conditions')}>
         <MoneyField label={t('Only on bills of at least')} value={o.minBill ?? null} onChange={(minBill) => patch({ minBill })} />
         <TextField label={t('Coupon code (optional)')} value={o.code ?? ''} onChange={(code) => patch({ code: code.trim().toUpperCase() || null })} autocapitalize="characters" helper={t('With a code, the offer applies only when the code is typed on the bill.')} />
-        {o.code && <NumberField label={t('Most bills that can use it')} value={o.maxUses ?? null} onChange={(maxUses) => patch({ maxUses })} min={1} />}
+        {o.code && o.customerId ? (
+          <p className="section-note">{t('Personal coupon: one use, only on this customer’s bill. Make these from the customer’s page.')}</p>
+        ) : (
+          o.code && (
+            <>
+              <SelectField
+                label={t('How many times can it be used?')}
+                value={o.maxUses === 1 ? 'once' : 'many'}
+                options={[
+                  { value: 'once', label: t('One time only (one bill)') },
+                  { value: 'many', label: t('Many times') },
+                ]}
+                onChange={(v) => patch({ maxUses: v === 'once' ? 1 : null })}
+              />
+              {o.maxUses !== 1 && <NumberField label={t('Most bills that can use it (optional)')} value={o.maxUses ?? null} onChange={(maxUses) => patch({ maxUses })} min={2} />}
+            </>
+          )
+        )}
       </FormSection>
 
       {o.kind === 'buyget' && (

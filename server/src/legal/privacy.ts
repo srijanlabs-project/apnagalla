@@ -45,7 +45,7 @@ a{color:var(--g)}footer{margin-top:40px;font-size:14px;color:var(--muted)}
 <li>You can export everything, and ask us to delete your account and data at any time.</li>
 </ul>
 </section>
-<nav><a href="#who">Who we are</a><a href="#what">What we keep</a><a href="#permissions">Phone permissions</a><a href="#where">Where</a><a href="#share">Sharing</a><a href="#rights">Your rights</a><a href="#delete">Deleting</a><a href="#contact">Contact</a></nav>
+<nav><a href="#who">Who we are</a><a href="#what">What we keep</a><a href="#ai">AI features</a><a href="#permissions">Phone permissions</a><a href="#where">Where</a><a href="#share">Sharing</a><a href="#rights">Your rights</a><a href="#delete">Deleting</a><a href="#contact">Contact</a></nav>
 
 <h2 id="who">Who we are</h2>
 <p>ApnaGalla is billing, khata and stock software for shops in India. It is run by ${v(OWNER.legalName)} ("we"). For your shop's records you are in control of the data; we process it on your behalf to provide the service.</p>
@@ -54,8 +54,9 @@ a{color:var(--g)}footer{margin-top:40px;font-size:14px;color:var(--muted)}
 <table>
 <tr><th>Your sign-in</th><td>Your mobile number and name, to sign you in with a one-time code and to know which shops you can open.</td></tr>
 <tr><th>Your shop's records</th><td>Bills, estimates, payments, customers, suppliers, items, stock, expenses, cash book and settings that you or your staff enter, so the app can work and keep every phone of your shop in step.</td></tr>
-<tr><th>Your customers' details</th><td>Names, phone numbers, addresses and GST numbers you enter, used only to bill them, keep their khata, and send them bills or reminders when you choose to.</td></tr>
+<tr><th>Your customers' details</th><td>Names, phone numbers, addresses and GST numbers you enter, used only to bill them, keep their khata, and send them bills or reminders when you choose to. If you add a customer's birthday, anniversary, gender, tags or notes, they are kept with that customer for your shop only, to know them better and to send wishes. Offers, wishes and personal coupons go only to customers you have marked as having agreed to them (with the date and who recorded it), never to anyone marked under 18, and you can switch it off for a customer at any time. Messages are sent from your own WhatsApp; ApnaGalla does not send them or read them.</td></tr>
 <tr><th>Plan payments</th><td>If you buy a paid plan, the payment is handled by Razorpay. We receive the payment result, not your card or bank details.</td></tr>
+<tr><th>AI use</th><td>When you use bill scan, product photo, voice or message orders, a record of each use: who, which phone, when, the IP address, what it cost in AI credits, and what it produced. Kept with your account for billing and to settle any question about a charge. The photo or text sent is kept only if you agree, for 30 days (see <a href="#ai">AI features</a>).</td></tr>
 <tr><th>Crash reports</th><td>When the app fails, a short technical message (which screen, the error, the app version), never the contents of your bills, so we can fix it.</td></tr>
 </table>
 
@@ -76,7 +77,8 @@ a{color:var(--g)}footer{margin-top:40px;font-size:14px;color:var(--muted)}
 <li>Railway: hosting our servers and database.</li>
 <li>An SMS provider: to send sign-in codes to your mobile number.</li>
 <li>GSTZen: to look up a GST number you enter, and for e-invoices or GST returns if you switch those on.</li>
-<li>Razorpay: to take payment for paid plans.</li>
+<li>Razorpay: to take payment for paid plans and AI credits.</li>
+<li>Anthropic: the AI that reads a bill photo, product photo, voice or message when you use those features. Only what you send for that use goes to it; Anthropic does not use it to train its models.</li>
 </ul>
 <p>We may also disclose information when the law requires it.</p>
 
@@ -86,6 +88,10 @@ a{color:var(--g)}footer{margin-top:40px;font-size:14px;color:var(--muted)}
 <h2 id="delete">How long we keep it, and deleting it</h2>
 <p>Your shop's records are kept while your account is active, and for as long as tax law requires accounts to be kept. You can export everything at any time from More → Backup and restore.</p>
 <p><strong>To delete your account</strong>, open More → My account → Delete my account in the app, or go to <a href="/delete-account">apnagalla.srijanlabs.in/delete-account</a> and confirm with a code sent to your mobile number. This deletes at once every store you own with all its bills, customers, items, stock, staff and backups held by us, and removes you from stores where you are staff. We keep only the record of plan payments you made to us, which tax law requires us to keep for 8 years. Records already on a phone stay there until the app is removed. You can also write to ${v(OWNER.supportEmail)} from the mobile number you sign in with.</p>
+
+<h2 id="ai">AI features and credits</h2>
+<p>Bill scan, product photo, voice and WhatsApp orders use AI and are charged in AI credits, by the actual work each use takes. Your plan includes free credits each month (they end at the month's end); credits you buy on the website never expire and are not refundable or transferable. Nothing is charged when the AI fails or cannot read. Each login is asked to accept these charges before its third AI use.</p>
+<p>On the same screen you can choose to let us keep the photo or text you send to AI for 30 days, so any question about a charge can be checked; it is then deleted automatically. You can turn this off at any time in More → AI credits. If you choose not to keep it, complaints about AI use or charges cannot be considered. If AI use on your account jumps suddenly, AI is paused until an owner confirms it was them.</p>
 
 <h2>Children</h2>
 <p>ApnaGalla is for businesses and is not meant for anyone under 18.</p>

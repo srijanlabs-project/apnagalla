@@ -4,6 +4,8 @@ export class HttpError extends Error {
     public readonly code: string,
     message: string,
     public readonly headers: Record<string, string> = {},
+    /** Extra fields sent with the error (R18: credits left, consent wording). */
+    public readonly extra?: Record<string, unknown>,
   ) {
     super(message);
   }

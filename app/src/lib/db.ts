@@ -96,6 +96,10 @@ export interface DesignSettings {
 export interface BusinessSettings extends SyncedRecord {
   /** R15: each login's monthly sales target (paise) and incentive (% of sales above the target). */
   staffTargets?: Record<string, { target: number; pct: number }>;
+  /** The shop's monthly sales target (paise), shown on the desktop Home when switched on. */
+  monthTarget?: number;
+  /** R19 birthday and anniversary wishes. */
+  wishes?: WishSettings;
   /** R14 garments: returns are exchanged or kept as credit; only the owner can refund money. */
   exchangeOnly?: boolean;
   /** Tax invoices (and every bill of a store not registered for regular GST). */
@@ -215,6 +219,38 @@ export interface Customer extends SyncedRecord {
   /** GSTIN of a registered customer. */
   taxId?: string;
   openingBalance: number; // paise, amount the customer already owed before using the app
+  /** R19 profile. Birthday and anniversary: "MM-DD", or "YYYY-MM-DD" when the year is known. */
+  birthday?: string | null;
+  anniversary?: string | null;
+  gender?: 'female' | 'male' | 'other' | 'unsaid' | null;
+  /** Language for messages to them ('en', 'hi', …). */
+  language?: string | null;
+  tags?: string[];
+  /** Notes for the shop only (never printed or sent). */
+  profileNote?: string;
+  /** Under 18: never sent offers or wishes. */
+  minor?: boolean;
+  /** The customer agreed to get offers and wishes: on which channels, when, and who recorded it. */
+  consent?: CustomerConsent | null;
+  /** R19: the day each wish was last sent (so it goes once a year). */
+  wished?: { birthday?: string; anniversary?: string };
+}
+
+export interface WishSettings {
+  on: boolean;
+  /** 'tap': a list each morning, sent one by one on WhatsApp. 'auto': sent by itself (needs WhatsApp Business API or DLT SMS; not available yet). */
+  mode: 'tap' | 'auto';
+  birthdayText?: string;
+  anniversaryText?: string;
+  /** A personal coupon with each wish (optional). */
+  coupon?: { kind: 'amount' | 'percent'; value: number; minBill?: number | null; days: number } | null;
+}
+
+export interface CustomerConsent {
+  whatsapp: boolean;
+  sms: boolean;
+  at: string;
+  byName: string;
 }
 
 export interface Item extends SyncedRecord {
@@ -417,6 +453,10 @@ export interface DocBase extends SyncedRecord {
   photosSent?: number;
   /** Coupon code typed at billing. */
   coupon?: string | null;
+  /** R19: who applied it, and whether the server confirmed it ('offline' = taken without a check, looked at again when online). */
+  couponBy?: string | null;
+  couponCheck?: 'online' | 'offline' | 'problem' | null;
+  couponProblem?: string | null;
   /** Notes for the shop only: shown in the app, never printed or shared. */
   privateNotes?: string;
   /** Photo taken by the warehouse when the goods were delivered. */
@@ -855,6 +895,8 @@ export interface Offer extends SyncedRecord {
   code?: string | null;
   /** Coupon: how many bills may use it in all. */
   maxUses?: number | null;
+  /** R19 personal coupon: only this customer's bill may use it, once. */
+  customerId?: string | null;
   pct?: number;
   categoryId?: string | null;
   itemId?: string | null;

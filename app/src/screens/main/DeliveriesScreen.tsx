@@ -11,13 +11,16 @@ import { dateIN, fileToResizedDataUrl } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { sync } from '../../lib/sync';
 import { HomeScreen } from './Placeholders';
+import DesktopHome from './DesktopHome';
+import { useDesktop } from '../../lib/desktop';
 
 const linkOf = (r: WarehouseRow) => `/tabs/${r.kind === 'invoice' ? 'invoices' : 'estimates'}/${r.doc.id}`;
 
 /** The warehouse lands on its deliveries; everybody else on Home. */
 export function HomeOrDeliveries() {
   const { perms } = useBusiness();
-  return perms.access === 'warehouse' ? <Navigate to="/tabs/deliveries" replace /> : <HomeScreen />;
+  const desk = useDesktop();
+  return perms.access === 'warehouse' ? <Navigate to="/tabs/deliveries" replace /> : desk ? <DesktopHome /> : <HomeScreen />;
 }
 
 /** Goods to send out (bills, challans, job orders) and what went out, with the delivery photo. */

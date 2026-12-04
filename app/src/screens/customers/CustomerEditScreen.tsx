@@ -14,6 +14,7 @@ import { deleteRecord, newId, putRecord, type Actor } from '../../lib/repo';
 import { useForm } from '../../lib/useForm';
 import GroupField, { groupsIn } from '../../components/GroupField';
 import CustomerPrices from './CustomerPrices';
+import CustomerProfileFields from '../../components/CustomerProfileFields';
 
 export function blankCustomer(actor: Actor, name = ''): Customer {
   return { id: newId(), businessId: actor.businessId, createdAt: '', updatedAt: '', updatedBy: '', name, billingAddress: {}, shippingAddress: null, openingBalance: 0 };
@@ -133,6 +134,7 @@ export default function CustomerEditScreen() {
       canSave={!validateCustomer(c)}
     >
       <CustomerForm value={c} update={(fn) => setValue((v) => v && fn(v))} />
+      <CustomerProfileFields c={c} patch={patch} byName={actor.userName} />
       <FormSection title={t('Opening balance')} note={t('Amount this customer already owed you before you started using the app. Added to their pending total.')}>
         <MoneyField label={t('Opening balance')} value={c.openingBalance} onChange={(v) => patch({ openingBalance: v ?? 0 })} disabled={!isOwner && !isNew} />
       </FormSection>

@@ -16,7 +16,10 @@ import { dateIN, rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { receivables } from '../../lib/khata';
 
+import { useDesktop } from '../../lib/desktop';
+
 export default function CustomersScreen() {
+  const desk = useDesktop();
   const [moreSheet] = useIonActionSheet();
   const { actor, ledger, isOwner } = useBusiness();
   const [q, setQ] = useState('');
@@ -150,6 +153,46 @@ export default function CustomersScreen() {
               {byDue ? t('Sort: most due') : t('Sort: A–Z')}
             </button>
           </div>
+          {desk ? (
+            <div className="desk-table-wrap">
+              <table className="dh-table desk-table">
+                <thead>
+                  <tr>
+                    <th>{t('Name')}</th>
+                    <th>{t('Mobile')}</th>
+                    <th>{t('Group')}</th>
+                    <th>{t('City')}</th>
+                    <th className="r">{t('Pending')}</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((c) => {
+                    const pending = owed?.get(c.id) ?? 0;
+                    return (
+                      <tr key={c.id} className="dh-row" onClick={() => router.push(`/tabs/customers/${c.id}`)}>
+                        <td>
+                          <b>{c.name}</b>
+                          {c.stage === 'lead' && <span className="dh-sub"> · {[t('Enquiry'), c.followUp ? t('Follow up {date}', { date: dateIN(c.followUp) }) : ''].filter(Boolean).join(' · ')}</span>}
+                        </td>
+                        <td>{c.phone ? formatIndianMobile(c.phone) : ''}</td>
+                        <td>{c.group ?? ''}</td>
+                        <td>{c.billingAddress.city ?? ''}</td>
+                        <td className={pending > 0 ? 'r text-danger' : 'r'}>{pending > 0 ? rupees(pending) : '—'}</td>
+                        <td className="r">
+                          {c.phone && (
+                            <button type="button" className="dh-link" onClick={(e) => stop(e, () => openWhatsApp(c.phone))}>
+                              WhatsApp
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
           <IonList className="card-list">
             {filtered.map((c) => {
               const pending = owed?.get(c.id) ?? 0;
@@ -182,6 +225,7 @@ export default function CustomersScreen() {
               );
             })}
           </IonList>
+          )}
         </>
       )}
       {!leads && !q && (customers?.length ?? 0) < 10 && (

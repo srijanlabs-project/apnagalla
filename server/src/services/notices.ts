@@ -10,7 +10,7 @@ import { businesses, deviceTokens, memberships, notices } from '../db/schema';
  * read-only device key; Android checks GET /v1/notices about every 15 minutes in the background
  * and shows new ones as ordinary notifications. No Google service is involved.
  */
-export type NoticeKind = 'order' | 'quote' | 'transfer' | 'plan';
+export type NoticeKind = 'order' | 'quote' | 'transfer' | 'plan' | 'ai';
 type Lang = 'en' | 'hi';
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -21,19 +21,31 @@ const TEXT: Record<Lang, Record<NoticeKind, (p: Record<string, string>) => { tit
     quote: (p) => ({ title: `Quote ${p.number} accepted`, body: `${p.name} accepted the quote online. Open it to make the bill.` }),
     transfer: (p) => ({ title: 'Stock on the way', body: `${p.lines} items sent from ${p.from}. Receive them when they arrive.` }),
     plan: (p) => ({ title: p.days === '0' ? 'Your plan ends today' : `Your plan ends in ${p.days} days`, body: 'Renew in More → Plan to keep billing on every phone.' }),
+    ai: (p) =>
+      p.what === 'paused'
+        ? { title: 'AI paused for unusual use', body: 'AI use jumped on your account. Open More → AI credits to confirm it was you, or keep it paused.' }
+        : p.what === 'expiring'
+          ? { title: `${p.left} free AI credits end this month`, body: 'This month’s plan credits end on the last day. Use them before then.' }
+          : { title: `Only ${p.left} AI credits left`, body: 'Recharge on the ApnaGalla website to keep scanning bills.' },
   },
   hi: {
     order: (p) => ({ title: `नया ऑनलाइन ऑर्डर ${p.amount}`, body: `${p.name || 'एक ग्राहक'} ने ${p.items} आइटम मंगाए हैं। मंज़ूर करने के लिए ApnaGalla खोलें।` }),
     quote: (p) => ({ title: `कोटेशन ${p.number} मंज़ूर`, body: `${p.name} ने कोटेशन ऑनलाइन मंज़ूर किया। बिल बनाने के लिए खोलें।` }),
     transfer: (p) => ({ title: 'माल रास्ते में है', body: `${p.from} से ${p.lines} आइटम भेजे गए हैं। पहुँचने पर Receive दबाएँ।` }),
     plan: (p) => ({ title: p.days === '0' ? 'आपका प्लान आज ख़त्म हो रहा है' : `आपका प्लान ${p.days} दिन में ख़त्म होगा`, body: 'हर फ़ोन पर बिलिंग चालू रखने के लिए More → Plan में रिन्यू करें।' }),
+    ai: (p) =>
+      p.what === 'paused'
+        ? { title: 'असामान्य उपयोग के कारण AI रोका गया', body: 'आपके खाते में AI का उपयोग अचानक बढ़ा है। More → AI क्रेडिट में जाकर बताएँ कि यह आपने किया था, या इसे रुका रहने दें।' }
+        : p.what === 'expiring'
+          ? { title: `${p.left} मुफ़्त AI क्रेडिट इस महीने ख़त्म होंगे`, body: 'इस महीने के प्लान क्रेडिट आख़िरी दिन ख़त्म हो जाएँगे। उससे पहले इस्तेमाल करें।' }
+          : { title: `सिर्फ़ ${p.left} AI क्रेडिट बचे हैं`, body: 'बिल स्कैन करते रहने के लिए ApnaGalla वेबसाइट पर रिचार्ज करें।' },
   },
 };
 
 export const noticeText = (lang: string, kind: NoticeKind, p: Record<string, string>) => TEXT[lang === 'hi' ? 'hi' : 'en'][kind](p);
 
 /** Who hears it: owners only, or everyone in the store. */
-const AUDIENCE: Record<NoticeKind, 'owners' | 'all'> = { order: 'all', quote: 'owners', transfer: 'all', plan: 'owners' };
+const AUDIENCE: Record<NoticeKind, 'owners' | 'all'> = { order: 'all', quote: 'owners', transfer: 'all', plan: 'owners', ai: 'owners' };
 
 export const money = (paise: number) => `₹${formatPaise(paise)}`;
 

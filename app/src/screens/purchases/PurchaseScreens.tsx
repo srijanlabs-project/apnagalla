@@ -32,6 +32,8 @@ import ItemPicker from '../../components/ItemPicker';
 import MoneyEntrySheet from '../../components/MoneyEntrySheet';
 import PageShell from '../../components/PageShell';
 import { NetworkError, api } from '../../lib/api';
+import { runAi } from '../../lib/aiCredits';
+import AiLine from '../../components/AiLine';
 import { useBusiness } from '../../lib/business';
 import { db, type Purchase, type PurchaseLine, type PurchaseOrder, type Supplier } from '../../lib/db';
 import { shareTable, type ExportTable } from '../../lib/exportTable';
@@ -219,8 +221,9 @@ export function PurchaseEditScreen() {
     setScanning(true);
     try {
       const photo = await fileToResizedDataUrl(file, 1600, true);
-      const { bill } = await api.scanBill(actor.businessId, photo.split(',')[1]!, 'image/jpeg');
-      setP(await applyScan(actor, p, bill, photo));
+      const r = await runAi(actor.businessId, () => api.scanBill(actor.businessId, photo.split(',')[1]!, 'image/jpeg'));
+      if (!r) return;
+      setP(await applyScan(actor, p, r.bill, photo));
       void toast({ message: t('Bill read. Check every line before saving.'), duration: 3000, position: 'top', color: 'warning' });
     } catch (e) {
       void toast({ message: e instanceof NetworkError ? t('Scanning needs the internet.') : (e as Error).message, duration: 3000, position: 'top', color: 'danger' });
@@ -273,6 +276,7 @@ export function PurchaseEditScreen() {
           <IonButton expand="block" fill="outline" disabled={scanning} onClick={() => scanInput.open()}>
             {scanning ? <IonSpinner name="dots" /> : <IonIcon icon={scanOutline} slot="start" />} {scanning ? t('Reading the bill…') : t('Scan supplier bill')}
           </IonButton>
+          <AiLine feature="bill_scan" />
         </>
       )}
       <FormSection>

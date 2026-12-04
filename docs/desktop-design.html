@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ApnaGalla desktop design (proposal)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--g:#176b40;--g2:#0f5532;--tint:rgba(23,107,64,.09);--bg:#f3f5f2;--card:#fff;--ink:#131a15;--mut:#66706a;--line:#e3e8e4;--warn:#fff4dc;--warnink:#7a5200;--red:#b3261e;font-family:Roboto,"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+.note{background:#1d2a22;color:#dfe9e2;font-size:12px;padding:6px 16px;display:flex;gap:16px;align-items:center}
+.note b{color:#fff}.note span{opacity:.8}
+.app{display:grid;grid-template-columns:240px minmax(0,1fr);height:calc(100vh - 30px)}
+nav{background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 6px 14px;font-size:19px;font-weight:700;color:var(--g);letter-spacing:-.01em}
+.brand img{width:34px;height:34px;border-radius:9px}
+.store{display:flex;gap:10px;align-items:center;padding:8px;margin-bottom:12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.store:hover{background:#f7faf8}
+.logo{width:32px;height:32px;border-radius:50%;background:var(--tint);color:var(--g);display:grid;place-items:center;font-weight:700;font-size:13px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:14px}
+.big{font-size:24px;font-weight:700}.sub{color:var(--mut);font-size:12px}
+.mini td{padding:7px 4px;font-size:13px}.mini .sub{display:block}
+.day{font-size:11px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;padding:8px 4px 2px}
+.lnk{color:var(--g);font-weight:500;cursor:pointer;font-size:12px;white-space:nowrap}
+.stat{display:flex;gap:18px;margin-bottom:8px}.stat div small{display:block;color:var(--mut);font-size:12px}
+.bar{height:6px;border-radius:4px;background:#eef1ef;overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:var(--g)}
+.vw{background:transparent;color:#dfe9e2;border:1px solid #4c5d52;border-radius:12px;padding:1px 9px;font:inherit;cursor:pointer;margin-left:4px}.vw.on{background:#fff;color:#1d2a22}
+body.staff [data-cost],body.staff [data-owner]{display:none!important}
+.card.off{display:none}
+.grid3.opt:not(:has(.card:not(.off))){display:none}
+.grid3.opt{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-bottom:14px}
+.shade{position:fixed;inset:0;background:rgba(15,25,20,.45);display:none;align-items:center;justify-content:center;z-index:9}.shade.on{display:flex}
+.dlg{background:#fff;border-radius:16px;width:560px;max-height:84vh;overflow:auto;padding:18px 20px}
+.dlg h2{margin:0 0 4px;font-size:18px}.dlg .grp{font-size:11px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 4px}
+.opt-row{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid #eef1ef}.opt-row .h{color:#a9b3ad;cursor:grab}
+.opt-row b{font-weight:500}.opt-row small{display:block;color:var(--mut);font-size:12px}.opt-row input{width:18px;height:18px;accent-color:var(--g);margin-left:auto}
+.opt-row.lock{opacity:.5}
+.foot{color:var(--mut);font-size:12px;text-align:center;padding:24px 0 8px}
+.store b{display:block}.store small{color:var(--mut)}
+.newsale{background:var(--g);color:#fff;border:0;border-radius:10px;padding:11px 12px;font:600 14px inherit;text-align:left;cursor:pointer;margin-bottom:12px;display:flex;justify-content:space-between}
+.newsale kbd{background:rgba(255,255,255,.18);border-radius:4px;padding:0 5px;font-size:11px}
+.navi{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;color:#2f3a33;cursor:pointer;user-select:none}
+.navi:hover{background:#f1f4f2}.navi.on{background:var(--tint);color:var(--g);font-weight:600}
+.navi svg{width:18px;height:18px;flex:none}
+.sec{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;padding:12px 10px 4px}
+.sync{margin-top:auto;padding:10px;color:var(--g);font-size:13px;border-top:1px solid var(--line)}
+main{overflow:auto;display:flex;flex-direction:column}
+.top{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:10px;padding:14px 24px;border-bottom:1px solid var(--line)}
+.top h1{font-size:20px;margin:0;flex:1}
+.search{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;width:320px;color:var(--mut);display:flex;justify-content:space-between}
+.btn{background:var(--card);border:1px solid #cfd8d2;border-radius:8px;padding:8px 14px;font:500 13px inherit;cursor:pointer;color:var(--ink)}
+.btn.p{background:var(--g);border-color:var(--g);color:#fff}
+.page{padding:20px 24px;max-width:1400px;width:100%}
+.banner{background:var(--warn);color:var(--warnink);border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.banner .btn{background:var(--ink);color:#fff;border:0}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi small{color:var(--mut)}.kpi b{display:block;font-size:26px;margin-top:4px}.kpi em{font-style:normal;font-size:12px;color:var(--g)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h3{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between}.card h3 a{font-size:13px;color:var(--g);font-weight:500;cursor:pointer}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;color:var(--mut);font-weight:500;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid #eef1ef}
+tr.row{cursor:pointer}tr.row:hover td{background:#f7faf8}tr.sel td{background:var(--tint)}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;border-radius:20px;padding:2px 9px;font-size:12px;background:var(--tint);color:var(--g)}
+.pill.due{background:#fdecea;color:var(--red)}.pill.dr{background:#eef0f2;color:#4b5560}
+.bars{display:flex;align-items:flex-end;gap:10px;height:140px;padding-top:8px}
+.bars div{flex:1;background:var(--g);border-radius:6px 6px 0 0;opacity:.85;position:relative}
+.bars span{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:11px;color:var(--mut)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}
+.tools{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.chip{border:1px solid #cfd8d2;border-radius:20px;padding:6px 12px;font-size:13px;background:var(--card);cursor:pointer}.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.detail{position:sticky;top:76px}
+.detail .hd{display:flex;justify-content:space-between;align-items:start;margin-bottom:10px}
+.detail .amt{font-size:28px;font-weight:700}
+.lines td{padding:7px 4px;font-size:13px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.form{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}.field label{font-size:12px;color:var(--mut)}
+.inp{border:1px solid #cfd8d2;border-radius:8px;padding:9px 10px;background:#fff;min-height:38px}
+.f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.edit td{padding:6px}.edit .inp{min-height:34px;padding:7px 8px}
+.tot div{display:flex;justify-content:space-between;padding:6px 0}.tot .big{font-size:22px;font-weight:700;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+.hint{color:var(--mut);font-size:12px;margin-top:8px}
+kbd{border:1px solid #cfd8d2;border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px;background:#fff}
+.view{display:none}.view.on{display:block}
+.ledger td{font-size:13px}
+.av{width:38px;height:38px;border-radius:50%;background:var(--tint);color:var(--g);display:grid;place-items:center;font-weight:700}
+</style>
+</head>
+<body>
+<div class="note"><b>Design proposal: ApnaGalla on a computer (1024px and wider)</b><span>Sample data. Click the menu on the left. Phones and the Android app stay as they are.</span><span style="margin-left:auto">View as: <button class="vw on" data-as="owner">Owner</button><button class="vw" data-as="staff">Staff (no cost access)</button></span></div>
+<div class="app">
+<nav>
+  <div class="brand"><img src="data:image/png;base64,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" alt=""><span>ApnaGalla</span></div>
+  <div class="store"><div class="logo">ST</div><div style="flex:1"><b>Sanity Test Store</b><small>Noida · Dukan Pro</small></div><span style="color:var(--mut)">▾</span></div>
+  <button class="newsale" data-go="sale">+ New sale <kbd>N</kbd></button>
+  <div class="navi on" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</div>
+  <div class="sec">Sell</div>
+  <div class="navi" data-go="invoices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg>Invoices</div>
+  <div class="navi" data-go="invoices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 11h6M9 15h4"/></svg>Estimates, orders</div>
+  <div class="navi" data-go="customers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5 6.5-5s5.7 1.5 6.5 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.2 2.2 3.5 5"/></svg>Customers</div>
+  <div class="sec">Stock and money</div>
+  <div class="navi" data-go="items"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Items, stock</div>
+  <div class="navi" data-go="items"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Purchases</div>
+  <div class="navi" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Expenses</div>
+  <div class="navi" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>Cash book</div>
+  <div class="navi" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Reports</div>
+  <div class="sec">Account</div>
+  <div class="navi" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>AI credits</div>
+  <div class="navi" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings, plan</div>
+  <div class="sync">✓ Synced · Sanity Tester</div>
+</nav>
+
+<main>
+<!-- HOME -->
+<section class="view on" id="v-home">
+  <div class="top"><h1>Home</h1><div class="search">Search bills, customers, items <kbd>/</kbd></div><button class="btn" data-go="sale">New invoice</button><button class="btn">New estimate</button><button class="btn">New expense</button><button class="btn" id="custBtn">Customise Home</button></div>
+  <div class="page">
+    <div class="banner"><span><b>27 Nov 2026 is not closed.</b> Count the cash and close it.</span><button class="btn">Close day</button></div>
+    <div class="kpis">
+      <div class="kpi"><small>Today's sales · 8 bills</small><b>₹4,280</b><em>Cash ₹2,100 · UPI ₹1,430 · Credit ₹750</em></div>
+      <div class="kpi"><small>Cash in drawer</small><b>₹2,100</b><em data-cost>Bank ₹18,400</em></div>
+      <div class="kpi"><small>This month's sales</small><b>₹96,540</b><em>↑ 12% vs November so far</em></div>
+      <div class="kpi" data-cost><small>Profit this month</small><b>₹14,210</b><em>Expenses ₹3,100</em></div>
+    </div>
+
+    <div class="grid3">
+      <div class="card" data-card="collect"><h3>Payments to collect <a data-go="customers">See all</a></h3>
+        <div class="stat"><div><small>Pending</small><span class="big">₹12,450</span></div><div><small>Bills</small><span class="big">9</span></div><div><small>Overdue</small><span class="big" style="color:var(--red)">₹7,200</span></div></div>
+        <div class="sub" style="margin-bottom:4px">Overdue 4 · Due this week 3 · Not due yet 2</div>
+        <div class="bar"><i style="width:58%;background:var(--red)"></i></div>
+        <table class="mini" style="margin-top:8px">
+          <tr class="row"><td><b>Gupta Sweets</b><span class="sub">3 bills · oldest 45 days</span></td><td class="r" style="color:var(--red)">₹4,500</td><td class="r"><span class="lnk">Remind</span></td></tr>
+          <tr class="row"><td><b>Sharma Kirana</b><span class="sub">2 bills · oldest 18 days</span></td><td class="r" style="color:var(--red)">₹2,700</td><td class="r"><span class="lnk">Remind</span></td></tr>
+          <tr class="row"><td><b>Hotel Raj</b><span class="sub">due 7 Dec</span></td><td class="r">₹3,250</td><td class="r"><span class="lnk">Remind</span></td></tr>
+          <tr class="row"><td><b>Verma Store</b><span class="sub">due 12 Dec</span></td><td class="r">₹2,000</td><td class="r"><span class="lnk">Remind</span></td></tr>
+        </table>
+        <button class="btn" style="width:100%;margin-top:10px">Send reminders to all overdue (4) on WhatsApp</button>
+      </div>
+
+      <div class="card" data-card="deliveries"><h3>Deliveries, next 3 days <a>See all</a></h3>
+        <div class="stat"><div><small>Orders</small><span class="big">5</span></div><div><small>Value</small><span class="big">₹21,600</span></div><div><small>Late</small><span class="big" style="color:var(--red)">1</span></div></div>
+        <table class="mini">
+          <tr><td colspan="3" class="day" style="color:var(--red)">Late · was due 3 Dec</td></tr>
+          <tr class="row"><td><b>SO/031 · Hotel Raj</b><span class="sub">12 items · not packed</span></td><td class="r">₹6,800</td><td class="r"><span class="pill due">Late</span></td></tr>
+          <tr><td colspan="3" class="day">Today, 4 Dec</td></tr>
+          <tr class="row"><td><b>SO/034 · Gupta Sweets</b><span class="sub">8 items · packed</span></td><td class="r">₹3,900</td><td class="r"><span class="pill">Packed</span></td></tr>
+          <tr><td colspan="3" class="day">Tomorrow, 5 Dec</td></tr>
+          <tr class="row"><td><b>SO/035 · Verma Store</b><span class="sub">5 items</span></td><td class="r">₹2,400</td><td class="r"><span class="pill dr">To pack</span></td></tr>
+          <tr class="row"><td><b>SO/036 · Café Bloom</b><span class="sub">14 items</span></td><td class="r">₹5,100</td><td class="r"><span class="pill dr">To pack</span></td></tr>
+          <tr><td colspan="3" class="day">Sat, 6 Dec</td></tr>
+          <tr class="row"><td><b>SO/037 · Sharma Kirana</b><span class="sub">6 items</span></td><td class="r">₹3,400</td><td class="r"><span class="pill dr">To pack</span></td></tr>
+        </table>
+      </div>
+
+      <div class="card" data-card="estimates"><h3>Estimates waiting for a reply <a data-go="invoices">See all</a></h3>
+        <div class="stat"><div><small>Sent, not confirmed</small><span class="big">4</span></div><div><small>Value</small><span class="big">₹38,300</span></div></div>
+        <div class="sub" style="margin-bottom:6px">Turned into orders this month: 6 of 10 (60%)</div>
+        <table class="mini">
+          <tr class="row"><td><b>EST/112 · Café Bloom</b><span class="sub">sent 21 Nov · 13 days waiting · seen</span></td><td class="r">₹14,800</td><td class="r"><span class="lnk">Follow up</span></td></tr>
+          <tr class="row"><td><b>EST/115 · Hotel Raj</b><span class="sub">sent 28 Nov · 6 days · not opened</span></td><td class="r">₹9,600</td><td class="r"><span class="lnk">Follow up</span></td></tr>
+          <tr class="row"><td><b>EST/117 · Mehta Caterers</b><span class="sub">sent 2 Dec · 2 days · seen</span></td><td class="r">₹11,200</td><td class="r"><span class="lnk">Make order</span></td></tr>
+          <tr class="row"><td><b>EST/118 · Walk-in</b><span class="sub">sent 3 Dec · 1 day</span></td><td class="r">₹2,700</td><td class="r"><span class="lnk">Make order</span></td></tr>
+        </table>
+        <div class="sub" style="margin-top:8px">Valid for 15 days: EST/112 ends in 2 days.</div>
+      </div>
+    </div>
+
+    <div class="grid3">
+      <div class="card" data-card="gst" data-cost><h3>GST this month <a>GST reports</a></h3>
+        <div class="stat"><div><small>GST on sales</small><span class="big">₹8,940</span></div><div><small>GST on purchases</small><span class="big">₹6,120</span></div></div>
+        <div class="sub" style="margin-bottom:8px">To pay so far: <b style="color:var(--ink)">₹2,820</b> (sales GST minus purchase GST)</div>
+        <table class="mini">
+          <tr class="row"><td><b>GSTR-1</b><span class="sub">November sales · 7 days left</span></td><td class="r">11 Dec</td><td class="r"><span class="lnk">Prepare</span></td></tr>
+          <tr class="row"><td><b>GSTR-3B</b><span class="sub">November tax · 16 days left</span></td><td class="r">20 Dec</td><td class="r"><span class="lnk">Prepare</span></td></tr>
+        </table>
+        <div class="sub" style="margin-top:8px">2 purchase bills missing the supplier's GSTIN: <span class="lnk">Fix</span></div>
+      </div>
+
+      <div class="card" data-card="expiry"><h3>Expiring in 30 days <a data-go="items">See all</a></h3>
+        <div class="stat"><div><small>Items</small><span class="big">5</span></div><div><small>Value at cost</small><span class="big" style="color:var(--red)">₹3,460</span></div></div>
+        <table class="mini">
+          <tr class="row"><td><b>Amul Taaza 1 l</b><span class="sub">batch A12 · 12 packs</span></td><td class="r" style="color:var(--red)">in 3 days</td><td class="r"><span class="lnk">Offer</span></td></tr>
+          <tr class="row"><td><b>Britannia Bread</b><span class="sub">batch 0412 · 6 packs</span></td><td class="r" style="color:var(--red)">in 4 days</td><td class="r"><span class="lnk">Offer</span></td></tr>
+          <tr class="row"><td><b>Crocin 500</b><span class="sub">batch C88 · 20 strips</span></td><td class="r">in 18 days</td><td class="r"><span class="lnk">Return</span></td></tr>
+          <tr class="row"><td><b>Kissan Jam 500 g</b><span class="sub">batch K3 · 4 jars</span></td><td class="r">in 26 days</td><td class="r"><span class="lnk">Offer</span></td></tr>
+        </table>
+      </div>
+
+      <div class="card" data-card="dead" data-cost><h3>Not selling (60+ days) <a data-go="items">See all</a></h3>
+        <div class="stat"><div><small>Items</small><span class="big">11</span></div><div><small>Money stuck</small><span class="big">₹9,850</span></div></div>
+        <table class="mini">
+          <tr class="row"><td><b>Saffola Oats 1 kg</b><span class="sub">last sold 94 days ago · 8 left</span></td><td class="r">₹2,240</td></tr>
+          <tr class="row"><td><b>Dettol Handwash refill</b><span class="sub">last sold 71 days ago · 15 left</span></td><td class="r">₹1,650</td></tr>
+          <tr class="row"><td><b>Tang Orange 500 g</b><span class="sub">never sold · 10 left</span></td><td class="r">₹1,480</td></tr>
+        </table>
+        <div class="sub" style="margin-top:8px">Put these on offer, or stop buying them.</div>
+      </div>
+    </div>
+
+    <div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-bottom:14px">
+      <div class="card" data-card="lapsed"><h3>Regulars who stopped coming <a data-go="customers">See all</a></h3>
+        <div class="sub" style="margin-bottom:6px">Used to buy every week or two; nothing in the last 30 days.</div>
+        <table class="mini">
+          <tr class="row"><td><b>Mehta Caterers</b><span class="sub">usually every 7 days · last 3 Nov</span></td><td class="r">₹4,200 a month</td><td class="r"><span class="lnk">WhatsApp</span></td></tr>
+          <tr class="row"><td><b>Anita Sharma</b><span class="sub">usually every 10 days · last 28 Oct</span></td><td class="r">₹1,800 a month</td><td class="r"><span class="lnk">WhatsApp</span></td></tr>
+          <tr class="row"><td><b>Café Bloom</b><span class="sub">usually every 14 days · last 30 Oct</span></td><td class="r">₹6,500 a month</td><td class="r"><span class="lnk">WhatsApp</span></td></tr>
+        </table>
+      </div>
+      <div class="card" data-card="monthly"><h3>Monthly lists due this week <a data-go="customers">See all</a></h3>
+        <div class="sub" style="margin-bottom:6px">Ask before they order somewhere else.</div>
+        <table class="mini">
+          <tr class="row"><td><b>Anita Sharma</b><span class="sub">18 items · due 5 Dec</span></td><td class="r">₹3,150</td><td class="r"><span class="lnk">Send list</span> · <span class="lnk">Make bill</span></td></tr>
+          <tr class="row"><td><b>Rekha Gupta</b><span class="sub">11 items · due 7 Dec</span></td><td class="r">₹2,480</td><td class="r"><span class="lnk">Send list</span> · <span class="lnk">Make bill</span></td></tr>
+          <tr class="row"><td><b>Hostel Shanti</b><span class="sub">26 items · due 8 Dec</span></td><td class="r">₹11,900</td><td class="r"><span class="lnk">Send list</span> · <span class="lnk">Make bill</span></td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-bottom:14px">
+      <div class="card" data-card="recent"><h3>Recent bills <a data-go="invoices">See all</a></h3>
+        <table><tr><th>No.</th><th>Time</th><th>Customer</th><th class="r">Amount</th><th>Paid by</th><th>By</th></tr>
+        <tr class="row" data-go="invoices"><td>INV/208</td><td>6:42 pm</td><td>Walk-in</td><td class="r">₹350</td><td><span class="pill">Cash</span></td><td>Sanity Tester</td></tr>
+        <tr class="row" data-go="invoices"><td>INV/207</td><td>5:15 pm</td><td>Hotel Raj</td><td class="r">₹1,100</td><td><span class="pill">UPI</span></td><td>Sanity Tester</td></tr>
+        <tr class="row" data-go="invoices"><td>INV/206</td><td>3:02 pm</td><td>Sharma Kirana</td><td class="r">₹750</td><td><span class="pill due">Credit</span></td><td>Ravi</td></tr>
+        <tr class="row" data-go="invoices"><td>INV/205</td><td>1:20 pm</td><td>Walk-in</td><td class="r">₹330</td><td><span class="pill">UPI</span></td><td>Ravi</td></tr>
+        <tr class="row" data-go="invoices"><td>INV/204</td><td>11:48 am</td><td>Gupta Sweets</td><td class="r">₹980</td><td><span class="pill">Cash</span></td><td>Sanity Tester</td></tr></table>
+      </div>
+      <div class="card" data-card="chart"><h3>Sales, last 7 days <span class="sub" style="font-weight:400">₹26,940</span></h3><div class="bars" style="margin-bottom:22px"><div style="height:30%"><span>Fri</span></div><div style="height:55%"><span>Sat</span></div><div style="height:22%"><span>Sun</span></div><div style="height:70%"><span>Mon</span></div><div style="height:46%"><span>Tue</span></div><div style="height:62%"><span>Wed</span></div><div style="height:88%"><span>Today</span></div></div></div>
+    </div>
+
+    <div class="grid3">
+      <div class="card" data-card="lowstock"><h3>Low stock <a data-go="items">See all</a></h3>
+        <table class="mini">
+          <tr class="row"><td><b>Tata Salt 1 kg</b><span class="sub">sells ~6 a day</span></td><td class="r" style="color:var(--red)">2 left</td><td class="r"><span class="lnk">Reorder</span></td></tr>
+          <tr class="row"><td><b>Maggi Noodles 70 g</b><span class="sub">sells ~10 a day</span></td><td class="r" style="color:var(--red)">3 left</td><td class="r"><span class="lnk">Reorder</span></td></tr>
+          <tr class="row"><td><b>Amul Butter 100 g</b><span class="sub">sells ~4 a day</span></td><td class="r" style="color:var(--red)">5 left</td><td class="r"><span class="lnk">Reorder</span></td></tr>
+        </table>
+      </div>
+      <div class="card" data-card="suppliers" data-cost><h3>To pay suppliers <a data-go="items">See all</a></h3>
+        <div class="stat"><div><small>Due</small><span class="big">₹22,300</span></div><div><small>This week</small><span class="big">₹8,500</span></div></div>
+        <table class="mini">
+          <tr class="row"><td><b>Sharma Traders</b><span class="sub">bill F-101 · due 6 Dec</span></td><td class="r">₹8,500</td></tr>
+          <tr class="row"><td><b>Metro Wholesale</b><span class="sub">cheque 004512 · clears 9 Dec</span></td><td class="r">₹13,800</td></tr>
+        </table>
+      </div>
+      <div class="card" data-card="topitems"><h3>Top items this week</h3>
+        <table class="mini">
+          <tr><td>Fortune Oil 1 l<div class="bar"><i style="width:92%"></i></div></td><td class="r">₹5,780</td></tr>
+          <tr><td>Toor Dal 1 kg<div class="bar"><i style="width:70%"></i></div></td><td class="r">₹4,350</td></tr>
+          <tr><td>Parle-G 250 g<div class="bar"><i style="width:44%"></i></div></td><td class="r">₹2,750</td></tr>
+          <tr><td>Sanity Rice<div class="bar"><i style="width:31%"></i></div></td><td class="r">₹1,900</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="grid3 opt">
+      <div class="card" data-card="cheques" data-opt><h3>Cheques <a>See all</a></h3>
+        <table class="mini">
+          <tr class="row"><td><b>To deposit</b><span class="sub">Hotel Raj · cheque 118733</span></td><td class="r">₹6,000</td><td class="r"><span class="lnk">Deposited</span></td></tr>
+          <tr class="row"><td><b>Clearing 9 Dec</b><span class="sub">to Metro Wholesale</span></td><td class="r">₹13,800</td><td></td></tr>
+        </table>
+        <div class="sub" style="margin-top:6px">Keep ₹13,800 in the bank by 9 Dec.</div>
+      </div>
+      <div class="card" data-card="jobs" data-opt><h3>Rentals and repair jobs <a>See all</a></h3>
+        <table class="mini">
+          <tr class="row"><td><b>Job J/044 · Mixer repair</b><span class="sub">Ready · customer not told</span></td><td class="r">₹450</td><td class="r"><span class="lnk">Tell customer</span></td></tr>
+          <tr class="row"><td><b>Rental R/012 · Tent set</b><span class="sub">due back today</span></td><td class="r">₹1,200</td><td class="r"><span class="lnk">Returned</span></td></tr>
+        </table>
+      </div>
+      <div class="card" data-card="staff" data-opt data-owner><h3>Staff sales today</h3>
+        <table class="mini">
+          <tr><td>Sanity Tester<div class="bar"><i style="width:68%"></i></div></td><td class="r">5 bills</td><td class="r">₹2,780</td></tr>
+          <tr><td>Ravi<div class="bar"><i style="width:35%"></i></div></td><td class="r">3 bills</td><td class="r">₹1,500</td></tr>
+        </table>
+      </div>
+      <div class="card" data-card="hours" data-opt><h3>Busy hours (last 30 days)</h3>
+        <div class="bars" style="height:90px;gap:4px;margin-bottom:22px"><div style="height:15%"><span>8</span></div><div style="height:35%"><span>10</span></div><div style="height:55%"><span>12</span></div><div style="height:30%"><span>2</span></div><div style="height:25%"><span>4</span></div><div style="height:80%"><span>6</span></div><div style="height:100%"><span>7</span></div><div style="height:60%"><span>8</span></div><div style="height:20%"><span>9</span></div></div>
+        <div class="sub">Busiest: 6–8 pm. Quietest: 2–4 pm.</div>
+      </div>
+      <div class="card" data-card="target" data-opt data-owner><h3>December sales target</h3>
+        <div class="stat"><div><small>Sold</small><span class="big">₹96,540</span></div><div><small>Target</small><span class="big">₹1,50,000</span></div></div>
+        <div class="bar" style="height:10px"><i style="width:64%"></i></div>
+        <div class="sub" style="margin-top:6px">64% done, 27 days left. About ₹2,000 a day reaches it.</div>
+      </div>
+    </div>
+    <div class="foot"><img src="data:image/png;base64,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" alt="" style="width:16px;height:16px;border-radius:4px;vertical-align:-3px"> ApnaGalla · AI credits 10½ left · Dukan Pro till 31 Mar 2027</div>
+  </div>
+</section>
+
+<!-- INVOICES -->
+<section class="view" id="v-invoices">
+  <div class="top"><h1>Invoices</h1><div class="search">Search by number or customer <kbd>/</kbd></div><button class="btn">Download Excel</button><button class="btn p" data-go="sale">+ New invoice</button></div>
+  <div class="page">
+    <div class="tools"><span class="chip on">This month</span><span class="chip">Today</span><span class="chip">Last month</span><span class="chip">Unpaid</span><span class="chip">Drafts</span><span class="chip">Cancelled</span></div>
+    <div class="split">
+      <div class="card" style="padding:6px 8px">
+        <table><tr><th>No. ↓</th><th>Date</th><th>Customer</th><th class="r">Amount</th><th class="r">Due</th><th>Status</th></tr>
+        <tr class="row"><td>INV/208</td><td>04 Dec</td><td>Walk-in</td><td class="r">₹50</td><td class="r">—</td><td><span class="pill">Paid</span></td></tr>
+        <tr class="row"><td>INV/207</td><td>04 Dec</td><td>Hotel Raj</td><td class="r">₹100</td><td class="r">—</td><td><span class="pill">Paid</span></td></tr>
+        <tr class="row sel"><td>INV/206</td><td>04 Dec</td><td>Sharma Kirana</td><td class="r">₹750</td><td class="r">₹750</td><td><span class="pill due">Unpaid</span></td></tr>
+        <tr class="row"><td>INV/205</td><td>03 Dec</td><td>Walk-in</td><td class="r">₹50</td><td class="r">—</td><td><span class="pill">Paid</span></td></tr>
+        <tr class="row"><td>INV/204</td><td>03 Dec</td><td>Gupta Sweets</td><td class="r">₹500</td><td class="r">₹500</td><td><span class="pill due">Unpaid</span></td></tr>
+        <tr class="row"><td>INV/203</td><td>02 Dec</td><td>Walk-in</td><td class="r">₹120</td><td class="r">—</td><td><span class="pill">Paid</span></td></tr>
+        <tr class="row"><td>INV/202</td><td>01 Dec</td><td>Hotel Raj</td><td class="r">₹1,840</td><td class="r">—</td><td><span class="pill">Paid</span></td></tr>
+        <tr class="row"><td>—</td><td>01 Dec</td><td>Verma Store</td><td class="r">₹300</td><td class="r">—</td><td><span class="pill dr">Draft</span></td></tr>
+        <tr><td colspan="3"><b>8 bills</b></td><td class="r"><b>₹3,710</b></td><td class="r"><b>₹1,250</b></td><td></td></tr></table>
+      </div>
+      <div class="card detail">
+        <div class="hd"><div><small style="color:var(--mut)">INV/206 · 04 Dec 2026</small><div style="font-weight:600;font-size:16px;margin-top:2px">Sharma Kirana</div><small style="color:var(--mut)">+91 98xxx xx210 · Due 11 Dec</small></div><span class="pill due">Unpaid</span></div>
+        <div class="amt">₹750</div>
+        <table class="lines" style="margin-top:8px"><tr><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>
+        <tr><td>Tata Salt 1 kg</td><td class="r">10</td><td class="r">₹28</td><td class="r">₹280</td></tr>
+        <tr><td>Parle-G 250 g</td><td class="r">12</td><td class="r">₹25</td><td class="r">₹300</td></tr>
+        <tr><td>Fortune Oil 1 l</td><td class="r">1</td><td class="r">₹170</td><td class="r">₹170</td></tr></table>
+        <div class="acts"><button class="btn p">Receive payment</button><button class="btn">Print</button><button class="btn">WhatsApp</button><button class="btn">PDF</button><button class="btn">Edit</button></div>
+        <div class="hint">Click any row to see it here. <kbd>↑</kbd> <kbd>↓</kbd> move between bills.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- NEW INVOICE -->
+<section class="view" id="v-sale">
+  <div class="top"><h1>New invoice</h1><span style="color:var(--mut)">INV/209 · 04 Dec 2026</span><button class="btn">Save draft</button><button class="btn p">Save invoice <kbd style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)">Ctrl S</kbd></button></div>
+  <div class="page form">
+    <div>
+      <div class="card" style="margin-bottom:14px"><div class="f3"><div class="field"><label>Customer</label><div class="inp">Sharma Kirana ▾</div></div><div class="field"><label>Phone</label><div class="inp">98xxx xx210</div></div><div class="field"><label>Place of supply</label><div class="inp">Delhi</div></div></div></div>
+      <div class="card"><h3>Items <span style="font-size:12px;color:var(--mut);font-weight:400">Scan a barcode or type a name. <kbd>Enter</kbd> adds a line.</span></h3>
+        <table class="edit"><tr><th style="width:36%">Item</th><th>HSN</th><th class="r">Qty</th><th>Unit</th><th class="r">Rate</th><th class="r">GST</th><th class="r">Amount</th><th></th></tr>
+        <tr><td><div class="inp">Tata Salt 1 kg</div></td><td><div class="inp">2501</div></td><td><div class="inp r">10</div></td><td><div class="inp">pcs</div></td><td><div class="inp r">28.00</div></td><td><div class="inp r">0%</div></td><td class="r">₹280.00</td><td>✕</td></tr>
+        <tr><td><div class="inp">Parle-G 250 g</div></td><td><div class="inp">1905</div></td><td><div class="inp r">12</div></td><td><div class="inp">pcs</div></td><td><div class="inp r">25.00</div></td><td><div class="inp r">18%</div></td><td class="r">₹300.00</td><td>✕</td></tr>
+        <tr><td><div class="inp" style="border-color:var(--g);color:var(--mut)">Type to add an item…</div></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></table>
+      </div>
+    </div>
+    <div class="card" style="position:sticky;top:76px">
+      <div class="tot"><div><span>Items (22)</span><span>₹580.00</span></div><div><span>Discount</span><span>₹0.00</span></div><div><span>GST included</span><span>₹45.76</span></div><div><span>Round off</span><span>₹0.00</span></div><div class="big"><span>Total</span><span>₹580</span></div></div>
+      <div class="field" style="margin-top:12px"><label>Paid by</label><div style="display:flex;gap:6px"><span class="chip on">Cash</span><span class="chip">UPI</span><span class="chip">Card</span><span class="chip">Credit</span></div></div>
+      <div class="field"><label>Notes</label><div class="inp" style="min-height:60px"></div></div>
+      <button class="btn p" style="width:100%;padding:12px">Save and print</button>
+    </div>
+  </div>
+</section>
+
+<!-- CUSTOMERS -->
+<section class="view" id="v-customers">
+  <div class="top"><h1>Customers</h1><div class="search">Search by name or phone <kbd>/</kbd></div><button class="btn">Import contacts</button><button class="btn">Reminders</button><button class="btn p">+ Add customer</button></div>
+  <div class="page split">
+    <div class="card" style="padding:6px 8px"><table><tr><th>Name ↓</th><th>Phone</th><th>City</th><th class="r">To collect</th><th>Last bill</th></tr>
+      <tr class="row"><td>Gupta Sweets</td><td>99xxx xx120</td><td>Delhi</td><td class="r" style="color:var(--red)">₹500</td><td>03 Dec</td></tr>
+      <tr class="row"><td>Hotel Raj</td><td>94xxx xx123</td><td>Delhi</td><td class="r">₹0</td><td>04 Dec</td></tr>
+      <tr class="row sel"><td>Sharma Kirana</td><td>98xxx xx210</td><td>Noida</td><td class="r" style="color:var(--red)">₹750</td><td>04 Dec</td></tr>
+      <tr class="row"><td>Verma Store</td><td>96xxx xx223</td><td>Delhi</td><td class="r">₹0</td><td>01 Dec</td></tr></table></div>
+    <div class="card detail"><div class="hd"><div style="display:flex;gap:10px;align-items:center"><div class="av">SK</div><div><div style="font-weight:600;font-size:16px">Sharma Kirana</div><small style="color:var(--mut)">98xxx xx210 · Noida</small></div></div></div>
+      <small style="color:var(--mut)">To collect</small><div class="amt" style="color:var(--red)">₹750</div>
+      <div class="acts" style="margin:8px 0 12px"><button class="btn p">Receive payment</button><button class="btn">New bill</button><button class="btn">WhatsApp</button><button class="btn">Statement</button></div>
+      <table class="ledger"><tr><th>Date</th><th>Entry</th><th class="r">Amount</th><th class="r">Balance</th></tr><tr><td>04 Dec</td><td>Bill INV/206</td><td class="r">₹750</td><td class="r">₹750</td></tr><tr><td>28 Nov</td><td>Payment, UPI</td><td class="r">−₹400</td><td class="r">₹0</td></tr><tr><td>20 Nov</td><td>Bill INV/181</td><td class="r">₹400</td><td class="r">₹400</td></tr></table>
+    </div>
+  </div>
+</section>
+
+<!-- ITEMS -->
+<section class="view" id="v-items">
+  <div class="top"><h1>Items and stock</h1><div class="search">Search by name or barcode <kbd>/</kbd></div><button class="btn">Import Excel</button><button class="btn">Print labels</button><button class="btn p">+ Add item</button></div>
+  <div class="page">
+    <div class="tools"><span class="chip on">All 6</span><span class="chip">Low stock 2</span><span class="chip">Grocery</span><span class="chip">Snacks</span></div>
+    <div class="card" style="padding:6px 8px"><table><tr><th>Item ↓</th><th>Barcode</th><th>HSN</th><th class="r">GST</th><th class="r">MRP</th><th class="r">Sale rate</th><th class="r">Buy rate</th><th class="r">Stock</th><th class="r">Stock value</th></tr>
+      <tr class="row"><td>Fortune Oil 1 l</td><td>8906007280</td><td>1512</td><td class="r">5%</td><td class="r">₹180</td><td class="r">₹170</td><td class="r">₹158</td><td class="r">14</td><td class="r">₹2,212</td></tr>
+      <tr class="row"><td>Maggi Noodles 70 g</td><td>8901058000</td><td>1902</td><td class="r">18%</td><td class="r">₹14</td><td class="r">₹14</td><td class="r">₹11.50</td><td class="r" style="color:var(--red)">3 low</td><td class="r">₹35</td></tr>
+      <tr class="row"><td>Parle-G 250 g</td><td>8901719101</td><td>1905</td><td class="r">18%</td><td class="r">₹25</td><td class="r">₹25</td><td class="r">₹20</td><td class="r">36</td><td class="r">₹720</td></tr>
+      <tr class="row"><td>Sanity Rice</td><td>—</td><td>1006</td><td class="r">0%</td><td class="r">—</td><td class="r">₹50</td><td class="r">₹42</td><td class="r">40 kg</td><td class="r">₹1,680</td></tr>
+      <tr class="row"><td>Tata Salt 1 kg</td><td>8904043901</td><td>2501</td><td class="r">0%</td><td class="r">₹28</td><td class="r">₹28</td><td class="r">₹24</td><td class="r" style="color:var(--red)">2 low</td><td class="r">₹48</td></tr>
+      <tr class="row"><td>Toor Dal 1 kg</td><td>—</td><td>0713</td><td class="r">0%</td><td class="r">₹160</td><td class="r">₹150</td><td class="r">₹138</td><td class="r">20</td><td class="r">₹2,760</td></tr></table></div>
+    <div class="hint">Double-click a rate to change it in place.</div>
+  </div>
+</section>
+</main>
+</div>
+<div class="shade" id="cust"><div class="dlg">
+  <h2>Customise Home</h2><div class="sub">Tick the cards to show. Drag ⠿ to change the order. Saved for this login.</div>
+  <div class="grp">Shown now</div><div id="optOn"></div>
+  <div class="grp">More cards you can add</div><div id="optOff"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn" id="custReset">Reset to default</button><button class="btn p" id="custDone">Done</button></div>
+</div></div>
+<script>
+const go=(v)=>{document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('.navi').forEach(n=>n.classList.toggle('on',n.dataset.go===v&&n===document.querySelector('.navi[data-go="'+v+'"]')));document.querySelector('main').scrollTop=0;};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t)go(t.dataset.go);const r=e.target.closest('tr.row');if(r&&!r.dataset.go){r.parentElement.querySelectorAll('tr').forEach(x=>x.classList.remove('sel'));r.classList.add('sel');}});
+document.addEventListener('keydown',e=>{if(e.key==='n'||e.key==='N')go('sale');});
+
+const CARDS={collect:['Payments to collect','Pending bills, overdue, reminders'],deliveries:['Deliveries, next 3 days','Late, today, tomorrow'],estimates:['Estimates waiting for a reply','Sent but not confirmed'],gst:['GST this month','Returns due, GST to pay'],expiry:['Expiring in 30 days','Batches about to expire'],dead:['Not selling (60+ days)','Money stuck in stock'],lapsed:['Regulars who stopped coming','No visit in 30 days'],monthly:['Monthly lists due this week','Regular monthly orders'],recent:['Recent bills','Last 5 bills today'],chart:['Sales, last 7 days','Bar chart'],lowstock:['Low stock','With daily sales rate'],suppliers:['To pay suppliers','Bills and cheques due'],topitems:['Top items this week','Best sellers'],cheques:['Cheques','To deposit, clearing soon'],jobs:['Rentals and repair jobs','Ready, due back'],staff:['Staff sales today','Owner only'],hours:['Busy hours','When the shop is busiest'],target:['Monthly sales target','Owner only']};
+const card=k=>document.querySelector('#v-home [data-card="'+k+'"]');
+const rowHtml=(k,on)=>{const c=card(k),cost=c&&(c.hasAttribute('data-cost')||c.hasAttribute('data-owner'));const staff=document.body.classList.contains('staff');return '<label class="opt-row'+(staff&&cost?' lock':'')+'"><span class="h">⠿</span><span><b>'+CARDS[k][0]+'</b><small>'+CARDS[k][1]+(cost?' · hidden from staff without cost access':'')+'</small></span><input type="checkbox" data-k="'+k+'"'+(on?' checked':'')+(staff&&cost?' disabled':'')+'></label>';};
+const fill=()=>{const ks=Object.keys(CARDS);document.getElementById('optOn').innerHTML=ks.filter(k=>card(k)&&!card(k).classList.contains('off')).map(k=>rowHtml(k,true)).join('');document.getElementById('optOff').innerHTML=ks.filter(k=>card(k)&&card(k).classList.contains('off')).map(k=>rowHtml(k,false)).join('');};
+const reset=()=>document.querySelectorAll('#v-home [data-card]').forEach(c=>c.classList.toggle('off',c.hasAttribute('data-opt')));
+reset();
+document.getElementById('custBtn').onclick=()=>{fill();document.getElementById('cust').classList.add('on');};
+document.getElementById('custDone').onclick=()=>document.getElementById('cust').classList.remove('on');
+document.getElementById('custReset').onclick=()=>{reset();fill();};
+document.getElementById('cust').addEventListener('change',e=>{const k=e.target.dataset.k;if(k){card(k).classList.toggle('off',!e.target.checked);}});
+document.querySelectorAll('.vw').forEach(b=>b.onclick=()=>{document.querySelectorAll('.vw').forEach(x=>x.classList.toggle('on',x===b));document.body.classList.toggle('staff',b.dataset.as==='staff');});
+</script>
+</body>
+</html>

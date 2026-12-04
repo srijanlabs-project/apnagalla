@@ -19,6 +19,8 @@ import { khataOf, receiveKhataPayment, reminderText, statementTable } from '../.
 import { upiLink } from '../../lib/pdf/buildDoc';
 import { CAN_CREATE_INVOICES } from '../../lib/platform';
 import { sync } from '../../lib/sync';
+import CustomerProfileCard from '../../components/CustomerProfileCard';
+import PersonalCoupons from '../../components/PersonalCoupons';
 
 const monthStart = () => `${todayISO().slice(0, 8)}01`;
 
@@ -27,7 +29,7 @@ export default function CustomerDetailScreen() {
   const { actor, profile, upiIds } = useBusiness();
   const [toast] = useIonToast();
   const router = useIonRouter();
-  const [tab, setTab] = useState<'khata' | 'bills'>('khata');
+  const [tab, setTab] = useState<'khata' | 'bills' | 'profile'>('khata');
   const [receiving, setReceiving] = useState(false);
   const [statement, setStatement] = useState(false);
   const [from, setFrom] = useState(monthStart());
@@ -216,16 +218,21 @@ export default function CustomerDetailScreen() {
           <p className="section-note">{crates!.map((b) => t('{n} {kind} with them', { n: b.out, kind: b.kind })).join(' · ')}</p>
         </IonRouterLink>
       )}
-      <IonSegment value={tab} onIonChange={(e) => setTab(e.detail.value as 'khata' | 'bills')}>
+      <IonSegment value={tab} onIonChange={(e) => setTab(e.detail.value as 'khata' | 'bills' | 'profile')}>
         <IonSegmentButton value="khata">
           <IonLabel>{t('Khata')}</IonLabel>
         </IonSegmentButton>
         <IonSegmentButton value="bills">
           <IonLabel>{t('Invoices')}</IonLabel>
         </IonSegmentButton>
+        <IonSegmentButton value="profile">
+          <IonLabel>{t('Profile')}</IonLabel>
+        </IonSegmentButton>
       </IonSegment>
 
-      {tab === 'khata' ? (
+      {tab === 'profile' && <CustomerProfileCard c={c} extra={<PersonalCoupons c={c} />} />}
+
+      {tab === 'profile' ? null : tab === 'khata' ? (
         <IonList inset>
           {khata.rows.length === 0 && (
             <IonItem lines="none">

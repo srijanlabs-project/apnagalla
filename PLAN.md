@@ -770,12 +770,50 @@ the app side is built anyway and switches on when that arrives.
   - **Items:** Tools as a rounded button, search plus a scan button, pills with counts (All, Negative stock, Low on stock, categories). A red card says how many items are below zero, with Fix stock (opens the item's stock, or filters when several). A card per item with its letters or photo, price and a stock pill (red when below zero or low).
 - Labels are in English and Hindi; the other languages show English for the new labels until they are translated.
 
+#### R18 AI credits and ApnaGalla team roles (built 4 Dec 2026; design in docs/ai-credits-design.md)
+- **AI is charged by what it really cost.** Every AI use (bill scan, paper sale bill, product photo, message order, voice) goes through one gate on the server: AI status → staff limit → spike guard → consent → balance → the AI call → cost from its token usage → credits taken in one transaction. ₹2 of cost = 1 credit, at least ½. Failed or refused calls cost nothing.
+- **Credits belong to the owner's account**, shared by all their stores. Used in this order: this month's free credits (50 per Dukan Pro package, 10 per Dukan; they end at month end), then credits given by ApnaGalla (5 welcome credits once), then bought credits (never end).
+- **Shadow mode first.** Credits are off until Admin → AI settings → "Charge credits" is switched on. Until then every use is recorded with what it would have cost, nothing is charged, and the plan's old daily scan cap still applies.
+- **Proof per use** (ai_calls): who, role, phone, session, app version, IP, time, model, tokens, ₹ cost, credits, Anthropic request id, what it produced. The photo or text sent is kept 30 days (in the database, ai_inputs) only when that login agreed; it is deleted hourly once past 30 days.
+- **Consent** per login at its 3rd use or past 4 credits (whichever first); asked again when the price, wording version or monthly credits change. Uses before consent come only from free and given credits.
+- **Spike guard** (pauses the account and tells owners): more than 30 credits in an hour, more than 3× the 14-day usual with at least 20 today, or 10 uses in 5 minutes. An owner's "Yes, it was us" resumes it and skips that rule for the rest of the day. Staff cannot resume.
+- **In the app:** a credit line under each AI button; More → AI credits (balance, history with the kept photo, keep-input setting, staff limits for the owner). Recharge (25 / 50 / 125 or more, ₹4 + GST each) is on the web only; the Android app shows no prices. Each recharge gets a GST invoice with the store's GSTIN. More → Plan shows the owner's whole account (packages, stores covered, a message for a store past the covered number).
+- **Admin team roles:** Owner (ADMIN_PHONES), Admin, Support, Commercial, Sales, Operations, Viewer; added by phone in Admin → Team, sign in by OTP on the web, signed out after 12 hours. Every admin route checks its permission; every admin change is logged in admin_actions (Admin → Activity). Sales see only their own sellers (partner code or stores they created) with masked phone numbers.
+- **Credits added by ApnaGalla** (fault fix, goodwill, promotion, support testing ≤10 once per seller, paid offline with a GST invoice) are always logged with who and why; above a role's limit they wait for approval (Admin → Credits).
+- **To go live:** deploy (credits stay off) → set `ANTHROPIC_API_KEY` and `SCAN_MODEL` on Railway → watch Admin → Sellers and AI for a week → switch credits on → build the new APK.
+
 ### Two Android builds
 
 Play Protect in India blocks an app installed from a website if it can read notifications. So `npm.cmd run android:release` (with JAVA_HOME set to Android Studio's jbr) now makes two files:
 
 - **For the Play Store:** `app/android/app/build/outputs/bundle/playRelease/app-play-release.aab`, with UPI auto-match.
 - **For the website download (Admin → App download):** `app/android/app/build/outputs/apk/web/release/app-web-release.apk`. It leaves out the UPI notification listener; the UPI received screen hides "Allow notification access" and shops paste UPI messages instead.
+
+### R19: desktop website, customer profile, personal coupons, wishes (built 4 Dec 2026, not deployed)
+
+**Desktop layout** (website only, screens 1024 px and wider; phones and the Android app unchanged)
+- Left menu in place of the bottom tabs: logo, store switcher, New sale (key N), Sell / Stock and money / Account. Key / jumps to the page's search box.
+- Pages centred (1180 px; Home 1400 px). Invoices, estimates, customers and items show as tables. The invoice/estimate editor has two columns: items on the left, date and totals on the right.
+- Home: four figures (today, cash, month with % vs last month, profit or to collect), then cards: wishes today, payments to collect (with Remind), deliveries next 3 days, estimates waiting, GST this month (GSTR-1 by the 11th, GSTR-3B by the 20th; needs the GSTIN), expiring in 30 days, not selling 60+ days, regulars who stopped coming, monthly lists due, recent bills, 7-day chart, low stock with daily rate, to pay suppliers, top items. Optional: cheques, jobs, staff sales today, busy hours, monthly sales target.
+- **Customise Home**: tick cards, move up/down, reset; saved per login on that computer. Staff without cost access never see GST, not-selling or supplier cards; staff sales and target are owner only.
+- Not done yet: the side detail panel next to a table row (a row opens the full page instead).
+
+**Customer profile**
+- Birthday and anniversary (day + month, year optional), gender (incl. prefer not to say), language for messages, tags, shop-only notes, under-18 flag.
+- Permission for offers and wishes: WhatsApp and/or SMS, with the date and who recorded it. Under 18 or no mobile number: never messaged.
+- Customer page → Profile tab: these details, figures from their bills (bills, total, average, first/last, how often they come, what they buy most) and their personal coupons.
+
+**Coupons (launch scope agreed with the owner)**
+- Two kinds only: generic (one time or many times, chosen when made) and personal. Group coupons come in the next version.
+- Personal: made from the customer's page (owner only), one customer with a mobile number, always one use, random code like ANITA-7KQ2, works only on that customer's bill (changing the customer takes it off). Sent with one tap on WhatsApp when the customer agreed.
+- Online: the server checks the coupon and holds it for that bill for 10 minutes (`POST /coupons/hold`, `/coupons/release`, table `coupon_holds`, migration 0015). A saved bill counts as the use; a cancelled bill frees it. One coupon per bill. The bill records who applied it.
+- Offline, or no answer in 3 seconds: the coupon is taken and marked "not checked"; the owner's device asks the server again once online and marks the bill if the coupon was used elsewhere (nothing is undone).
+- When the customer is chosen at billing, their unused personal coupons show as a one-tap chip.
+
+**Birthday and anniversary wishes** (More → Birthday and anniversary wishes)
+- Seller chooses how they go: **One tap** (a list on Home each morning; Send opens WhatsApp with the message ready) or **Automatic** (shown as "coming soon": needs WhatsApp Business API or DLT SMS).
+- Own birthday and anniversary messages with {name} and {store}; optional gift coupon (₹ or %, minimum bill, valid days), made as a personal coupon for each wish (owner's device).
+- Only customers who agreed, never under 18; each wish once a year.
 
 ## 11. Your action items (can run in parallel with the build)
 - [ ] Start **TRAI DLT registration** with an SMS provider (business entity, sender ID, OTP template). Takes days to weeks; until it's done, OTP runs in test mode.

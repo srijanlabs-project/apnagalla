@@ -117,6 +117,14 @@ export default function BillView(p: BillData) {
           <p className="section-note">{t('Thermal receipt preview. Printing works in the Android app. Tap to close.')}</p>
         </div>
       )}
+      {inv?.coupon && (
+        <p className={inv.couponCheck === 'problem' ? 'private-notes text-danger' : 'private-notes'}>
+          <strong>{t('Coupon {code}', { code: inv.coupon })}</strong>
+          {inv.couponBy ? ` · ${t('applied by {name}', { name: inv.couponBy })}` : ''}
+          {inv.couponCheck === 'offline' ? ` · ${t('not checked yet (made offline)')}` : ''}
+          {inv.couponCheck === 'problem' ? ` · ${inv.couponProblem ?? t('used on another bill too')}` : ''}
+        </p>
+      )}
       {doc.privateNotes && (
         <p className="private-notes">
           <strong>{t('Notes for us')}:</strong> {doc.privateNotes}

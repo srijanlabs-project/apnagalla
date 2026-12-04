@@ -15,7 +15,10 @@ import { t } from '../../lib/i18n';
 import { flattenCategories, useCategories, withDescendants } from '../../lib/categories';
 import { isLow, qtyText, stockLevels, tracksStock } from '../../lib/stock';
 
+import { useDesktop } from '../../lib/desktop';
+
 export default function ItemsScreen() {
+  const desk = useDesktop();
   const router = useIonRouter();
   const { actor, isOwner, profile } = useBusiness();
   // Items whose sizes / colours went missing from the list (an older bug) are put back.
@@ -169,6 +172,43 @@ export default function ItemsScreen() {
               {negOnly ? t('Negative stock') : current ? current.name : t('All items')} · {filtered.length}
             </h3>
           </div>
+          {desk ? (
+            <div className="desk-table-wrap">
+              <table className="dh-table desk-table">
+                <thead>
+                  <tr>
+                    <th>{t('Item')}</th>
+                    <th>{t('Code')}</th>
+                    <th>{t('Category')}</th>
+                    <th className="r">{t('Price')}</th>
+                    <th className="r">{t('Tax')}</th>
+                    <th className="r">{t('Stock')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((i) => {
+                    const qty = i.hasVariants ? (items ?? []).filter((v) => v.variantOf === i.id).reduce((a, v) => a + (stock?.get(v.id) ?? 0), 0) : stock?.get(i.id) ?? 0;
+                    const bad = qty < 0 || isLow(i, qty);
+                    return (
+                      <tr key={i.id} className="dh-row" onClick={() => router.push(`/tabs/items/${i.id}`)}>
+                        <td>
+                          <b>{i.name}</b>
+                          {i.hasVariants && <span className="dh-sub"> · {t('{count} variants', { count: (items ?? []).filter((v) => v.variantOf === i.id).length })}</span>}
+                        </td>
+                        <td>{i.code ?? ''}</td>
+                        <td>{i.categoryId ? paths.get(i.categoryId) ?? '' : ''}</td>
+                        <td className="r">
+                          {rupees(i.rate)} <span className="dh-sub">/ {i.unit}</span>
+                        </td>
+                        <td className="r">{i.taxPct}%</td>
+                        <td className={bad ? 'r text-danger' : 'r'}>{tracksStock(i) || i.hasVariants ? `${qtyText(qty)} ${i.unit}` : '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
           <IonList className="card-list">
             {filtered.map((i) => {
               const qty = stock?.get(i.id) ?? 0;
@@ -200,6 +240,7 @@ export default function ItemsScreen() {
               );
             })}
           </IonList>
+          )}
         </>
       )}
       <BarcodeScanner

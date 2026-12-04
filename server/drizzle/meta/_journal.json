@@ -99,6 +99,20 @@
       "when": 1796100000000,
       "tag": "0013_notices_downloads",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796200000000,
+      "tag": "0014_ai_credits_team",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796300000000,
+      "tag": "0015_coupon_holds",
+      "breakpoints": true
     }
   ]
 }

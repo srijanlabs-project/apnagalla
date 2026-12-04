@@ -5,6 +5,8 @@ import { extraOn } from '../../lib/shopExtras';
 import { useIonActionSheet, useIonToast } from '@ionic/react';
 import { useEffect, useState } from 'react';
 import { NetworkError, api } from '../../lib/api';
+import { runAi } from '../../lib/aiCredits';
+import AiLine from '../../components/AiLine';
 import { fileToResizedDataUrl } from '../../lib/format';
 import { draftFromPaperBill } from '../../lib/paperBill';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -24,6 +26,7 @@ import { DOC_BASE } from './DocEditorScreen';
 import { usePhotoSource } from '../../components/PhotoSource';
 import { presetPeriod, type Preset } from '../reports/ReportsScreen';
 import CustomerPicker from './CustomerPicker';
+import { useDesktop } from '../../lib/desktop';
 
 const INVOICE_FILTERS = ['All', 'Unpaid', 'Overdue', 'Paid', 'Draft'] as const;
 const ESTIMATE_FILTERS = ['All', 'Open', 'Accepted', 'Converted', 'Declined', 'Draft'] as const;
@@ -45,6 +48,7 @@ const DATE_LABEL: Record<DatePick, () => string> = {
 
 export default function DocListScreen({ kind }: { kind: DocKind }) {
   const { actor, ledger, settings, profile } = useBusiness();
+  const desk = useDesktop();
   const [showFilters, setShowFilters] = useState(false);
   const router = useIonRouter();
   const [toast] = useIonToast();
@@ -59,8 +63,9 @@ export default function DocListScreen({ kind }: { kind: DocKind }) {
     setReading(true);
     try {
       const photo = await fileToResizedDataUrl(file, 1600, true);
-      const { bill } = await api.scanBill(actor.businessId, photo.split(',')[1]!, 'image/jpeg', 'sale');
-      const draft = await draftFromPaperBill(actor, bill, photo);
+      const r = await runAi(actor.businessId, () => api.scanBill(actor.businessId, photo.split(',')[1]!, 'image/jpeg', 'sale'));
+      if (!r) return;
+      const draft = await draftFromPaperBill(actor, r.bill, photo);
       void toast({ message: t('Bill read. Check every line before saving.'), duration: 3000, position: 'top', color: 'warning' });
       router.push(`/tabs/invoices/${draft.id}/edit`);
     } catch (e) {
@@ -302,6 +307,65 @@ export default function DocListScreen({ kind }: { kind: DocKind }) {
                 : t('For a return or a price cut, open the invoice and choose More actions → Credit note.')
           }
         />
+      ) : desk ? (
+        <div className="desk-table-wrap">
+          <table className="dh-table desk-table">
+            <thead>
+              <tr>
+                <th>{t('No.')}</th>
+                <th>{t('Date')}</th>
+                <th>{t('Customer')}</th>
+                <th className="r">{t('Amount')}</th>
+                {kind === 'invoice' && <th className="r">{t('Pending')}</th>}
+                {kind === 'invoice' && <th>{t('Due')}</th>}
+                <th>{t('Status')}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((d) => {
+                const m = kind === 'invoice' ? moneyOf(d as Invoice, ledger) : null;
+                const pending = m?.pending ?? 0;
+                const inv = d as Invoice;
+                const late = kind === 'invoice' && m && isLate(inv, pending) ? daysBetween(inv.dueDate!, todayISO()) : 0;
+                return (
+                  <tr key={d.id} className="dh-row" onClick={() => router.push(`${base}/${d.id}`)}>
+                    <td>{d.number || t('Draft')}</td>
+                    <td>{dateIN(d.date)}</td>
+                    <td>
+                      <b>{d.billTo?.name ?? t('No customer')}</b>
+                      {d.billTo?.phone && <span className="dh-sub"> · {d.billTo.phone}</span>}
+                    </td>
+                    <td className="r">{rupees(d.totals.grandTotal)}</td>
+                    {kind === 'invoice' && <td className={pending > 0 ? 'r text-danger' : 'r'}>{pending > 0 ? rupees(pending) : '—'}</td>}
+                    {kind === 'invoice' && (
+                      <td className={late > 0 ? 'text-danger' : undefined}>
+                        {inv.dueDate && pending > 0 ? (late > 0 ? t('{n} days late', { n: late }) : dateIN(inv.dueDate)) : ''}
+                      </td>
+                    )}
+                    <td>
+                      {kind === 'invoice' ? <StatusBadge invoice={inv} /> : kind === 'estimate' ? <StatusBadge estimate={d as Estimate} /> : <StatusBadge creditNote={d as CreditNote} />}
+                    </td>
+                    <td className="r">
+                      {late > 0 && inv.billTo?.phone && (
+                        <button
+                          type="button"
+                          className="dh-link"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openWhatsApp(inv.billTo?.phone, billReminderText(settings, profile.name, inv, pending));
+                          }}
+                        >
+                          {t('Send reminder')}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <>
           {byDate(shown).map(([date, rows]) => (
@@ -395,6 +459,7 @@ export default function DocListScreen({ kind }: { kind: DocKind }) {
           <IonChip onClick={() => !reading && paperInput.open()}>
             <IonLabel>{reading ? t('Reading the bill…') : t('Scan a paper bill')}</IonLabel>
           </IonChip>
+          <AiLine feature="sale_scan" />
         </div>
       )}
       {(kind === 'estimate' || (kind === 'invoice' && CAN_CREATE_INVOICES)) && (

@@ -38,14 +38,18 @@ import { t } from './i18n';
 import { secure } from './secureStore';
 import { APP_VERSION_TAG } from './version';
 import { KEYS } from './storage';
+import type { AiCallDetail, AiHistory, AiSummary, AiUse } from './aiCredits';
 
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string, message: string) {
+  /** Extra fields the server sent with the error (R18: AI balance, consent terms, pause detail). */
+  readonly data: Record<string, unknown>;
+  constructor(status: number, code: string, message: string, data: Record<string, unknown> = {}) {
     super(message);
     this.status = status;
     this.code = code;
+    this.data = data;
   }
 }
 
@@ -135,12 +139,14 @@ async function request<T>(method: string, path: string, body?: unknown, opts: { 
   const data = (await res.json().catch(() => null)) as unknown;
   if (!res.ok) {
     const err = (data ?? {}) as Partial<ApiErrorBody>;
-    throw new ApiError(res.status, err.error ?? 'error', err.message ?? t('Request failed ({status})', { status: res.status }));
+    throw new ApiError(res.status, err.error ?? 'error', err.message ?? t('Request failed ({status})', { status: res.status }), (data ?? {}) as Record<string, unknown>);
   }
   return data as T;
 }
 
 export const api = {
+  /** Any call by path (R18 admin screens keep their own list in screens/admin/adminApi.ts). */
+  raw: <T>(method: string, path: string, body?: unknown) => request<T>(method, path, body),
   requestOtp: (phone: string) =>
     request<{ resendAfterSeconds: number; expiresInSeconds: number }>('POST', '/v1/auth/otp/request', { phone }, { auth: false }),
   verifyOtp: (phone: string, code: string, client: ClientKind, deviceName?: string) =>
@@ -193,16 +199,38 @@ export const api = {
   features: () => request<{ scanBill: boolean; readOrder?: boolean; readProduct?: boolean; email?: boolean; eInvoice?: boolean }>('GET', '/v1/features'),
   registerDevice: (lang: string) => request<{ token: string }>('POST', '/v1/me/devices', { lang }),
   readProduct: (id: string, image: string, mediaType: string) =>
-    request<{ product: { name: string; brand: string; mrp: number; barcode: string; hsn: string; taxPct: number; unit: string; size: string } }>('POST', `/v1/businesses/${id}/read-product`, { image, mediaType }, { timeoutMs: 90_000 }),
-  readOrder: (id: string, text: string) => request<{ customerName: string; lines: { name: string; qty: number; unit: string }[] }>('POST', `/v1/businesses/${id}/read-order`, { text }, { timeoutMs: 60_000 }),
+    request<{ product: { name: string; brand: string; mrp: number; barcode: string; hsn: string; taxPct: number; unit: string; size: string }; ai?: AiUse }>('POST', `/v1/businesses/${id}/read-product`, { image, mediaType }, { timeoutMs: 90_000 }),
+  readOrder: (id: string, text: string, source: 'text' | 'voice' = 'text') =>
+    request<{ customerName: string; lines: { name: string; qty: number; unit: string }[]; ai?: AiUse }>('POST', `/v1/businesses/${id}/read-order`, { text, source }, { timeoutMs: 60_000 }),
+  /* R18 AI credits */
+  aiSummary: (id: string) => request<AiSummary>('GET', `/v1/businesses/${id}/ai`),
+  aiHistory: (id: string, before?: string) => request<AiHistory>('GET', `/v1/businesses/${id}/ai/history${before ? `?before=${encodeURIComponent(before)}` : ''}`),
+  aiConsent: (id: string, keepInput: boolean, version: number) => request<AiSummary>('POST', `/v1/businesses/${id}/ai/consent`, { keepInput, version }),
+  aiKeepInput: (id: string, keepInput: boolean) => request<AiSummary>('POST', `/v1/businesses/${id}/ai/keep-input`, { keepInput }),
+  aiPauseAnswer: (id: string, itWasUs: boolean) => request<AiSummary>('POST', `/v1/businesses/${id}/ai/pause-answer`, { itWasUs }),
+  aiStaffRule: (id: string, userId: string, rule: { off: boolean; dailyCredits: number | null }) => request<AiSummary>('PUT', `/v1/businesses/${id}/ai/staff/${userId}`, rule),
+  aiCall: (id: string, callId: string) => request<AiCallDetail>('GET', `/v1/businesses/${id}/ai/calls/${callId}`),
+  aiRechargeQuote: (id: string, credits: number) => request<{ credits: number; amount: number; gst: number; total: number; pricePerCreditPaise: number }>('GET', `/v1/businesses/${id}/ai/recharge-quote?credits=${credits}`),
+  aiRecharge: (id: string, credits: number) => request<{ url: string }>('POST', `/v1/businesses/${id}/ai/recharge`, { credits }, { timeoutMs: 30_000 }),
   eInvoice: (id: string, gstin: string, payload: unknown) => request<{ irn: string; ackNo: string; ackDate: string; signedQr: string }>('POST', `/v1/businesses/${id}/einvoice`, { gstin, payload }, { timeoutMs: 40_000 }),
   ewayBill: (id: string, gstin: string, bill: unknown) => request<{ ewbNo: string; ewbDate: string; validUpto: string }>('POST', `/v1/businesses/${id}/ewaybill`, { gstin, bill }, { timeoutMs: 40_000 }),
   eInvoiceCancel: (id: string, body: { gstin: string; irn: string; reason: '1' | '2' | '3' | '4'; remark: string }) => request<{ cancelled: boolean }>('POST', `/v1/businesses/${id}/einvoice/cancel`, body, { timeoutMs: 40_000 }),
   emailDoc: (id: string, body: { to: string; subject: string; body: string; fileName: string; pdfBase64: string }) => request<{ sent: boolean }>('POST', `/v1/businesses/${id}/email-doc`, body, { timeoutMs: 40_000 }),
+  couponHold: (id: string, body: { code: string; invoiceId: string; customerId?: string | null; today?: string }, timeoutMs = 3000) =>
+    request<{ ok: boolean; problem?: 'not_found' | 'not_running' | 'used_up' | 'other_customer' | 'needs_customer'; customerName?: string; maxUses: number | null; uses: number }>('POST', `/v1/businesses/${id}/coupons/hold`, body, { timeoutMs }),
+  couponRelease: (id: string, code: string, invoiceId: string) => request<{ ok: boolean }>('POST', `/v1/businesses/${id}/coupons/release`, { code, invoiceId }),
   voucher: (id: string, code: string) =>
     request<{ voucher: { code: string; amount: number; left: number; uses: number; singleUse: boolean; validTill: string | null } | null }>('GET', `/v1/businesses/${id}/vouchers/${encodeURIComponent(code.trim().toUpperCase())}`),
   activity: (id: string, before?: string) => request<{ rows: ActivityRow[] }>('GET', `/v1/businesses/${id}/activity${before ? `?before=${encodeURIComponent(before)}` : ''}`),
   storeSlugFree: (id: string, slug: string) => request<{ free: boolean }>('GET', `/v1/businesses/${id}/store-slug/${encodeURIComponent(slug)}`),
+  billingAccount: (id: string) =>
+    request<{
+      packages: { businessId: string; store: string; planId: string; planName: string; until: string; covers: number }[];
+      stores: { businessId: string; name: string; planName: string; state: string; until: string | null; coveredBy: string | null; covered: boolean }[];
+      storesCovered: number;
+      storesUsed: number;
+      uncovered: string[];
+    } | null>('GET', `/v1/businesses/${id}/billing/account`),
   billing: (id: string) => request<{ status: BillingStatusDto; plans: PlanDto[] }>('GET', `/v1/businesses/${id}/billing`),
   billingQuote: (id: string, body: { planId: string; period: string; code?: string | null }) =>
     request<{ amount: number; gst: number; total: number; code: string | null; extraDays: number; note: string | null; credit?: number }>('POST', `/v1/businesses/${id}/billing/quote`, body),
@@ -224,7 +252,7 @@ export const api = {
   adminBillingOverview: () =>
     request<{ ending: { businessId: string; name: string; planId: string; until: string }[]; heavy: { businessId: string; name: string; bills: number }[] }>('GET', '/v1/admin/billing/overview'),
   scanBill: (id: string, image: string, mediaType: 'image/jpeg', kind: 'purchase' | 'sale' = 'purchase') =>
-    request<{ bill: ScannedBillDto }>('POST', `/v1/businesses/${id}/scan-bill`, { image, mediaType, kind }, { timeoutMs: 120_000 }),
+    request<{ bill: ScannedBillDto; ai?: AiUse }>('POST', `/v1/businesses/${id}/scan-bill`, { image, mediaType, kind }, { timeoutMs: 120_000 }),
   exportSettings: (id: string) => request<ExportSettingsDto>('GET', `/v1/businesses/${id}/exports`),
   saveExportSettings: (id: string, body: { enabled: boolean; email: string | null; hour: number }) => request<ExportSettingsDto>('PUT', `/v1/businesses/${id}/exports`, body),
   connectExport: (id: string, provider: 'google' | 'onedrive' | 'dropbox') => request<{ url: string }>('POST', `/v1/businesses/${id}/exports/connect/${provider}`),

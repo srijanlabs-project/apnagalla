@@ -13,6 +13,7 @@ import { buildLedger, type Ledger } from './ledger';
 import { convertLegacyPayments, ensureBusinessRecords, withDefaults, type Actor } from './repo';
 import { useSession } from './session';
 import { useSyncTriggers } from './useSync';
+import { recheckOfflineCoupons } from './coupons';
 
 /** What this person may do here (the owner: everything). */
 export interface Perms {
@@ -145,6 +146,14 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     const timer = setTimeout(() => void scheduleShopAlerts(actor, { canSeeMoney, canSeePurchases, storeName }), 4000);
     return () => clearTimeout(timer);
   }, [actor, shopKey, canSeeMoney, canSeePurchases, storeName]);
+
+  // R19: coupons taken offline are checked again with the server (the owner's device edits the saved bill).
+  const ownerActor = value?.isOwner ? value.actor : null;
+  useEffect(() => {
+    if (!ownerActor || shopKey === undefined || !navigator.onLine) return;
+    const timer = setTimeout(() => void recheckOfflineCoupons(ownerActor).catch(() => undefined), 8000);
+    return () => clearTimeout(timer);
+  }, [ownerActor, shopKey]);
 
   // Shared product list: download the store's sections (then changes only, every few hours).
   const sectionsKey = value?.settings.catalogSections?.join(',') ?? '';

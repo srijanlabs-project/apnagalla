@@ -32,11 +32,11 @@ function describeKind(o: Offer, itemName: (id: string) => string, catName: (id: 
 }
 
 /** Returns the lines with offer discounts set (or cleared where an offer no longer applies). */
-export function applyOffers(lines: DocLine[], offers: Offer[], items: Map<string, Item>, cats: Category[], date = todayISO(), coupon?: string | null, noTax = false): DocLine[] {
+export function applyOffers(lines: DocLine[], offers: Offer[], items: Map<string, Item>, cats: Category[], date = todayISO(), coupon?: string | null, noTax = false, customerId?: string | null): DocLine[] {
   const code = coupon?.trim().toUpperCase() || null;
   // Coupons apply only with their code; the bill's value (before discounts) decides "minimum bill".
   const billValue = lines.reduce((a, l) => a + gross(l), 0);
-  const running = offers.filter((o) => offerRuns(o, date) && (!o.code || o.code.toUpperCase() === code) && (!o.minBill || billValue >= o.minBill));
+  const running = offers.filter((o) => offerRuns(o, date) && (!o.code || o.code.toUpperCase() === code) && (!o.customerId || o.customerId === customerId) && (!o.minBill || billValue >= o.minBill));
   // Start from the lines without any earlier offer discount; hand discounts and "off" stay.
   const out = lines.map((l) => (l.offer && l.offer !== OFF ? { ...l, offer: null, discount: null } : l));
   const free = (l: DocLine) => !l.offer && !(l.discount && l.discount.value > 0) && !!l.itemId && !l.dims;
@@ -115,21 +115,27 @@ export function applyOffers(lines: DocLine[], offers: Offer[], items: Map<string
 export const sameOffers = (a: DocLine[], b: DocLine[]) =>
   a.length === b.length && a.every((l, i) => (l.offer ?? null) === (b[i]!.offer ?? null) && JSON.stringify(l.discount ?? null) === JSON.stringify(b[i]!.discount ?? null));
 
-/** Is this coupon code usable on a bill now? (exists, running, uses left) */
-export async function checkCoupon(businessId: string, raw: string, date = todayISO(), exceptInvoiceId?: string): Promise<{ ok: true; offer: Offer } | { ok: false; reason: string }> {
+/** Is this coupon code usable on a bill now? (exists, running, uses left; a personal one only on its customer's bill) */
+export async function checkCoupon(businessId: string, raw: string, date = todayISO(), exceptInvoiceId?: string, customerId?: string | null): Promise<{ ok: true; offer: Offer } | { ok: false; reason: string }> {
   const code = raw.trim().toUpperCase();
   if (!code) return { ok: false, reason: t('Type a coupon code') };
   const { db } = await import('./db');
   const offer = (await db.offers.where('businessId').equals(businessId).toArray()).find((o) => !o.deleted && o.code?.toUpperCase() === code);
   if (!offer) return { ok: false, reason: t('No such coupon') };
+  if (offer.customerId) {
+    const owner = await db.customers.get(offer.customerId);
+    if (!customerId) return { ok: false, reason: t('This coupon is for {name} only. Choose the customer first.', { name: owner?.name ?? '' }) };
+    if (customerId !== offer.customerId) return { ok: false, reason: t('This coupon is for {name} only.', { name: owner?.name ?? '' }) };
+  }
   if (!offerRuns(offer, date)) return { ok: false, reason: t('This coupon is not on now') };
-  if (offer.maxUses) {
+  const limit = offer.customerId ? 1 : offer.maxUses;
+  if (limit) {
     const used = await db.invoices
       .where('businessId')
       .equals(businessId)
       .filter((i) => !i.deleted && i.status === 'saved' && i.id !== exceptInvoiceId && i.coupon?.toUpperCase() === code)
       .count();
-    if (used >= offer.maxUses) return { ok: false, reason: t('This coupon has been used up') };
+    if (used >= limit) return { ok: false, reason: offer.customerId ? t('This coupon was already used') : t('This coupon has been used up') };
   }
   return { ok: true, offer };
 }

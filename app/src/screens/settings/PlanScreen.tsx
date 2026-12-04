@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { TextField } from '../../components/Fields';
 import PageShell from '../../components/PageShell';
+import AccountPlan from '../../components/AccountPlan';
 import { ApiError, NetworkError, api } from '../../lib/api';
 import { useBusiness } from '../../lib/business';
 import { shareTable, type ExportTable } from '../../lib/exportTable';
@@ -28,9 +29,9 @@ function invoiceTable(inv: PlatformInvoiceDto, planName: string): ExportTable {
   return {
     title: t('Tax invoice {number}', { number: inv.invoiceNo }),
     subtitle: [`${inv.seller.name}${inv.seller.gstin ? ` · GSTIN ${inv.seller.gstin}` : ''}`, inv.seller.address, t('Date: {date}', { date: dateIN(inv.date) })].filter(Boolean),
-    party: { heading: t('Billed to'), lines: [inv.buyer.name, inv.buyer.place].filter(Boolean) },
+    party: { heading: t('Billed to'), lines: [inv.buyer.name, inv.buyer.place, inv.buyer.gstin ? `GSTIN ${inv.buyer.gstin}` : ''].filter(Boolean) },
     columns: [{ label: t('Description') }, { label: 'SAC', width: 'auto' }, { label: t('Amount'), kind: 'money' }],
-    rows: [[`ApnaGalla ${planName} — ${periodText(inv.period)}`, inv.seller.sac, inv.amount]],
+    rows: [[inv.planId === 'credits' ? t('ApnaGalla AI credits — {n} credits', { n: inv.period }) : `ApnaGalla ${planName} — ${periodText(inv.period)}`, inv.seller.sac, inv.amount]],
     foot: [
       [`GST ${inv.gstPct}%`, '', inv.gst],
       [t('Total'), '', inv.total],
@@ -142,6 +143,7 @@ export default function PlanScreen() {
           {!status.enforced && <p className="section-note">{t('Limits are not applied yet.')}</p>}
         </IonCardContent>
       </IonCard>
+      <AccountPlan />
 
       {isOwner && paid.length > 0 && (
         <>
@@ -235,7 +237,7 @@ export default function PlanScreen() {
               <IonLabel>
                 <h3>{inv.invoiceNo}</h3>
                 <p>
-                  {dateIN(inv.date)} · {nameOf(inv.planId)} · {periodText(inv.period)}
+                  {dateIN(inv.date)} · {inv.planId === 'credits' ? t('AI credits: {n}', { n: inv.period }) : `${nameOf(inv.planId)} · ${periodText(inv.period)}`}
                 </p>
               </IonLabel>
               <IonNote slot="end">{rupees(inv.total)}</IonNote>

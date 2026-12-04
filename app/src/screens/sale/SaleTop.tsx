@@ -5,7 +5,8 @@ import { t } from '../../lib/i18n';
 import { WALK_IN } from '../docs/CustomerPicker';
 import CreditLimitNote from '../../components/CreditLimitNote';
 import { extraOn } from '../../lib/shopExtras';
-import CouponField from '../../components/CouponField';
+import CouponField, { PersonalCouponHint } from '../../components/CouponField';
+import { applyCoupon } from '../../lib/coupons';
 import { loyaltyOf } from '../../lib/loyalty';
 import type { SaleCtx } from './saleTypes';
 
@@ -75,7 +76,17 @@ export default function SaleTop({ c }: { c: SaleCtx }) {
                 <IonLabel>+ {t('Discount / coupon')}</IonLabel>
               </IonChip>
             )}
-            {bill.lines.length > 0 && (couponOpen || !!bill.coupon) && <CouponField businessId={actor.businessId} value={bill.coupon} date={bill.date} invoiceId={bill.id} onChange={(coupon) => patch({ coupon })} />}
+            {bill.lines.length > 0 && !couponOpen && !bill.coupon && !walkIn && (
+              <PersonalCouponHint businessId={actor.businessId} customerId={bill.billTo?.customerId} date={bill.date} onPick={(code) =>
+                  void applyCoupon({ businessId: actor.businessId, code, invoiceId: bill.id, customerId: bill.billTo?.customerId, date: bill.date }).then((r) =>
+                    r.ok ? patch({ coupon: r.code, couponCheck: r.check, couponBy: actor.userName, couponProblem: null }) : setCouponOpen(true),
+                  )
+                }
+              />
+            )}
+            {bill.lines.length > 0 && (couponOpen || !!bill.coupon) && (
+              <CouponField businessId={actor.businessId} value={bill.coupon} check={bill.couponCheck} date={bill.date} invoiceId={bill.id} customerId={walkIn ? null : bill.billTo?.customerId} userName={actor.userName} onChange={(p) => patch(p)} />
+            )}
           </div>
 
     </>

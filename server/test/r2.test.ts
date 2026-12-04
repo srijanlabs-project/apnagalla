@@ -32,15 +32,17 @@ const BILL: ScannedBill = {
   lines: [{ name: 'Rice 25kg', hsn: '1006', qty: 4, unit: 'bag', rate: 1200, taxPct: 5, mrp: 0 }],
   total: 5040,
 };
+/** About ₹2.73 at Sonnet prices (9,000 in, 1,300 out → 1½ credits once charged). */
+const FAKE_META = { usage: [{ model: 'claude-sonnet-5-5', input: 9000, output: 1300, cacheRead: 0, cacheWrite: 0 }], requestId: 'req_fake' };
 const scans: string[] = [];
 const fakeScanner: BillScanner = {
   name: 'fake',
   async scan(img) {
     scans.push(img.mediaType);
-    return BILL;
+    return { data: BILL, meta: FAKE_META };
   },
   async readOrder(text) {
-    return { customerName: '', lines: text.includes('aloo') ? [{ name: 'Potato', qty: 2, unit: 'kg' }] : [] };
+    return { data: { customerName: '', lines: text.includes('aloo') ? [{ name: 'Potato', qty: 2, unit: 'kg' }] : [] }, meta: FAKE_META };
   },
 };
 
@@ -224,6 +226,6 @@ describe('R11 order from a message', () => {
     expect((await app.inject({ method: 'GET', url: '/v1/features', headers: oH })).json()).toMatchObject({ readOrder: true });
     const r = await app.inject({ method: 'POST', url: `/v1/businesses/${biz.id}/read-order`, headers: oH, payload: { text: '2 kg aloo bhej do' } });
     expect(r.statusCode).toBe(200);
-    expect(r.json()).toEqual({ customerName: '', lines: [{ name: 'Potato', qty: 2, unit: 'kg' }] });
+    expect(r.json()).toMatchObject({ customerName: '', lines: [{ name: 'Potato', qty: 2, unit: 'kg' }] });
   });
 });

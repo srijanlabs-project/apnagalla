@@ -148,7 +148,7 @@ export default function DocEditorScreen({ kind }: { kind: DocKind }) {
       });
     },
   });
-  useOffers(actor.businessId, doc?.lines, doc?.date, kind !== 'credit' && doc?.status === 'draft', (lines) => setDoc((cur) => (cur ? { ...cur, lines } : cur)), doc?.coupon, doc?.taxMode === 'none');
+  useOffers(actor.businessId, doc?.lines, doc?.date, kind !== 'credit' && doc?.status === 'draft', (lines) => setDoc((cur) => (cur ? { ...cur, lines } : cur)), doc?.coupon, doc?.taxMode === 'none', doc?.billTo?.customerId);
   const level = useLiveQuery(async () => (docCustomerId ? ((await db.customers.get(docCustomerId))?.priceLevel ?? 'retail') : 'retail'), [docCustomerId]) ?? 'retail';
   const custom = useLiveQuery(async () => (docCustomerId ? (await db.customers.get(docCustomerId))?.itemPrices : undefined), [docCustomerId]);
 
@@ -298,12 +298,21 @@ export default function DocEditorScreen({ kind }: { kind: DocKind }) {
           </p>
         )}
 
-        <PartySection c={c} />
-        <LinesSection c={c} />
-        <AdjustSection c={c} />
-        <HeaderSection c={c} />
-        <TotalsSection c={c} />
-        <ExtrasSection c={c} />
+        {/* On the desktop website: items on the left, date and totals in a column on the right. */}
+        <div className="doc-cols">
+          <div className="doc-a">
+            <PartySection c={c} />
+            <LinesSection c={c} />
+            <AdjustSection c={c} />
+          </div>
+          <div className="doc-b">
+            <HeaderSection c={c} />
+            <TotalsSection c={c} />
+          </div>
+          <div className="doc-c">
+            <ExtrasSection c={c} />
+          </div>
+        </div>
       </IonContent>
 
       {!locked && (

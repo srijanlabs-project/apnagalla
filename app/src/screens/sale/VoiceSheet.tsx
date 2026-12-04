@@ -2,6 +2,7 @@ import { IonButton, IonContent, IonIcon, IonModal, IonSegment, IonSegmentButton,
 import { micOutline, stopCircleOutline } from 'ionicons/icons';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api';
+import { runAi } from '../../lib/aiCredits';
 import type { Item } from '../../lib/db';
 import { t } from '../../lib/i18n';
 import { matchOrderLines } from '../../lib/messageOrder';
@@ -50,7 +51,11 @@ export default function VoiceSheet({ isOpen, onClose, businessId, items, onAdd }
     try {
       // Online with the AI on: it understands longer, mixed speech better.
       const f = await api.features();
-      if (f.readOrder) lines = (await api.readOrder(businessId, text)).lines;
+      if (f.readOrder) {
+        const r = await runAi(businessId, () => api.readOrder(businessId, text, 'voice'));
+        // Not now / paused / used up: the simple reader's lines stay.
+        if (r) lines = r.lines;
+      }
     } catch {
       /* offline: the simple reader above */
     }

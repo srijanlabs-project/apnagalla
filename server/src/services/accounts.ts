@@ -10,10 +10,13 @@ export class AccountService {
   constructor(
     private readonly db: DB,
     private readonly adminPhones: ReadonlySet<string> = new Set(),
+    /** R18: an active ApnaGalla team member (roles in Admin → Team). */
+    private readonly isTeam: (userId: string) => Promise<boolean> = async () => false,
   ) {}
 
   /** ApnaGalla admin (by phone number, from ADMIN_PHONES)? */
   async isAdmin(userId: string): Promise<boolean> {
+    if (await this.isTeam(userId)) return true;
     if (!this.adminPhones.size) return false;
     const [u] = await this.db.select({ phone: users.phone }).from(users).where(eq(users.id, userId)).limit(1);
     return !!u && this.adminPhones.has(u.phone);
@@ -60,7 +63,7 @@ export class AccountService {
       user: { id: user.id, phone: user.phone, name: user.name },
       memberships: ms.map(({ deactivatedAt, suspendedAt, permissions, ...m }) => ({ ...m, active: !deactivatedAt, suspended: !!suspendedAt, permissions: (permissions as StaffPermissions | null) ?? null })),
       invites: pending,
-      ...(this.adminPhones.has(user.phone) ? { isAdmin: true } : {}),
+      ...(this.adminPhones.has(user.phone) || (await this.isTeam(userId)) ? { isAdmin: true } : {}),
     };
   }
 

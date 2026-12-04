@@ -29,7 +29,7 @@ export default function AdjustSection({ c }: { c: EditorCtx }) {
           open={!!(doc.overallDiscount?.value || doc.targetTotal != null || doc.coupon || doc.charges.length)}
         >
         <FormSection title={noTax ? t('Discount on total') : t('Discount on total (before tax)')}>
-          {kind !== 'credit' && !locked && <CouponField businessId={actor.businessId} value={doc.coupon} date={doc.date} invoiceId={doc.id} onChange={(coupon) => patch({ coupon })} />}
+          {kind !== 'credit' && !locked && <CouponField businessId={actor.businessId} value={doc.coupon} check={doc.couponCheck} date={doc.date} invoiceId={doc.id} customerId={doc.billTo?.customerId} userName={actor.userName} onChange={(p) => patch(p)} />}
           {doc.targetTotal != null ? (
             <div className="target-chip">
               <span>

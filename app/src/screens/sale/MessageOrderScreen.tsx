@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { FormSection, TextArea } from '../../components/Fields';
 import PageShell from '../../components/PageShell';
 import { api, NetworkError } from '../../lib/api';
+import { runAi } from '../../lib/aiCredits';
+import AiLine from '../../components/AiLine';
 import { useBusiness } from '../../lib/business';
 import { db, type DocLine } from '../../lib/db';
 import { t } from '../../lib/i18n';
@@ -25,7 +27,8 @@ export default function MessageOrderScreen() {
   async function read() {
     setBusy(true);
     try {
-      const r = await api.readOrder(actor.businessId, text);
+      const r = await runAi(actor.businessId, () => api.readOrder(actor.businessId, text));
+      if (!r) return;
       const items = await db.items.where('businessId').equals(actor.businessId).filter((i) => !i.deleted && !i.hasVariants).toArray();
       const matched = matchOrderLines(r.lines, items);
       const lines: DocLine[] = matched.map((m) => (m.item ? { ...lineFromItem(m.item), qty: m.qty } : { id: newId(), name: m.name, qty: m.qty, unit: m.unit || 'pcs', rate: 0, rateIncludesTax: true, taxPct: 0 }));
@@ -64,6 +67,7 @@ export default function MessageOrderScreen() {
       <IonButton expand="block" disabled={busy || text.trim().length < 2 || on === false} onClick={() => void read()}>
         {busy ? <IonSpinner name="dots" /> : t('Read the order')}
       </IonButton>
+      <AiLine feature="order" />
     </PageShell>
   );
 }
