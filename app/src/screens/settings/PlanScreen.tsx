@@ -13,6 +13,8 @@ import { dateIN, rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { keepPlan, planNow } from '../../lib/plan';
 import { usePlanUsage } from '../../lib/usePlan';
+import { payOnline } from '../../lib/razorpay';
+import { useSession } from '../../lib/session';
 
 export const STATE_TEXT: Record<BillingStatusDto['state'], () => string> = {
   trial: () => t('Free trial'),
@@ -54,6 +56,7 @@ function planLines(p: PlanDto): string[] {
 /** The store's ApnaGalla plan: status and use, Dukan and Dukan Pro for 6, 12 or 36 months, pay, referral code, invoices. */
 export default function PlanScreen() {
   const { actor, isOwner, profile } = useBusiness();
+  const { me } = useSession();
   const [toast] = useIonToast();
   const [data, setData] = useState<{ status: BillingStatusDto; plans: PlanDto[] } | null>(null);
   const [invoices, setInvoices] = useState<PlatformInvoiceDto[]>([]);
@@ -102,8 +105,16 @@ export default function PlanScreen() {
     if (status.canPay) {
       setBusy(`p:${plan.id}`);
       try {
-        const { url } = await api.billingPay(actor.businessId, { planId: plan.id, period, code: code.trim() || null });
-        window.open(url, '_blank');
+        const done = await payOnline(
+          actor.businessId,
+          (how) => api.billingPay(actor.businessId, { planId: plan.id, period, code: code.trim() || null, how }),
+          { name: me?.user.name, contact: me?.user.phone },
+          (why) => void toast({ message: why || t('The payment did not go through. Try again or pick another way to pay.'), duration: 3000, position: 'top', color: 'warning' }),
+        );
+        if (done === 'paid') {
+          void toast({ message: t('Payment received. Your plan is updated.'), duration: 3000, position: 'top', color: 'success' });
+          load();
+        }
       } catch (e) {
         say(e);
       } finally {

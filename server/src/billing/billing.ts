@@ -15,6 +15,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm
 import type { DB } from '../db/client';
 import { businesses, coupons, memberships, plans, platformPayments, subscriptions, syncRecords } from '../db/schema';
 import { badRequest } from '../errors';
+import type { PayHow, PayStart } from '@invoice/shared';
 import { audit } from '../services/audit';
 
 /**
@@ -425,24 +426,28 @@ export class BillingService {
     return { ...g, code: used, extraDays, note: notes.join(' · ') || null, credit };
   }
 
-  /** A Razorpay payment link for the plan; the webhook extends the plan when it is paid. */
-  async createPaymentLink(businessId: string, userId: string, planId: string, period: string, code?: string | null): Promise<{ url: string }> {
+  /**
+   * Pay for a plan. how = 'link': a Razorpay payment link (opens in a new tab; the webhook extends
+   * the plan). how = 'checkout': a Razorpay order for Standard Checkout (the popup on our page); the
+   * page sends back the signed result to verifyCheckout, and the order.paid webhook is the backup.
+   */
+  async createPaymentLink(businessId: string, userId: string, planId: string, period: string, code?: string | null, how: PayHow = 'link'): Promise<PayStart> {
     if (!this.env.RAZORPAY_KEY_ID || !this.env.RAZORPAY_KEY_SECRET) throw badRequest('billing_off', 'Online payment is not set up yet. Please contact ApnaGalla.');
     const q = await this.quote(businessId, planId, period, code);
     const [biz] = await this.db.select({ name: businesses.name }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
     const [payment] = await this.db.insert(platformPayments).values({ businessId, planId, period, amount: q.amount, gst: q.gst, total: q.total, code: q.code }).returning({ id: platformPayments.id });
-    return this.razorpayLink(payment!.id, q.total, `ApnaGalla ${planId} (${periodLabel(period)}) — ${biz?.name ?? ''}`, { businessId, planId, period, userId });
+    return this.startPayment(how, payment!.id, q.total, `ApnaGalla ${planId} (${periodLabel(period)}) — ${biz?.name ?? ''}`, { businessId, planId, period, userId });
   }
 
   /** R18: a Razorpay link for AI credits (web only; the price is worked out by the AI credit service). */
-  async createCreditLink(businessId: string, userId: string, q: { credits: number; amount: number; gst: number; total: number }): Promise<{ url: string }> {
+  async createCreditLink(businessId: string, userId: string, q: { credits: number; amount: number; gst: number; total: number }, how: PayHow = 'link'): Promise<PayStart> {
     if (!this.env.RAZORPAY_KEY_ID || !this.env.RAZORPAY_KEY_SECRET) throw badRequest('billing_off', 'Online payment is not set up yet. Please contact ApnaGalla.');
     const [biz] = await this.db.select({ name: businesses.name }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
     const [payment] = await this.db
       .insert(platformPayments)
       .values({ businessId, planId: 'credits', period: String(q.credits), amount: q.amount, gst: q.gst, total: q.total })
       .returning({ id: platformPayments.id });
-    return this.razorpayLink(payment!.id, q.total, `ApnaGalla AI credits (${q.credits}) — ${biz?.name ?? ''}`, { businessId, planId: 'credits', period: String(q.credits), userId });
+    return this.startPayment(how, payment!.id, q.total, `ApnaGalla AI credits (${q.credits}) — ${biz?.name ?? ''}`, { businessId, planId: 'credits', period: String(q.credits), userId });
   }
 
   /** Admin: credits paid outside the app (cash, bank, UPI). Paid at once, with a GST invoice. */
@@ -452,10 +457,50 @@ export class BillingService {
     await this.markPaid(linkId);
   }
 
-  private async razorpayLink(paymentId: string, total: number, description: string, notes: Record<string, string>): Promise<{ url: string }> {
+  private startPayment(how: PayHow, paymentId: string, total: number, description: string, notes: Record<string, string>): Promise<PayStart> {
+    return how === 'checkout' ? this.razorpayOrder(paymentId, total, description, notes) : this.razorpayLink(paymentId, total, description, notes);
+  }
+
+  private razorpayAuth(): string {
+    return `Basic ${Buffer.from(`${this.env.RAZORPAY_KEY_ID}:${this.env.RAZORPAY_KEY_SECRET}`).toString('base64')}`;
+  }
+
+  /** Standard Checkout: every payment needs a Razorpay order first (payments without one are refunded). */
+  private async razorpayOrder(paymentId: string, total: number, description: string, notes: Record<string, string>): Promise<PayStart> {
+    const r = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: { authorization: this.razorpayAuth(), 'content-type': 'application/json' },
+      // receipt: our payment id (36 characters; Razorpay allows 40).
+      body: JSON.stringify({ amount: total, currency: 'INR', receipt: paymentId, notes: { ...notes, paymentId } }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!r.ok) throw badRequest('billing', `Payment could not be started (${r.status})`);
+    const order = (await r.json()) as { id: string; amount: number; currency: string };
+    // The order id takes the place of the link id, so markPaid finds the payment either way.
+    await this.db.update(platformPayments).set({ linkId: order.id }).where(eq(platformPayments.id, paymentId));
+    return { checkout: { keyId: this.env.RAZORPAY_KEY_ID!, orderId: order.id, amount: order.amount, currency: order.currency, description: description.slice(0, 255) } };
+  }
+
+  /**
+   * Standard Checkout's success handler sends the three signed values here. The signature is
+   * HMAC-SHA256(order_id + "|" + payment_id) with the key secret; only then is the payment marked paid.
+   */
+  async verifyCheckout(businessId: string, v: { orderId: string; paymentId: string; signature: string }): Promise<{ paid: true }> {
+    const secret = this.env.RAZORPAY_KEY_SECRET;
+    if (!secret) throw badRequest('billing_off', 'Online payment is not set up yet. Please contact ApnaGalla.');
+    const expected = createHmac('sha256', secret).update(`${v.orderId}|${v.paymentId}`).digest('hex');
+    if (expected.length !== v.signature.length || !timingSafeEqual(Buffer.from(expected), Buffer.from(v.signature))) throw badRequest('signature', 'This payment could not be confirmed');
+    const [p] = await this.db.select({ businessId: platformPayments.businessId }).from(platformPayments).where(eq(platformPayments.linkId, v.orderId)).limit(1);
+    if (!p || p.businessId !== businessId) throw badRequest('order', 'This payment is not for this store');
+    await this.markPaid(v.orderId);
+    this.cache.delete(businessId);
+    return { paid: true };
+  }
+
+  private async razorpayLink(paymentId: string, total: number, description: string, notes: Record<string, string>): Promise<PayStart> {
     const r = await fetch('https://api.razorpay.com/v1/payment_links', {
       method: 'POST',
-      headers: { authorization: `Basic ${Buffer.from(`${this.env.RAZORPAY_KEY_ID}:${this.env.RAZORPAY_KEY_SECRET}`).toString('base64')}`, 'content-type': 'application/json' },
+      headers: { authorization: this.razorpayAuth(), 'content-type': 'application/json' },
       body: JSON.stringify({ amount: total, currency: 'INR', description: description.slice(0, 2048), reference_id: paymentId, notes: { ...notes, paymentId }, reminder_enable: true }),
       signal: AbortSignal.timeout(20_000),
     });
@@ -465,15 +510,25 @@ export class BillingService {
     return { url: link.short_url };
   }
 
-  /** Razorpay calls this when a link is paid (signed with the webhook secret). */
+  /** Razorpay calls this when a link or a checkout order is paid (signed with the webhook secret). */
   async webhook(rawBody: string, signature: string | undefined): Promise<'ok' | 'ignored'> {
     const secret = this.env.RAZORPAY_WEBHOOK_SECRET;
     if (!secret || !signature) throw badRequest('signature', 'Not signed');
     const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
     if (expected.length !== signature.length || !timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) throw badRequest('signature', 'Bad signature');
-    const event = JSON.parse(rawBody) as { event?: string; payload?: { payment_link?: { entity?: { id?: string } } } };
-    if (event.event !== 'payment_link.paid') return 'ignored';
-    const linkId = event.payload?.payment_link?.entity?.id;
+    const event = JSON.parse(rawBody) as {
+      event?: string;
+      payload?: { payment_link?: { entity?: { id?: string } }; order?: { entity?: { id?: string } }; payment?: { entity?: { order_id?: string } } };
+    };
+    // payment_link.paid: a link. order.paid / payment.captured: Standard Checkout (backup for a closed page).
+    const linkId =
+      event.event === 'payment_link.paid'
+        ? event.payload?.payment_link?.entity?.id
+        : event.event === 'order.paid'
+          ? (event.payload?.order?.entity?.id ?? event.payload?.payment?.entity?.order_id)
+          : event.event === 'payment.captured'
+            ? event.payload?.payment?.entity?.order_id
+            : undefined;
     if (!linkId) return 'ignored';
     await this.markPaid(linkId);
     return 'ok';

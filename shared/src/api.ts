@@ -323,7 +323,23 @@ export interface PlatformInvoiceDto {
 }
 
 /** period: months ("6", "12", "36"); "month" / "year" are older plans. */
-export const payPlanBody = z.object({ planId: z.string().min(1), period: z.enum(['6', '12', '36', 'month', 'year']), code: z.string().trim().max(30).optional().nullable() });
+/** how: 'link' = a Razorpay payment link in a new tab; 'checkout' = Razorpay Standard Checkout on our page. */
+export const payHow = z.enum(['link', 'checkout']);
+export type PayHow = z.infer<typeof payHow>;
+export const payPlanBody = z.object({
+  planId: z.string().min(1),
+  period: z.enum(['6', '12', '36', 'month', 'year']),
+  code: z.string().trim().max(30).optional().nullable(),
+  how: payHow.optional(),
+});
+/** What the server hands back to start a payment: a link to open, or an order for the checkout popup. */
+export type PayStart = { url: string } | { checkout: { keyId: string; orderId: string; amount: number; currency: string; description: string } };
+/** The three values Standard Checkout's success handler returns, checked on the server. */
+export const checkoutVerifyBody = z.object({
+  orderId: z.string().trim().min(1).max(60),
+  paymentId: z.string().trim().min(1).max(60),
+  signature: z.string().trim().regex(/^[0-9a-f]{64}$/),
+});
 
 export const planBody = z.object({
   id: z.string().trim().regex(/^[a-z0-9-]{2,20}$/),

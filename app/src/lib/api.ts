@@ -32,6 +32,8 @@ import type {
   PlanDto,
   PlatformInvoiceDto,
   VerifyOtpResponse,
+  PayHow,
+  PayStart,
 } from '@invoice/shared';
 import { API_URL } from '../config';
 import { t } from './i18n';
@@ -211,7 +213,7 @@ export const api = {
   aiStaffRule: (id: string, userId: string, rule: { off: boolean; dailyCredits: number | null }) => request<AiSummary>('PUT', `/v1/businesses/${id}/ai/staff/${userId}`, rule),
   aiCall: (id: string, callId: string) => request<AiCallDetail>('GET', `/v1/businesses/${id}/ai/calls/${callId}`),
   aiRechargeQuote: (id: string, credits: number) => request<{ credits: number; amount: number; gst: number; total: number; pricePerCreditPaise: number }>('GET', `/v1/businesses/${id}/ai/recharge-quote?credits=${credits}`),
-  aiRecharge: (id: string, credits: number) => request<{ url: string }>('POST', `/v1/businesses/${id}/ai/recharge`, { credits }, { timeoutMs: 30_000 }),
+  aiRecharge: (id: string, credits: number, how?: PayHow) => request<PayStart>('POST', `/v1/businesses/${id}/ai/recharge`, { credits, how }, { timeoutMs: 30_000 }),
   eInvoice: (id: string, gstin: string, payload: unknown) => request<{ irn: string; ackNo: string; ackDate: string; signedQr: string }>('POST', `/v1/businesses/${id}/einvoice`, { gstin, payload }, { timeoutMs: 40_000 }),
   ewayBill: (id: string, gstin: string, bill: unknown) => request<{ ewbNo: string; ewbDate: string; validUpto: string }>('POST', `/v1/businesses/${id}/ewaybill`, { gstin, bill }, { timeoutMs: 40_000 }),
   eInvoiceCancel: (id: string, body: { gstin: string; irn: string; reason: '1' | '2' | '3' | '4'; remark: string }) => request<{ cancelled: boolean }>('POST', `/v1/businesses/${id}/einvoice/cancel`, body, { timeoutMs: 40_000 }),
@@ -234,7 +236,9 @@ export const api = {
   billing: (id: string) => request<{ status: BillingStatusDto; plans: PlanDto[] }>('GET', `/v1/businesses/${id}/billing`),
   billingQuote: (id: string, body: { planId: string; period: string; code?: string | null }) =>
     request<{ amount: number; gst: number; total: number; code: string | null; extraDays: number; note: string | null; credit?: number }>('POST', `/v1/businesses/${id}/billing/quote`, body),
-  billingPay: (id: string, body: { planId: string; period: string; code?: string | null }) => request<{ url: string }>('POST', `/v1/businesses/${id}/billing/pay`, body, { timeoutMs: 30_000 }),
+  billingPay: (id: string, body: { planId: string; period: string; code?: string | null; how?: PayHow }) => request<PayStart>('POST', `/v1/businesses/${id}/billing/pay`, body, { timeoutMs: 30_000 }),
+  /** Razorpay Standard Checkout: the signed result, checked on the server before the plan or credits count. */
+  billingVerify: (id: string, body: { orderId: string; paymentId: string; signature: string }) => request<{ paid: true }>('POST', `/v1/businesses/${id}/billing/verify`, body, { timeoutMs: 30_000 }),
   billingInvoices: (id: string) => request<{ invoices: PlatformInvoiceDto[] }>('GET', `/v1/businesses/${id}/billing/invoices`),
   adminPlans: () => request<{ plans: PlanDto[] }>('GET', '/v1/admin/plans'),
   adminSavePlan: (p: PlanDto & { sort?: number }) => request<{ plans: PlanDto[] }>('PUT', '/v1/admin/plans', p),

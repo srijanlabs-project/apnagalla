@@ -9,6 +9,8 @@ import { useBusiness } from '../../lib/business';
 import { dateIN, rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { CLIENT_KIND } from '../../lib/platform';
+import { payOnline } from '../../lib/razorpay';
+import { useSession } from '../../lib/session';
 
 const MOVE_TEXT: Record<AiMove['kind'], (m: AiMove) => string> = {
   grant: () => t('Free credits for the month'),
@@ -30,6 +32,7 @@ const monthEnd = (ym: string) => {
  */
 export default function AiCreditsScreen() {
   const { actor, isOwner } = useBusiness();
+  const { me } = useSession();
   const [ai, reload] = useAiSummary(actor.businessId);
   const [hist, setHist] = useState<AiHistory | null>(null);
   const [tab, setTab] = useState<'history' | 'settings'>('history');
@@ -65,8 +68,17 @@ export default function AiCreditsScreen() {
     try {
       const [{ status }, q] = await Promise.all([api.billing(actor.businessId), api.aiRechargeQuote(actor.businessId, n)]);
       if (status.canPay) {
-        const { url } = await api.aiRecharge(actor.businessId, n);
-        window.open(url, '_blank');
+        const done = await payOnline(
+          actor.businessId,
+          (how) => api.aiRecharge(actor.businessId, n, how),
+          { name: me?.user.name, contact: me?.user.phone },
+          (why) => void toast({ message: why || t('The payment did not go through. Try again or pick another way to pay.'), duration: 3000, position: 'top', color: 'warning' }),
+        );
+        if (done === 'paid') {
+          void toast({ message: t('Payment received. {n} credits added.', { n }), duration: 3000, position: 'top', color: 'success' });
+          reload();
+          void loadHistory();
+        }
       } else if (status.payUpi) {
         const link = `upi://pay?${new URLSearchParams({ pa: status.payUpi, pn: 'ApnaGalla', am: (q.total / 100).toFixed(2), cu: 'INR', tn: `ApnaGalla AI credits ${n}` }).toString()}`;
         setUpi({ n, total: q.total, qr: await QRCode.toDataURL(link, { margin: 1, width: 240 }), upi: status.payUpi, support: status.supportPhone ?? null });

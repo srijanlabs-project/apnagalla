@@ -41,6 +41,8 @@ import {
   setSeriesCodeBody,
   couponBody,
   payPlanBody,
+  payHow,
+  checkoutVerifyBody,
   planBody,
   staffPermissionsBody,
   syncPushBody,
@@ -1090,8 +1092,8 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
   app.post<{ Params: BizParams }>('/v1/businesses/:businessId/ai/recharge', authed, async (req) => {
     await accounts.requireRole(uid(req), req.params.businessId, ['owner']);
     if (req.auth!.client !== 'web') throw forbidden('Recharge on the ApnaGalla website', 'web_only');
-    const b = parse(z.object({ credits: z.number().int() }), req.body);
-    return billing.createCreditLink(req.params.businessId, uid(req), await ai.rechargeQuote(b.credits));
+    const b = parse(z.object({ credits: z.number().int(), how: payHow.optional() }), req.body);
+    return billing.createCreditLink(req.params.businessId, uid(req), await ai.rechargeQuote(b.credits), b.how);
   });
   await billing.seedPlans();
   app.get<{ Params: BizParams }>('/v1/businesses/:businessId/billing/account', authed, async (req) => {
@@ -1110,7 +1112,12 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
   app.post<{ Params: BizParams }>('/v1/businesses/:businessId/billing/pay', authed, async (req) => {
     await accounts.requireRole(uid(req), req.params.businessId, ['owner']);
     const b = parse(payPlanBody, req.body);
-    return billing.createPaymentLink(req.params.businessId, uid(req), b.planId, b.period, b.code);
+    return billing.createPaymentLink(req.params.businessId, uid(req), b.planId, b.period, b.code, b.how);
+  });
+  // Standard Checkout's signed result: marks the plan or credits paid once the signature checks out.
+  app.post<{ Params: BizParams }>('/v1/businesses/:businessId/billing/verify', authed, async (req) => {
+    await accounts.requireRole(uid(req), req.params.businessId, ['owner']);
+    return billing.verifyCheckout(req.params.businessId, parse(checkoutVerifyBody, req.body));
   });
   app.get<{ Params: BizParams }>('/v1/businesses/:businessId/billing/invoices', authed, async (req) => {
     await accounts.requireRole(uid(req), req.params.businessId, ['owner']);
