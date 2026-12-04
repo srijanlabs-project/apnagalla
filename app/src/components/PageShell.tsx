@@ -14,9 +14,13 @@ interface Props {
   headerEnd?: ReactNode;
   /** A bar fixed at the bottom (main actions), always in reach of the thumb. */
   footer?: ReactNode;
+  /** A round badge before the title (the store's letters or logo on Home). */
+  avatar?: ReactNode;
+  /** A small grey line under the title (e.g. the date and who is signed in). */
+  subtitle?: string;
 }
 
-export default function PageShell({ title, backHref, children, padded = true, titleLink, headerEnd, footer }: Props) {
+export default function PageShell({ title, backHref, children, padded = true, titleLink, headerEnd, footer, avatar, subtitle }: Props) {
   return (
     <IonPage>
       <IonHeader>
@@ -26,16 +30,33 @@ export default function PageShell({ title, backHref, children, padded = true, ti
               <IonBackButton defaultHref={backHref} />
             </IonButtons>
           )}
-          <IonTitle>
-            {titleLink ? (
+          {avatar || subtitle ? (
+            <div slot="start" className="page-head">
+              {avatar && <div className="page-avatar">{avatar}</div>}
+              <div className="page-head-text">
+                {titleLink ? (
               <IonRouterLink routerLink={titleLink} color="dark" className="title-link">
                 {title}
                 <IonIcon icon={chevronDown} aria-hidden="true" />
               </IonRouterLink>
             ) : (
-              title
-            )}
-          </IonTitle>
+                  <strong>{title}</strong>
+                )}
+                {subtitle && <small>{subtitle}</small>}
+              </div>
+            </div>
+          ) : (
+            <IonTitle>
+              {titleLink ? (
+              <IonRouterLink routerLink={titleLink} color="dark" className="title-link">
+                {title}
+                <IonIcon icon={chevronDown} aria-hidden="true" />
+              </IonRouterLink>
+            ) : (
+                title
+              )}
+            </IonTitle>
+          )}
           <IonButtons slot="end">
             {headerEnd}
             <SyncBadge />

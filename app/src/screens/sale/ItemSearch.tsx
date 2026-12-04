@@ -23,7 +23,7 @@ export default function ItemSearch({ c }: { c: SaleCtx }) {
   const voiceOn = extraOn(useBusiness().settings, 'voice');
   return (
     <>
-          <div className="search-row">
+          <div className="search-row sale-search">
             <IonSearchbar
               value={q}
               onIonInput={(e) => setQ(String(e.detail.value ?? ''))}
@@ -47,7 +47,7 @@ export default function ItemSearch({ c }: { c: SaleCtx }) {
                 <IonIcon icon={micOutline} slot="icon-only" />
               </IonButton>
             )}
-            <IonButton fill="clear" onClick={() => setScanning(true)} aria-label={t('Scan barcode')}>
+            <IonButton className="scan-btn" onClick={() => setScanning(true)} aria-label={t('Scan barcode')}>
               <IonIcon icon={barcodeOutline} slot="icon-only" />
             </IonButton>
           </div>

@@ -1,9 +1,9 @@
 import { addressLines } from '../../../lib/format';
 import { GST_STATES } from '@invoice/shared';
 
-import { IonIcon, IonLabel, IonSegment, IonSegmentButton } from '@ionic/react';
+import { IonIcon, IonLabel, IonRouterLink, IonSegment, IonSegmentButton } from '@ionic/react';
 
-import { personCircleOutline } from 'ionicons/icons';
+import { chevronForward, informationCircleOutline, personAddOutline, personOutline } from 'ionicons/icons';
 
 import { AddressFields, FormSection, SelectField, ToggleRow } from '../../../components/Fields';
 
@@ -41,16 +41,19 @@ export default function PartySection({ c }: { c: EditorCtx }) {
             </IonSegmentButton>
           </IonSegment>
         ) : gstType !== 'regular' && wasDraft ? (
-          <p className="section-note">
-            {gstType === 'composition'
-              ? t('Composition scheme: bills of supply without GST. Change this in More → Business profile.')
-              : t('Your store is not GST-registered, so bills have no GST. Change this in More → Business profile.')}
-          </p>
+          <div className="info-banner">
+            <IonIcon icon={informationCircleOutline} />
+            <span>{gstType === 'composition' ? t('Composition scheme · bills of supply, no GST') : t('Not GST-registered · bills carry no GST')}</span>
+            <IonRouterLink routerLink="/tabs/more/business">{t('Change')}</IonRouterLink>
+          </div>
         ) : null}
 
         {/* ---------- customer ---------- */}
-        <div className="party-card" onClick={() => !locked && !credit && setPicker(true)}>
-          <IonIcon icon={personCircleOutline} />
+        <h3 className="eyebrow">{t('Bill to')}</h3>
+        <div className={doc.billTo ? 'party-card picked' : 'party-card'} onClick={() => !locked && !credit && setPicker(true)}>
+          <span className="party-icon">
+            <IonIcon icon={doc.billTo ? personOutline : personAddOutline} />
+          </span>
           {doc.billTo ? (
             <div>
               <strong>{doc.billTo.name}</strong>
@@ -59,9 +62,10 @@ export default function PartySection({ c }: { c: EditorCtx }) {
           ) : (
             <div>
               <strong className="text-primary">{t('Select customer')}</strong>
-              <p>{t('Bill to')}</p>
+              <p>{t('Search by name or phone, or add new')}</p>
             </div>
           )}
+          {!locked && !credit && <IonIcon icon={chevronForward} className="party-chev" />}
         </div>
         {kind === 'invoice' && doc.status === 'draft' && <CreditLimitNote businessId={actor.businessId} customerId={doc.billTo?.customerId} billAmount={totals?.grandTotal ?? 0} />}
         {doc.billTo?.customerId && !credit && (

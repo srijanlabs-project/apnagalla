@@ -1,4 +1,4 @@
-import { IonBackButton, IonButton, IonButtons, IonChip, IonContent, IonFooter, IonHeader, IonPage, IonSpinner, IonTitle, IonToolbar, useIonAlert, useIonRouter, useIonToast } from '@ionic/react';
+import { IonBackButton, IonButton, IonButtons, IonChip, IonContent, IonFooter, IonHeader, IonIcon, IonPage, IonSpinner, IonTitle, IonToolbar, useIonAlert, useIonRouter, useIonToast } from '@ionic/react';
 import { isAreaPricing, formatPaise } from '@invoice/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
@@ -25,6 +25,8 @@ import { moneyOf } from '../../lib/ledger';
 import { repriceLines, sellable } from '../../lib/pricing';
 import { useQuickItems } from '../../lib/quickItems';
 import { splitQty } from './ItemSearch';
+import { CustomerPill } from './SaleTop';
+import { arrowForward, pauseOutline } from 'ionicons/icons';
 import { QuickGrid, useWide } from './Cart';
 import { useScanToBill } from '../../lib/useScanToBill';
 import { postDisplay } from '../../lib/customerDisplay';
@@ -383,8 +385,6 @@ export default function SaleScreen() {
   }
 
   const upi = upiIds.find((u) => u.id === bill.upiIdId) ?? upiIds.find((u) => u.isDefault) ?? upiIds[0] ?? null;
-  // Area lines count their pieces, not their square feet.
-  const count = bill.lines.reduce((a, l) => a + (isAreaLine(l) ? (l.dims?.pieces ?? 1) : l.qty), 0);
   // The amount is shown in bold, wherever the language puts it in the sentence.
   const [giveBackBefore, giveBackAfter = ''] = t('Give back {amount}').split('{amount}');
 
@@ -397,7 +397,17 @@ export default function SaleScreen() {
           <IonButtons slot="start">
             <IonBackButton defaultHref="/tabs/home" />
           </IonButtons>
-          <IonTitle>{done ? t('Sale saved') : t('New sale')}</IonTitle>
+          <IonTitle>
+            <span className="sale-title">
+              {done ? t('Sale saved') : t('New sale')}
+              {!done && bill.number ? <small>{t('Bill {number}', { number: bill.number })}</small> : null}
+            </span>
+          </IonTitle>
+          {!done && (
+            <IonButtons slot="end">
+              <CustomerPill c={c} />
+            </IonButtons>
+          )}
         </IonToolbar>
         {!done && heldBills && heldBills.length > 0 && (
           <IonToolbar className="held-bar">
@@ -435,9 +445,9 @@ export default function SaleScreen() {
             </div>
           ) : (
             <>
-              <SaleTop c={c} />
               <ItemSearch c={c} />
               {q.trim() ? <SearchResults c={c} /> : <Cart c={c} />}
+              {!q.trim() && <SaleTop c={c} />}
             </>
           )}
         </IonContent>
@@ -446,13 +456,13 @@ export default function SaleScreen() {
       {!done && (
         <IonFooter className="save-bar">
           <IonToolbar>
-            <div className="save-bar-row">
-              <div className="save-bar-total">
-                <span>
-                  {count === 1 ? t('1 item') : t('{count} items', { count })}
-                </span>
-                <strong>{rupees(totals.grandTotal)}</strong>
-              </div>
+            <div className="save-bar-row sale-bar">
+              {!bill.lines.length && (
+                <div className="save-bar-total">
+                  <span>{t('Total')}</span>
+                  <strong>{rupees(totals.grandTotal)}</strong>
+                </div>
+              )}
               {tablesOn && (
                 <IonButton fill="clear" onClick={pickTable}>
                   {bill.table || t('Table')}
@@ -464,7 +474,8 @@ export default function SaleScreen() {
                 </IonButton>
               )}
               {bill.lines.length > 0 && (
-                <IonButton fill="outline" onClick={() => void hold()}>
+                <IonButton fill="outline" className="hold-btn" onClick={() => void hold()}>
+                  <IonIcon icon={pauseOutline} slot="start" />
                   {t('Hold')}
                 </IonButton>
               )}
@@ -485,8 +496,9 @@ export default function SaleScreen() {
                   {t('Discard')}
                 </IonButton>
               )}
-              <IonButton disabled={!bill.lines.length || busy} onClick={() => setPaying(true)}>
+              <IonButton className="pay-btn" disabled={!bill.lines.length || busy} onClick={() => setPaying(true)}>
                 {busy ? <IonSpinner name="dots" /> : t('Pay {amount}', { amount: rupees(payable) })}
+                {!busy && <IonIcon icon={arrowForward} slot="end" />}
               </IonButton>
             </div>
           </IonToolbar>

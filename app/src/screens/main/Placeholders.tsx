@@ -7,7 +7,8 @@ import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardSubtitle, Ion
 import { ChooseProductListCard } from '../settings/ProductListScreen';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { billingBlocked, closingDue, dayToClose, openingBlocked, openingDue } from '../../lib/dayEnd';
-import { addOutline, cartOutline, clipboardOutline, walletOutline } from 'ionicons/icons';
+import { arrowForward, carOutline, cartOutline, chevronForward, clipboardOutline, documentTextOutline, lockClosedOutline, timeOutline, walletOutline } from 'ionicons/icons';
+import { initials } from '../../components/LockGate';
 import { useHomeCards, type HomeCard } from '../../lib/homeCards';
 import PageShell from '../../components/PageShell';
 import StatusBadge from '../../components/StatusBadge';
@@ -16,9 +17,18 @@ import { db } from '../../lib/db';
 import { dateIN, rupees, rupeesShort } from '../../lib/format';
 import { todaySummary } from '../../lib/reports';
 import { deliveriesFor, markDelivered } from '../../lib/deliveries';
-import { t } from '../../lib/i18n';
+import { appLanguage, t } from '../../lib/i18n';
 import { CAN_CREATE_INVOICES, webInvoiceNote } from '../../lib/platform';
 import { useSession } from '../../lib/session';
+
+/** "Fri, 4 Dec" in the app's language (the line under the store name). */
+function dayLine(iso: string): string {
+  try {
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(appLanguage() === 'en' ? 'en-IN' : appLanguage(), { weekday: 'short', day: 'numeric', month: 'short' });
+  } catch {
+    return dateIN(iso);
+  }
+}
 
 /** Home: quick actions, today at a glance, deliveries and recent invoices. */
 export function HomeScreen() {
@@ -66,25 +76,74 @@ export function HomeScreen() {
   const [step2Before, step2After] = t('Add bank / UPI details in {link} to get paid faster.').split('{link}');
 
   return (
-    <PageShell title={profile.name} titleLink="/tabs/more/stores">
-      <h2 className="greeting">{first ? t('Hi, {name}', { name: first }) : t('Hi')} 👋</h2>
+    <PageShell
+      title={profile.name}
+      titleLink="/tabs/more/stores"
+      avatar={profile.logo ? <img src={profile.logo} alt="" /> : initials(profile.name)}
+      subtitle={[dayLine(todayISO()), first].filter(Boolean).join(' · ')}
+    >
+      {dayEnd && (
+        <IonRouterLink routerLink={`/tabs/cash-book?date=${dayEnd.date}`} className={dayEnd.block ? 'day-card block' : 'day-card'}>
+          <span className="card-in">
+          <span className="day-card-icon">
+            <IonIcon icon={'open' in dayEnd ? lockClosedOutline : timeOutline} />
+          </span>
+          <span className="day-card-text">
+            <strong>
+              {'open' in dayEnd
+                ? dayEnd.block
+                  ? t('Store is closed')
+                  : t('Store not opened yet')
+                : 'remind' in dayEnd || dayEnd.block
+                  ? t('{date} is not closed', { date: dateIN(dayEnd.date) })
+                  : t('Closing time')}
+            </strong>
+            <small>
+              {'open' in dayEnd
+                ? dayEnd.block
+                  ? t('Count the cash in the counter to start billing.')
+                  : t('Count the cash in the counter.')
+                : dayEnd.block
+                  ? t('Close it to start billing today.')
+                  : 'remind' in dayEnd
+                    ? t('Count the cash and close it.')
+                    : t('Count the cash and close today.')}
+            </small>
+          </span>
+          <span className="day-card-go">{'open' in dayEnd ? t('Open store') : t('Close day')}</span>
+          </span>
+        </IonRouterLink>
+      )}
       <div className="quick-actions">
         {CAN_CREATE_INVOICES && (
-          <IonButton expand="block" routerLink="/tabs/sale">
-            <IonIcon icon={cartOutline} slot="start" /> {t('New sale')}
+          <IonButton expand="block" routerLink="/tabs/sale" className="hero-sale">
+            <IonIcon icon={cartOutline} slot="start" />
+            <span className="hero-label">{t('New sale')}</span>
+            <IonIcon icon={arrowForward} slot="end" />
           </IonButton>
         )}
-        {CAN_CREATE_INVOICES && (
-          <IonButton expand="block" fill="outline" routerLink="/tabs/invoices/new">
-            <IonIcon icon={addOutline} slot="start" /> {t('New invoice')}
+        <div className="quick-tiles">
+          {CAN_CREATE_INVOICES && (
+            <IonButton fill="clear" routerLink="/tabs/invoices/new" className="tile">
+              <span className="tile-in">
+                <IonIcon icon={documentTextOutline} />
+                {t('New invoice')}
+              </span>
+            </IonButton>
+          )}
+          <IonButton fill="clear" routerLink="/tabs/estimates/new" className="tile">
+            <span className="tile-in">
+              <IonIcon icon={clipboardOutline} />
+              {t('New estimate')}
+            </span>
           </IonButton>
-        )}
-        <IonButton expand="block" fill="outline" routerLink="/tabs/estimates/new">
-          <IonIcon icon={clipboardOutline} slot="start" /> {t('New estimate')}
-        </IonButton>
-        <IonButton expand="block" fill="outline" routerLink="/tabs/expenses?add=1">
-          <IonIcon icon={walletOutline} slot="start" /> {t('New expense')}
-        </IonButton>
+          <IonButton fill="clear" routerLink="/tabs/expenses?add=1" className="tile">
+            <span className="tile-in">
+              <IonIcon icon={walletOutline} />
+              {t('New expense')}
+            </span>
+          </IonButton>
+        </div>
       </div>
       {!CAN_CREATE_INVOICES && <p className="section-note">{webInvoiceNote()}</p>}
 
@@ -97,28 +156,38 @@ export function HomeScreen() {
           <p className="day-end-banner">{t('{n} new online orders: open Estimates → New online orders', { n: onlineOrders ?? 0 })}</p>
         </IonRouterLink>
       )}
-      {dayEnd && (
-        <IonRouterLink routerLink={`/tabs/cash-book?date=${dayEnd.date}`}>
-          <p className={dayEnd.block ? 'renew-banner' : 'day-end-banner'}>
-            {dayEnd.block && 'open' in dayEnd
-              ? t('Open the store: count the cash in the counter to start billing.')
-              : dayEnd.block
-              ? t('{date} is not closed. Close it to start billing today.', { date: dateIN(dayEnd.date) })
-              : 'remind' in dayEnd
-                ? t('{date} is not closed: count the cash and close it.', { date: dateIN(dayEnd.date) })
-                : 'open' in dayEnd
-                ? t('Open the store: count the cash in the counter.')
-                : t('Closing time: count the cash and close today.')}
-          </p>
-        </IonRouterLink>
-      )}
       <PlanBanner />
       {today && (
         <div className="dash-grid">
           {on('sales') && (
-            <IonRouterLink routerLink="/tabs/reports/sales" className="dash-card">
-              <span>{t('Today’s sales ({count} bills)', { count: today.bills })}</span>
-              <strong>{rupeesShort(today.sales)}</strong>
+            <IonRouterLink routerLink="/tabs/reports/sales" className="dash-card sales-hero">
+              <span className="sales-hero-head">
+                <span>{t('Today’s sales')}</span>
+                <span>{today.bills === 1 ? t('1 bill') : t('{count} bills', { count: today.bills })}</span>
+              </span>
+              <strong className="sales-hero-amount">{rupeesShort(today.sales)}</strong>
+              {(on('received') || on('credit')) && (
+                <span className="sales-hero-split">
+                  {on('received') && (
+                    <span>
+                      <small>{t('Cash')}</small>
+                      <b>{rupeesShort(today.cash)}</b>
+                    </span>
+                  )}
+                  {on('received') && (
+                    <span>
+                      <small>{t('UPI')}</small>
+                      <b>{rupeesShort(today.upi)}</b>
+                    </span>
+                  )}
+                  {on('credit') && (
+                    <span>
+                      <small>{t('On credit')}</small>
+                      <b>{rupeesShort(today.credit)}</b>
+                    </span>
+                  )}
+                </span>
+              )}
             </IonRouterLink>
           )}
           {on('cash') && (
@@ -127,7 +196,7 @@ export function HomeScreen() {
               <strong>{rupeesShort(today.cashInDrawer)}</strong>
             </IonRouterLink>
           )}
-          {on('received') && (
+          {on('received') && !on('sales') && (
             <IonRouterLink routerLink="/tabs/reports/collections" className="dash-card">
               <span>{t('Received today: cash / UPI')}</span>
               <strong>
@@ -135,7 +204,7 @@ export function HomeScreen() {
               </strong>
             </IonRouterLink>
           )}
-          {on('credit') && (
+          {on('credit') && !on('sales') && (
             <IonRouterLink routerLink="/tabs/reports/sales" className="dash-card">
               <span>{t('Given on credit today')}</span>
               <strong>{rupeesShort(today.credit)}</strong>
@@ -148,9 +217,18 @@ export function HomeScreen() {
             </IonRouterLink>
           )}
           {on('deliveries') && (
-            <IonRouterLink routerLink="/tabs/deliveries/urgent" className="dash-card">
-              <span>{t('Urgent deliveries (next 48 hours)')}</span>
+            <IonRouterLink routerLink="/tabs/deliveries/urgent" className="dash-card row-card">
+              <span className="card-in">
+              <span className="row-card-icon">
+                <IonIcon icon={carOutline} />
+              </span>
+              <span className="row-card-text">
+                <b>{t('Urgent deliveries')}</b>
+                <small>{t('Next 48 hours')}</small>
+              </span>
               <strong className={urgent > 0 ? 'text-danger' : undefined}>{urgent}</strong>
+              <IonIcon icon={chevronForward} className="row-card-chev" />
+              </span>
             </IonRouterLink>
           )}
           {canBuy && on('payable') ? (

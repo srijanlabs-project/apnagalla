@@ -1,11 +1,11 @@
 /* ApnaGalla brand: green (main actions), yellow (attention), calm grey-green surfaces. */
 :root {
-  --ion-color-primary: #1f7a4d;
-  --ion-color-primary-rgb: 31, 122, 77;
+  --ion-color-primary: #176b40;
+  --ion-color-primary-rgb: 23, 107, 64;
   --ion-color-primary-contrast: #ffffff;
   --ion-color-primary-contrast-rgb: 255, 255, 255;
-  --ion-color-primary-shade: #1b6b44;
-  --ion-color-primary-tint: #35875f;
+  --ion-color-primary-shade: #145e38;
+  --ion-color-primary-tint: #2e7a53;
 
   --ion-color-warning: #f2c230;
   --ion-color-warning-rgb: 242, 194, 48;
@@ -14,16 +14,16 @@
   --ion-color-warning-shade: #d5ab2a;
   --ion-color-warning-tint: #f3c845;
 
-  --ion-background-color: #f6f7f5;
+  --ion-background-color: #f3f5f2;
   --ion-toolbar-background: #ffffff;
   --ion-item-background: #ffffff;
-  --ion-text-color: #17201b;
+  --ion-text-color: #131a15;
   --ion-color-medium: #5b6660;
   --ion-color-medium-rgb: 91, 102, 96;
 
   --app-surface: #ffffff;
   --app-surface-2: #eef2ef;
-  --app-border: #dce3de;
+  --app-border: #e2e7e3;
   --app-radius: 12px;
 }
 
@@ -491,3 +491,166 @@ html.high-contrast ion-button { font-weight: 700; }
 .customer-display .cd-lines td { padding: 0.4rem; border-bottom: 1px solid rgba(255, 255, 255, 0.15); text-align: left; }
 .customer-display .cd-lines td:last-child { text-align: right; }
 .customer-display .cd-total { font-size: 3.5rem; font-weight: 700; margin-top: 1.5rem; }
+
+/* ---------- R17 look (4 Dec 2026 designs): Home, New sale, New invoice, PIN ---------- */
+:root { --app-ink: #131a15; --app-tint: rgba(var(--ion-color-primary-rgb), 0.1); --app-card-radius: 20px; }
+@media (prefers-color-scheme: dark) { :root { --app-ink: #e8ede9; } }
+
+/* Header: flat, one hairline. Home shows the store badge, name and the date. */
+ion-header.header-md { box-shadow: none; }
+ion-header ion-toolbar:first-of-type { --border-width: 0 0 1px; --border-color: var(--app-border); }
+.page-head { display: flex; align-items: center; gap: 12px; padding: 10px 4px 10px 16px; min-width: 0; }
+.page-avatar { width: 48px; height: 48px; border-radius: 14px; background: var(--ion-color-primary); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 1.05rem; flex: none; overflow: hidden; }
+.page-avatar img { width: 100%; height: 100%; object-fit: cover; background: #fff; }
+.page-head-text { display: flex; flex-direction: column; min-width: 0; }
+.page-head-text .title-link, .page-head-text > strong { font-size: 1.2rem; font-weight: 700; color: var(--ion-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.page-head-text small { color: var(--ion-color-medium); font-size: 0.85rem; }
+ion-chip.sync-ok { --background: var(--app-tint); --color: var(--ion-color-primary); color: var(--ion-color-primary); font-weight: 600; border-radius: 999px; margin-right: 12px; }
+ion-chip.sync-ok ion-icon { color: inherit; }
+
+/* Bottom tabs: the open tab's icon sits on a soft green pill. */
+ion-tab-bar { --border: 1px solid var(--app-border); height: 68px; padding-bottom: env(safe-area-inset-bottom); }
+ion-tab-button { --color: var(--ion-color-medium); --color-selected: var(--ion-color-primary); }
+ion-tab-button ion-icon { width: 60px; height: 32px; padding: 4px 0; border-radius: 16px; transition: background 0.2s; }
+ion-tab-button.tab-selected ion-icon { background: var(--app-tint); }
+ion-tab-button.tab-selected ion-label { font-weight: 700; }
+
+/* Inset lists are cards. */
+ion-list.list-inset { border-radius: 18px; border: 1px solid var(--app-border); }
+
+/* Home: one big New sale bar, then tiles. */
+.quick-actions { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 16px; }
+.quick-actions ion-button.hero-sale { height: 64px; margin: 0; --border-radius: 18px; font-size: 1.15rem; font-weight: 700; --padding-start: 20px; --padding-end: 20px; --box-shadow: 0 8px 18px rgba(var(--ion-color-primary-rgb), 0.28); }
+.hero-sale .hero-label { flex: 1; text-align: left; margin-left: 10px; }
+.quick-actions .hero-sale ion-icon { font-size: 1.5rem; margin: 0; }
+.quick-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.quick-actions ion-button.tile { height: auto; min-height: 96px; margin: 0; --background: var(--app-surface); --background-hover: var(--app-surface-2); --color: var(--ion-text-color); --border-radius: 18px; border: 1px solid var(--app-border); border-radius: 18px; --padding-start: 6px; --padding-end: 6px; font-weight: 500; font-size: 0.95rem; white-space: normal; }
+.tile-in { display: flex; flex-direction: column; align-items: center; gap: 8px; line-height: 1.2; }
+.quick-actions .tile-in ion-icon { font-size: 1.6rem; margin: 0; color: var(--ion-color-primary); }
+.card-in { display: flex !important; align-items: center; gap: 14px; }
+
+.day-card { display: block; margin: 0 0 16px; padding: 16px; border-radius: var(--app-card-radius); background: #fff7e9; border: 1px solid #f2ddb4; text-decoration: none; }
+.day-card.block { background: #fff2e2; border-color: #efc58c; }
+.day-card-icon { width: 52px; height: 52px; border-radius: 14px; background: #fde8c3; display: grid; place-items: center; flex: none; font-size: 1.5rem; color: #8a5a00; }
+.day-card-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.day-card-text strong { font-size: 1.05rem; color: #5a3300; }
+.day-card-text small { font-size: 0.85rem; line-height: 1.3; color: #7a4d00; }
+.day-card-go { flex: none; background: var(--app-ink); color: var(--ion-background-color); padding: 10px 16px; border-radius: 12px; font-weight: 700; white-space: nowrap; }
+@media (prefers-color-scheme: dark) {
+  .day-card, .day-card.block { background: #2a2214; border-color: #5a4520; }
+  .day-card-icon { background: #3d311a; color: #f3c845; }
+  .day-card-text strong { color: #f6deb0; }
+  .day-card-text small { color: #d9c193; }
+}
+
+.dash-grid { gap: 12px; margin: 0 0 16px; }
+.dash-card { background: var(--app-surface); border: 1px solid var(--app-border); border-radius: 18px; padding: 16px; }
+.dash-card span { font-size: 0.9rem; }
+.dash-card strong { font-size: 1.5rem; font-weight: 700; margin-top: 6px; }
+.dash-grid .sales-hero { grid-column: 1 / -1; order: -1; padding: 20px; border-radius: var(--app-card-radius); }
+.sales-hero .sales-hero-head { display: flex; justify-content: space-between; font-size: 1rem; }
+.sales-hero .sales-hero-head span { display: inline; font-size: 1rem; }
+.dash-card strong.sales-hero-amount { font-size: 2.6rem; font-weight: 800; letter-spacing: -0.02em; margin: 6px 0 14px; color: var(--ion-text-color); }
+.sales-hero .sales-hero-split { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--app-border); padding-top: 14px; }
+.sales-hero-split small { display: block; color: var(--ion-color-medium); font-size: 0.9rem; }
+.sales-hero-split b { font-size: 1.15rem; color: var(--ion-text-color); }
+.dash-grid .row-card { grid-column: 1 / -1; order: 99; }
+.row-card .row-card-icon { width: 48px; height: 48px; border-radius: 14px; background: var(--app-surface-2); display: grid; place-items: center; font-size: 1.5rem; color: var(--ion-color-medium); flex: none; }
+.row-card .row-card-text { flex: 1; min-width: 0; }
+.row-card-text b { display: block; font-size: 1.05rem; color: var(--ion-text-color); }
+.row-card-text small { display: block; color: var(--ion-color-medium); }
+.row-card strong { margin: 0; }
+.row-card-chev { color: var(--ion-color-medium); font-size: 1.2rem; flex: none; }
+
+/* New sale / New invoice title with a small line under it. */
+.sale-title { display: flex; flex-direction: column; line-height: 1.2; font-weight: 700; }
+.sale-title small { font-size: 0.8rem; font-weight: 400; color: var(--ion-color-medium); }
+.sale-top ion-chip.customer-pill { height: 40px; margin: 0 12px 0 0; padding-left: 4px; border-radius: 999px; --background: var(--app-surface-2); border: 1px solid var(--app-border); font-weight: 600; }
+.customer-pill-icon { width: 32px; height: 32px; border-radius: 50%; background: var(--app-border); display: grid; place-items: center; margin-right: 8px; }
+.customer-pill-icon ion-icon, .customer-pill > ion-icon { margin: 0; font-size: 18px; }
+.customer-pill ion-label { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sale-opts { display: flex; padding: 0 12px; }
+.sale-content .sale-extras { padding: 0 12px 12px; }
+.sale-opts:empty { display: none; }
+.sale-search { padding: 12px 12px 6px; gap: 10px; }
+.sale-search ion-searchbar { padding: 0; --background: var(--app-surface-2); --border-radius: 16px; --box-shadow: none; border: 1px solid var(--app-border); border-radius: 16px; }
+.sale-search ion-searchbar .searchbar-input { min-height: 50px; }
+ion-button.scan-btn { width: 52px; height: 52px; margin: 0; --border-radius: 16px; --padding-start: 0; --padding-end: 0; flex: none; }
+ion-button.scan-btn ion-icon { font-size: 26px; }
+.sale-quick-row { align-items: center; gap: 8px; padding: 4px 12px 12px; margin: 0; border-bottom: 1px solid var(--app-border); }
+.quick-label { color: var(--ion-color-medium); font-size: 0.9rem; flex: none; }
+ion-button.quick-chip { margin: 0; min-height: 38px; --background: var(--app-tint); --background-hover: var(--app-tint); --color: var(--ion-color-primary); --border-radius: 999px; --box-shadow: none; border: 1px solid rgba(var(--ion-color-primary-rgb), 0.25); border-radius: 999px; font-weight: 600; }
+.cart-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 16px 10px; }
+.cart-head h3, .cart-head button { margin: 0; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ion-color-medium); }
+.cart-head button { background: none; border: 0; font-family: inherit; padding: 6px 0 6px 12px; cursor: pointer; }
+.cart { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.cart-line { background: var(--app-surface); border: 1px solid var(--app-border); border-radius: 18px; padding: 14px; }
+.cart-line-top { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.cart-tile { width: 48px; height: 48px; border-radius: 12px; background: var(--app-tint); color: var(--ion-color-primary); display: grid; place-items: center; font-weight: 700; flex: none; }
+.cart-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cart-name b { font-size: 1.05rem; overflow-wrap: anywhere; }
+.cart-name small { color: var(--ion-color-medium); font-size: 0.9rem; }
+.cart-line-top strong { font-size: 1.1rem; white-space: nowrap; }
+.cart-line-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 8px; }
+.cart .qty-stepper { display: inline-flex; align-items: stretch; gap: 0; border: 1px solid var(--app-border); border-radius: 14px; overflow: hidden; background: var(--app-surface-2); }
+.cart .qty-stepper button { background: none; border: 0; width: 46px; height: 44px; font-size: 1.25rem; color: var(--ion-text-color); display: grid; place-items: center; cursor: pointer; }
+.cart .qty-stepper .qty-value { width: auto; min-width: 84px; padding: 0 10px; background: var(--app-surface); font-family: inherit; font-size: 1rem; font-weight: 600; }
+.cart-edit { background: none; border: 0; color: var(--ion-color-primary); font-family: inherit; font-size: 0.95rem; font-weight: 700; padding: 8px; cursor: pointer; }
+.save-bar ion-toolbar { --padding-top: 10px; --padding-bottom: 10px; --border-color: var(--app-border); }
+.save-bar-row ion-button { margin: 0; min-height: 52px; --border-radius: 16px; }
+.sale-bar .hold-btn { flex: none; }
+.sale-bar .pay-btn { flex: 1; height: 56px; font-size: 1.1rem; font-weight: 700; --box-shadow: 0 8px 18px rgba(var(--ion-color-primary-rgb), 0.28); }
+
+/* New invoice. */
+.info-banner { display: flex; align-items: center; gap: 10px; padding: 14px 16px; margin-bottom: 8px; border-radius: 16px; background: #e9f0fc; color: #1d3a6b; font-size: 0.92rem; }
+.info-banner ion-icon { font-size: 1.4rem; flex: none; }
+.info-banner span { flex: 1; }
+.info-banner ion-router-link { --color: #1f5fd1; font-weight: 700; flex: none; }
+@media (prefers-color-scheme: dark) {
+  .info-banner { background: #1b2638; color: #cfe0ff; }
+  .info-banner ion-router-link { --color: #8fb6ff; }
+}
+.eyebrow, .doc-editor .form-section h3 { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ion-color-medium); margin: 18px 0 8px; }
+.doc-editor .party-card { gap: 14px; padding: 16px; border: 1.5px dashed #c3cdc6; border-radius: 18px; }
+.doc-editor .party-card.picked { border-style: solid; border-color: var(--app-border); background: var(--app-surface); }
+.party-card .party-icon { width: 52px; height: 52px; border-radius: 50%; background: var(--app-tint); display: grid; place-items: center; flex: none; }
+.party-card .party-icon ion-icon { font-size: 24px; color: var(--ion-color-primary); }
+.party-card > div { flex: 1; min-width: 0; }
+.party-card strong { font-size: 1.1rem; }
+.party-card ion-icon.party-chev { font-size: 20px; }
+.doc-editor .form-section { margin-bottom: 12px; }
+.lines-card { background: var(--app-surface); border: 1px solid var(--app-border); border-radius: var(--app-card-radius); padding: 16px; }
+.lines-empty { text-align: center; color: var(--ion-color-medium); padding: 4px 0; }
+.lines-empty span { width: 56px; height: 56px; border-radius: 14px; background: var(--app-surface-2); display: inline-grid; place-items: center; font-size: 1.6rem; }
+.lines-empty p { margin: 10px 0 14px; }
+.lines-card .line-list { background: transparent; padding: 0; }
+.lines-card .field-row ion-button { margin: 0; height: 52px; --border-radius: 14px; }
+.doc-editor .fold { background: var(--app-surface); border-color: var(--app-border); border-radius: 18px; }
+.doc-editor .summary { background: var(--app-surface); border-color: var(--app-border); border-radius: var(--app-card-radius); padding: 16px 18px; margin: 12px 0; }
+.doc-editor .summary-row { font-size: 1rem; padding: 4px 0; }
+.doc-editor .summary-row.strong { font-size: 1.4rem; font-weight: 800; padding-top: 12px; margin-top: 8px; }
+.doc-editor .summary .in-words { text-align: right; }
+
+/* PIN: the store badge, dots and a big keypad. */
+.lock-screen { --background: var(--app-surface); }
+.lock-wrap { max-width: 360px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; padding-top: 6vh; }
+.lock-avatar { width: 80px; height: 80px; border-radius: 24px; background: var(--ion-color-primary); color: #fff; font-size: 1.6rem; font-weight: 700; display: grid; place-items: center; box-shadow: 0 10px 24px rgba(var(--ion-color-primary-rgb), 0.25); }
+.lock-wrap h2 { font-size: 1.6rem; font-weight: 800; margin: 24px 0 4px; }
+.lock-sub { color: var(--ion-color-medium); margin: 0; text-align: center; }
+.pin-dots { display: flex; gap: 20px; margin: 32px 0 4px; }
+.pin-dots span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #b8c2bc; }
+.pin-dots span.on { background: var(--ion-color-primary); border-color: var(--ion-color-primary); }
+.pin-dots.wrong { animation: pin-shake 0.3s; }
+@keyframes pin-shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.lock-msg { min-height: 24px; margin: 8px 0; text-align: center; font-size: 0.9rem; }
+.keypad { display: grid; grid-template-columns: repeat(3, 80px); gap: 16px 28px; justify-content: center; margin-top: 6vh; }
+.keypad button { width: 80px; height: 68px; border-radius: 34px; border: 0; background: var(--app-surface-2); font-family: inherit; font-size: 1.8rem; color: var(--ion-text-color); display: grid; place-items: center; cursor: pointer; }
+.keypad button:active { background: var(--app-border); }
+.keypad .key-plain { background: none; font-size: 1.7rem; }
+.keypad .key-plain:first-of-type ion-icon { color: var(--ion-color-primary); }
+.lock-wrap > ion-button[expand='block'] { width: 100%; margin-top: 16px; }
+.lock-forgot { margin-top: 20px; font-weight: 700; }
+/* PIN fields: the wide spacing is for the digits only, never the label. */
+ion-input.pin-input { letter-spacing: normal; font-size: 1rem; }
+ion-input.pin-input .native-input { letter-spacing: 0.4em; font-size: 1.4rem; text-align: center; }
+ion-input.pin-input .label-text-wrapper { letter-spacing: normal; }

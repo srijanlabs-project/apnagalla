@@ -12,7 +12,7 @@ import { api } from '../../lib/api';
 import { db, type CreditNote, type DocBase, type DocLine, type Estimate, type Invoice } from '../../lib/db';
 import { gstViewOf } from '../../lib/gstView';
 import { t } from '../../lib/i18n';
-import { rupees } from '../../lib/format';
+import { dateIN, rupees } from '../../lib/format';
 import { computeTotals, creditableAmount, effectiveGstType, isNumberTaken, newEstimateDraft, newInvoiceDraft, previewNextNumber, saveCreditNote, saveEstimate, saveInvoice, seriesOf, PermissionError, putRecord, type DocKind } from '../../lib/repo';
 
 import CustomerPicker, { snapshotOf } from './CustomerPicker';
@@ -282,7 +282,12 @@ export default function DocEditorScreen({ kind }: { kind: DocKind }) {
           <IonButtons slot="start">
             <IonBackButton defaultHref={base} />
           </IonButtons>
-          <IonTitle>{wasDraft ? byKind(t('New invoice'), t('New estimate'), t('New credit note')) : t('Edit {number}', { number: doc.number })}</IonTitle>
+          <IonTitle>
+            <span className="sale-title">
+              {wasDraft ? byKind(t('New invoice'), t('New estimate'), t('New credit note')) : t('Edit {number}', { number: doc.number })}
+              <small>{[wasDraft ? doc.number : '', dateIN(doc.date)].filter(Boolean).join(' · ')}</small>
+            </span>
+          </IonTitle>
         </IonToolbar>
       </IonHeader>
 
@@ -295,9 +300,9 @@ export default function DocEditorScreen({ kind }: { kind: DocKind }) {
 
         <PartySection c={c} />
         <LinesSection c={c} />
-        <TotalsSection c={c} />
         <AdjustSection c={c} />
         <HeaderSection c={c} />
+        <TotalsSection c={c} />
         <ExtrasSection c={c} />
       </IonContent>
 

@@ -2,7 +2,7 @@
 
 import { IonButton, IonIcon, IonItem, IonLabel, IonList, IonNote } from '@ionic/react';
 
-import { addOutline, barcodeOutline } from 'ionicons/icons';
+import { addOutline, barcodeOutline, cubeOutline } from 'ionicons/icons';
 
 import { FormSection } from '../../../components/Fields';
 
@@ -21,6 +21,15 @@ export default function LinesSection({ c }: { c: EditorCtx }) {
     <>
         {/* ---------- lines ---------- */}
         <FormSection title={t('Items')}>
+          <div className="lines-card">
+          {doc.lines.length === 0 && (
+            <div className="lines-empty">
+              <span>
+                <IonIcon icon={cubeOutline} />
+              </span>
+              <p>{t('No items added yet')}</p>
+            </div>
+          )}
           <IonList className="line-list">
             {doc.lines.map((l, i) => {
               const r = totals.lines[i]!;
@@ -48,7 +57,7 @@ export default function LinesSection({ c }: { c: EditorCtx }) {
             <div className="field-row">
               <IonButton
                 expand="block"
-                fill="outline"
+                fill={doc.lines.length ? 'outline' : 'solid'}
                 onClick={() => setEditing({ line: { id: newId(), name: '', qty: 1, unit: settings.units[0] ?? 'pcs', rate: 0, rateIncludesTax: false, taxPct: settings.defaultTaxPct }, isNew: true })}
               >
                 <IonIcon icon={addOutline} slot="start" /> {t('Add item')}
@@ -58,6 +67,7 @@ export default function LinesSection({ c }: { c: EditorCtx }) {
               </IonButton>
             </div>
           )}
+          </div>
           <BarcodeScanner
             isOpen={scanning}
             continuous

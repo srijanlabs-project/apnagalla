@@ -1,6 +1,6 @@
 import { IonChip, IonIcon, IonLabel, IonSpinner, useIonAlert } from '@ionic/react';
 import { liveQuery } from 'dexie';
-import { alertCircleOutline, cloudDoneOutline, cloudOfflineOutline, cloudUploadOutline } from 'ionicons/icons';
+import { alertCircleOutline, checkmarkOutline, cloudOfflineOutline, cloudUploadOutline } from 'ionicons/icons';
 import { useEffect, useState } from 'react';
 import { db } from '../lib/db';
 import { t } from '../lib/i18n';
@@ -73,8 +73,9 @@ export default function SyncBadge() {
     );
   } else {
     chip = (
-      <IonChip color="success" outline aria-label={t('All changes synced')}>
-        <IonIcon icon={cloudDoneOutline} />
+      <IonChip className="sync-ok" aria-label={t('All changes synced')}>
+        <IonIcon icon={checkmarkOutline} />
+        <IonLabel>{t('Synced')}</IonLabel>
       </IonChip>
     );
   }

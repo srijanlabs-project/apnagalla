@@ -757,6 +757,14 @@ the app side is built anyway and switches on when that arrives.
   - **The page:** Hindi and English install steps and the SHA-256. It is linked from the marketing page footer and Help → "Install on a phone without the Play Store".
 - **The GitHub repository can be made private:** nothing reads the code from GitHub except Railway's deploy, which keeps working through its GitHub app.
 
+#### R17 look (4 Dec 2026: the owner's four screen designs)
+- **Home:** the store's badge (logo, or its two letters), name, the date and who is signed in; a green **Synced** pill. The day-end card (Store is closed / day not closed / closing time) with one dark button sits on top, then a big **New sale** bar, then New invoice / estimate / expense tiles. Today's sales is one big card with Cash, UPI and On credit under it; urgent deliveries is a full-width row.
+- **New sale:** the customer pill (Walk-in) is in the header; a grey search box with a green scan button; **Quick add** chips; the cart shows "Cart · n items" with Clear, one card per line (letters tile, price per unit, − qty +, Edit price); the bottom bar is Hold and a big Pay button. Discount, coupon and credit-note chips sit under the cart, so the search box never jumps.
+- **New invoice:** a blue line when the store is not GST-registered (Change opens Business profile); BILL TO and ITEMS labels; a dashed Select customer card; an empty-items card with Add item and Scan; the folds come before the totals card.
+- **PIN:** the store's badge, "Welcome back", dots and a big keypad (fingerprint key when it is on). A new PIN remembers its length, so the app unlocks on the last digit; a PIN set before this shows an Unlock button.
+- **Everywhere:** a slightly deeper green, flat headers, rounded white cards, and a soft pill behind the open tab's icon. The App lock page's PIN label no longer spreads over the button.
+- Labels are in English and Hindi; the other languages show English for the new labels until they are translated.
+
 ## 11. Your action items (can run in parallel with the build)
 - [ ] Start **TRAI DLT registration** with an SMS provider (business entity, sender ID, OTP template). Takes days to weeks; until it's done, OTP runs in test mode.
 - [ ] Create a **Google Play developer account**.

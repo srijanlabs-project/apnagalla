@@ -21,6 +21,8 @@ interface LockConfig {
   hash: string;
   biometric: boolean;
   failed: number;
+  /** PIN length (4–6), so the keypad unlocks on the last digit. Older locks do not have it. */
+  len?: number;
 }
 
 /** R13: the web app too (a shop computer); fingerprint only on the phone. */
@@ -53,7 +55,12 @@ export const validPin = (pin: string) => /^\d{4,6}$/.test(pin);
 export async function setPin(pin: string, biometric: boolean): Promise<void> {
   if (!validPin(pin)) throw new Error(t('The PIN must be 4 to 6 digits'));
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  await secure.set(KEY, { salt: b64(salt), hash: await hashPin(pin, salt), biometric, failed: 0 } satisfies LockConfig);
+  await secure.set(KEY, { salt: b64(salt), hash: await hashPin(pin, salt), biometric, failed: 0, len: pin.length } satisfies LockConfig);
+}
+
+/** The PIN's length, when known (locks set before 4 Dec 2026 do not record it). */
+export async function pinLength(): Promise<number | null> {
+  return (await load())?.len ?? null;
 }
 
 export async function setBiometric(on: boolean): Promise<void> {

@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { IonButton, IonContent, IonIcon, IonInput, IonPage, IonSpinner, IonText, IonToggle } from '@ionic/react';
-import { fingerPrintOutline, lockClosedOutline } from 'ionicons/icons';
+import { backspaceOutline, fingerPrintOutline, lockClosedOutline } from 'ionicons/icons';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   RELOCK_AFTER_MS,
@@ -11,6 +11,7 @@ import {
   clearLock,
   lockEnabled,
   lockSupported,
+  pinLength,
   setPin,
   triesLeft,
   unlockWithBiometric,
@@ -125,42 +126,82 @@ function LockScreen({ onUnlocked, onForgot }: { onUnlocked: () => void; onForgot
     setMsg(r.triesLeft === 1 ? t('Wrong PIN. 1 try left before you must verify with OTP.') : t('Wrong PIN. {count} tries left.', { count: r.triesLeft }));
   }
 
+  // The keypad: a PIN of known length unlocks on its last digit; an older lock shows Unlock.
+  const [len, setLen] = useState<number | null>(null);
+  useEffect(() => void pinLength().then(setLen), []);
+  function press(d: string) {
+    if (busy) return;
+    setMsg(null);
+    if (d === 'back') return setPinText(pin.slice(0, -1));
+    if (pin.length >= (len ?? 6)) return;
+    const next = pin + d;
+    setPinText(next);
+    if (len && next.length === len) void submit(next);
+  }
+  // A computer's keyboard works too.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (/^\d$/.test(e.key)) press(e.key);
+      else if (e.key === 'Backspace') press('back');
+      else if (e.key === 'Enter') void submit();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  const name = membership?.businessName ?? 'ApnaGalla';
+  const dots = len ?? Math.max(4, pin.length);
+
   return (
     <IonPage>
       <IonContent className="ion-padding lock-screen">
-        <IonIcon icon={lockClosedOutline} className="lock-icon" />
-        <h2>{membership?.businessName ?? 'ApnaGalla'}</h2>
-        <p>{t('Enter your PIN')}</p>
-        <IonInput
-          className="pin-input"
-          type="password"
-          inputmode="numeric"
-          maxlength={6}
-          fill="outline"
-          value={pin}
-          aria-label={t('PIN')}
-          onIonInput={sync((e) => {
-            const v = String(e.detail.value ?? '').replace(/\D/g, '');
-            setPinText(v);
-            setMsg(null);
-          })}
-          onKeyDown={(e) => e.key === 'Enter' && void submit()}
-        />
-        {msg && <IonText color="danger">{msg}</IonText>}
-        <IonButton expand="block" disabled={!validPin(pin) || busy} onClick={() => void submit()}>
-          {busy ? <IonSpinner name="dots" /> : t('Unlock')}
-        </IonButton>
-        {bio && (
-          <IonButton expand="block" fill="outline" onClick={() => void tryBio()}>
-            <IonIcon icon={fingerPrintOutline} slot="start" /> {t('Use fingerprint')}
+        <div className="lock-wrap">
+          <div className="lock-avatar">{initials(name)}</div>
+          <h2>{t('Welcome back')}</h2>
+          <p className="lock-sub">{t('Enter your {count}-digit PIN for {name}', { count: len ?? '4–6', name })}</p>
+          <div className={msg ? 'pin-dots wrong' : 'pin-dots'} aria-label={t('PIN')} role="status">
+            {Array.from({ length: dots }, (_, i) => (
+              <span key={i} className={i < pin.length ? 'on' : undefined} />
+            ))}
+          </div>
+          <p className="lock-msg">{busy ? <IonSpinner name="dots" /> : msg && <IonText color="danger">{msg}</IonText>}</p>
+          <div className="keypad">
+            {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+              <button key={d} type="button" onClick={() => press(d)}>
+                {d}
+              </button>
+            ))}
+            {bio ? (
+              <button type="button" className="key-plain" onClick={() => void tryBio()} aria-label={t('Use fingerprint')}>
+                <IonIcon icon={fingerPrintOutline} />
+              </button>
+            ) : (
+              <span />
+            )}
+            <button type="button" onClick={() => press('0')}>
+              0
+            </button>
+            <button type="button" className="key-plain" onClick={() => press('back')} aria-label={t('Delete')}>
+              <IonIcon icon={backspaceOutline} />
+            </button>
+          </div>
+          {!len && (
+            <IonButton expand="block" disabled={!validPin(pin) || busy} onClick={() => void submit()}>
+              {t('Unlock')}
+            </IonButton>
+          )}
+          <IonButton fill="clear" onClick={onForgot} className="lock-forgot">
+            {t('Forgot PIN? Verify with OTP')}
           </IonButton>
-        )}
-        <IonButton expand="block" fill="clear" color="medium" onClick={onForgot}>
-          {t('Forgot PIN? Verify with OTP')}
-        </IonButton>
+        </div>
       </IonContent>
     </IonPage>
   );
+}
+
+/** "Srijan Labs" → "SL" (the store's letters in the round badge). */
+export function initials(name: string): string {
+  const w = name.trim().split(/\s+/).filter(Boolean);
+  return ((w[0]?.[0] ?? '') + (w[1]?.[0] ?? w[0]?.[1] ?? '')).toUpperCase() || 'AG';
 }
 
 function SetupLock({ required, onDone }: { required: boolean; onDone: () => void | Promise<void> }) {
