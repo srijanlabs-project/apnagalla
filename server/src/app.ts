@@ -1282,6 +1282,7 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
       trialDays: env.TRIAL_DAYS,
       trial: { bills: TRIAL_LIMITS.billsTotal ?? 0, items: TRIAL_LIMITS.items ?? 0, customers: TRIAL_LIMITS.customers ?? 0 },
       supportPhone: env.APNAGALLA_SUPPORT_PHONE ?? null,
+      ai: await ai.settings().then((s) => (s.enabled ? { monthly: s.monthly, welcome: s.welcome } : null), () => null),
     });
     return reply.header('Cache-Control', 'public, max-age=300').type('text/html; charset=utf-8').send(page);
   });

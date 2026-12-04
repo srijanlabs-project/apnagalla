@@ -11,6 +11,8 @@ export interface HomePageInput {
   trialDays: number;
   trial: { bills: number; items: number; customers: number };
   supportPhone?: string | null;
+  /** AI credits each plan gets a month, and the one-time welcome credits; null while AI credits are off. */
+  ai?: { monthly: Record<string, number>; welcome: number } | null;
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -28,22 +30,29 @@ const ICON: Record<string, string> = {
   scan: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M8 8v8M11 8v8M14 8v8M17 8v8"/>',
   lang: '<path d="M4 5h9M8.5 3v2M6 5c.5 3 3 6 6 7.5"/><path d="M11 5c-.8 3.2-3.4 6.2-6.5 7.5"/><path d="M13 21l4-9 4 9M14.5 18h5"/>',
   print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+  ai: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  gift: '<rect x="3" y="9" width="18" height="4" rx="1"/><path d="M5 13v8h14v-8M12 9v12"/><path d="M12 9c-1.5-3-5-3.5-5-1.2C7 9 9.5 9 12 9zM12 9c1.5-3 5-3.5 5-1.2C17 9 14.5 9 12 9z"/>',
+  laptop: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>',
   shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
 };
 const icon = (name: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[name] ?? ''}</svg>`;
 
 const FEATURES: { icon: string; title: string; text: string }[] = [
-  { icon: 'bill', title: 'GST bills in seconds', text: 'Counter sale or full GST invoice, cash, UPI or udhaar. A UPI QR on every bill.' },
+  { icon: 'bill', title: 'GST bills in seconds', text: 'Counter sale or full GST invoice, cash, UPI or udhaar. A UPI QR on every bill, as a PDF or a thermal receipt.' },
   { icon: 'wifi', title: 'Works without internet', text: 'Keep billing when the net is down. Everything syncs when you are back online.' },
   { icon: 'whatsapp', title: 'Share on WhatsApp', text: 'Send the bill as a PDF, and payment reminders to customers who owe you.' },
+  { icon: 'ai', title: 'AI that saves typing', text: 'Photograph a supplier bill and it becomes a purchase entry. A WhatsApp or voice order becomes a draft bill.' },
+  { icon: 'bell', title: 'Your shop every morning', text: 'A morning notification with yesterday’s sales, money to collect, low stock and payments due.' },
   { icon: 'book', title: 'Khata and udhaar', text: 'Who owes what, part payments, and a "To collect" list for the day.' },
-  { icon: 'box', title: 'Stock and purchases', text: 'Stock goes down with each sale. Low-stock alerts, suppliers and purchase bills.' },
+  { icon: 'box', title: 'Stock and purchases', text: 'Stock goes down with each sale. Low-stock and expiry alerts, suppliers and purchase bills.' },
   { icon: 'scan', title: 'Barcode and product list', text: 'Scan with the phone camera, or pick from a ready list of thousands of products.' },
+  { icon: 'gift', title: 'Wishes, coupons and loyalty', text: 'Birthday and anniversary wishes with a ready message, personal coupons, offers and loyalty points.' },
   { icon: 'store', title: 'Your own online store', text: 'A shop page with your items and prices. Customers order, you get it on the phone.' },
   { icon: 'chart', title: 'Reports and day-end', text: 'Sales, profit, GST summary and GSTR-1. Count the cash and close the day.' },
   { icon: 'team', title: 'Staff with permissions', text: 'Each staff member bills from their own phone, with their own bill series.' },
-  { icon: 'print', title: 'Print or PDF', text: 'A4 invoices with your logo, or receipts on a Bluetooth thermal printer.' },
-  { icon: 'lang', title: 'In your language', text: 'English, Hindi, Gujarati and Punjabi.' },
+  { icon: 'laptop', title: 'Phone and computer', text: 'Bill at the counter on your phone, and see the books on a computer in the browser, always in sync.' },
+  { icon: 'lang', title: 'In your language', text: 'Hindi, Gujarati, Punjabi, Marathi, Bangla, Tamil, Telugu, Kannada and English.' },
   { icon: 'shield', title: 'Your data is safe', text: 'Login with your phone number. Data is backed up on the server, never sold.' },
 ];
 
@@ -55,7 +64,9 @@ const FAQ: [string, string][] = [
   ['Is my data safe if I lose my phone?', 'Yes. Everything is backed up on our server. Log in on a new phone with your number and it all comes back.'],
   ['Are the bills GST compliant?', 'Yes: GSTIN, HSN, CGST/SGST or IGST, and GSTR-1 / GSTR-3B summaries for your CA.'],
   ['What happens after the free trial?', 'Your shop moves to the Free plan, with no loss of data. Upgrade to Dukan or Dukan Pro whenever you are ready.'],
-  ['How do I pay for a plan?', 'Contact us and we send a GST invoice. Your plan is switched on as soon as it is paid.'],
+  ['Which languages does it speak?', 'Hindi, Gujarati, Punjabi, Marathi, Bangla, Tamil, Telugu, Kannada and English. Each person picks their own language on their phone, and receipts print in the language you choose.'],
+  ['How do I pay for a plan?', 'Online, from More → Plan in the app or on the website, with UPI, card or net banking. Your plan switches on as soon as the payment goes through, and the GST invoice is in the app.'],
+  ['I have more than 3 shops. Can I use Dukan Pro?', 'Yes. Dukan Pro covers 3 of your shops, and you can add more shops at a special price. Message us and we set it up.'],
 ];
 
 export function homePage(input: HomePageInput): string {
@@ -73,6 +84,7 @@ export function homePage(input: HomePageInput): string {
     free?.limits.items != null ? `Up to ${free.limits.items} items and ${free.limits.customers ?? 0} customers` : 'Items and customers',
     'GST bills, khata, stock and reports',
     'Works offline, WhatsApp sharing',
+    ...(input.ai?.welcome ? [`${input.ai.welcome} AI credits to try`] : []),
     '"Made with ApnaGalla" on bills',
   ];
   const linesOf = (p: PlanDto, prev: PlanFeature[]): string[] => {
@@ -85,7 +97,8 @@ export function homePage(input: HomePageInput): string {
       ...(prev.length ? [] : ['No ApnaGalla mark on your bills']),
       ...extra.map(esc),
       `${staff} staff login${staff === 1 ? '' : 's'}`,
-      ...(stores > 1 ? [`Covers ${stores} of your shops`] : []),
+      ...(stores > 1 ? [`Covers ${stores} of your shops, more at a special price`] : []),
+      ...(input.ai?.monthly[p.id] ? [`${input.ai.monthly[p.id]} AI credits every month`] : []),
     ];
   };
 
@@ -108,7 +121,7 @@ export function homePage(input: HomePageInput): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ApnaGalla: billing, khata and stock app for Indian shops</title>
-<meta name="description" content="GST billing, khata (udhaar), stock and an online store for your shop, on your Android phone. Works without internet. Free ${input.trialDays}-day trial. A product of Srijan Labs.">
+<meta name="description" content="GST billing, khata (udhaar), stock, AI bill scan and an online store for your shop, on your Android phone and computer. Works without internet. In 9 Indian languages. Free ${input.trialDays}-day trial. A product of Srijan Labs.">
 <meta property="og:title" content="ApnaGalla: billing app for your shop">
 <meta property="og:description" content="GST bills, khata, stock and an online store on your phone. Works offline. Free ${input.trialDays}-day trial.">
 <meta property="og:image" content="/icon-180.png">
@@ -193,7 +206,7 @@ footer nav{display:flex;gap:20px}footer nav a{color:var(--muted)}
   <div>
     <span class="eyebrow">Made for Indian shops</span>
     <h1>Billing, khata and stock for your shop, <em>on your phone</em>.</h1>
-    <p class="lead">Make GST bills, send them on WhatsApp, track udhaar and stock, and get your own online store. It keeps working when the internet doesn't.</p>
+    <p class="lead">Make GST bills, send them on WhatsApp, track udhaar and stock, scan supplier bills with AI, and get your own online store. In your language, and it keeps working when the internet doesn't.</p>
     <div class="cta"><a class="btn solid" href="/app">Start free trial</a><a class="btn line" href="#pricing">See prices</a></div>
     <p class="note">${input.trialDays} days free with every feature. No card needed. Android app on Google Play soon.</p>
   </div>
@@ -209,7 +222,7 @@ footer nav{display:flex;gap:20px}footer nav a{color:var(--muted)}
 
 <section id="features"><div class="wrap">
   <h2>Everything your counter needs</h2>
-  <p class="sub">One app for billing, money owed, stock and selling online. Simple enough for the first day, complete enough for a busy shop.</p>
+  <p class="sub">One app for billing, money owed, stock, customers and selling online. Simple enough for the first day, complete enough for a busy shop.</p>
   <div class="grid">${FEATURES.map((f) => `<div class="feat">${icon(f.icon)}<h3>${esc(f.title)}</h3><p>${esc(f.text)}</p></div>`).join('')}</div>
 </div></section>
 
