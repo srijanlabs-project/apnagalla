@@ -1,4 +1,5 @@
-import { IonBadge, IonIcon, IonItem, IonLabel, IonList, IonListHeader, IonSearchbar, IonSelect, IonSelectOption, IonToggle, useIonAlert } from '@ionic/react';
+import { IonBadge, IonIcon, IonItem, IonLabel, IonList, IonRouterLink, IonSearchbar, IonSelect, IonSelectOption, IonToggle, useIonAlert } from '@ionic/react';
+import { appsOutline, chevronForward } from 'ionicons/icons';
 import { useEffect, useState } from 'react';
 import { extraOn, type ShopExtra } from '../../lib/shopExtras';
 import { APP_VERSION_LABEL } from '../../lib/version';
@@ -31,7 +32,6 @@ import {
   colorPaletteOutline,
   logOutOutline,
   peopleOutline,
-  personCircleOutline,
   phonePortraitOutline,
   desktopOutline,
   fastFoodOutline,
@@ -89,7 +89,6 @@ export default function MoreScreen() {
       rows: [
         { label: on('orders') ? t('Estimates, work orders and challans') : t('Estimates'), icon: clipboardOutline, link: '/tabs/estimates' },
         { label: t('Field visits'), icon: locationOutline, link: '/tabs/customers/visits', show: on('visits') },
-        { label: t('Turn on more features'), icon: settingsOutline, link: '/tabs/more/invoice-settings?show=features', note: t('Online store, orders, books, staff, visits, rentals, jewellery…') },
         { label: t('Deliveries'), icon: carOutline, link: '/tabs/deliveries' },
         { label: t('Jobs and repairs'), icon: constructOutline, link: '/tabs/jobs', show: on('jobs') },
         { label: t('Gift vouchers'), icon: pricetagOutline, link: '/tabs/vouchers', show: on('vouchers') },
@@ -179,63 +178,95 @@ export default function MoreScreen() {
     }
   }
 
+  const featuresLabel = t('Turn on more features');
+  const featuresNote = t('Online store, orders, books, staff, visits, rentals, jewellery and more');
+  const showFeatures = !needle || featuresLabel.toLowerCase().includes(needle) || featuresNote.toLowerCase().includes(needle);
+
   return (
-    <PageShell title={t('More')} padded={false}>
-      <IonList inset>
-        <IonItem lines="none">
-          <IonIcon icon={personCircleOutline} slot="start" />
-          <IonLabel>
-            <h2>{me?.user.name}</h2>
-            <p>{me ? formatIndianMobile(me.user.phone) : ''}</p>
-          </IonLabel>
-        </IonItem>
-      </IonList>
+    <PageShell
+      title={t('More')}
+      padded={false}
+      big
+      below={<IonSearchbar className="head-search" value={q} onIonInput={(e) => setQ(e.detail.value ?? '')} placeholder={t('Search settings and pages')} />}
+    >
+      {!needle && (
+        <IonList inset className="card-list me-card">
+          <IonItem lines="full" routerLink="/tabs/more/business" detail={false}>
+            <div className="avatar huge" slot="start">
+              {(me?.user.name ?? '?').slice(0, 1).toUpperCase()}
+            </div>
+            <IonLabel>
+              <h2>{me?.user.name}</h2>
+              <p>{me ? formatIndianMobile(me.user.phone) : ''}</p>
+            </IonLabel>
+            <span slot="end" className="link-text">
+              {t('Profile')}
+            </span>
+          </IonItem>
+          <IonItem routerLink="/tabs/more/stores" detail={false} lines="none">
+            <span className="icon-tile grey" slot="start">
+              <IonIcon icon={storefrontOutline} />
+            </span>
+            <IonLabel>
+              <h2>{membership?.businessName}</h2>
+              <p>{storeCount > 1 ? t('Current store · {count} stores, switch or add', { count: storeCount }) : t('Current store · Switch or add another')}</p>
+            </IonLabel>
+            {(me?.invites.length ?? 0) > 0 && (
+              <IonBadge slot="end" color="primary">
+                {me!.invites.length > 1 ? t('{count} invites', { count: me!.invites.length }) : t('1 invite')}
+              </IonBadge>
+            )}
+            <IonIcon icon={chevronForward} slot="end" className="row-chev" />
+          </IonItem>
+        </IonList>
+      )}
 
-      <IonList inset>
-        <IonItem routerLink="/tabs/more/stores" detail lines="none">
-          <IonIcon icon={storefrontOutline} slot="start" />
-          <IonLabel>
-            {membership?.businessName}
-            <p>{storeCount > 1 ? t('Switch store ({count} stores)', { count: storeCount }) : t('Stores · add another store')}</p>
-          </IonLabel>
-          {(me?.invites.length ?? 0) > 0 && (
-            <IonBadge slot="end" color="primary">
-              {me!.invites.length > 1 ? t('{count} invites', { count: me!.invites.length }) : t('1 invite')}
-            </IonBadge>
-          )}
-        </IonItem>
-      </IonList>
-
-      <div className="more-search">
-        <IonSearchbar value={q} onIonInput={(e) => setQ(e.detail.value ?? '')} placeholder={t('Search settings and pages')} />
-      </div>
-
-      {groups.map((g) => {
+      {groups.map((g, gi) => {
         const rows = g.rows.filter((r) => r.show !== false && (!needle || r.label.toLowerCase().includes(needle) || (r.note ?? '').toLowerCase().includes(needle)));
-        if (!rows.length) return null;
         return (
-          <IonList inset key={g.title}>
-            <IonListHeader>
-              <IonLabel>{g.title}</IonLabel>
-            </IonListHeader>
-            {rows.map((r, i) => (
-              <IonItem key={r.label} routerLink={r.link} href={r.href} detail lines={i === rows.length - 1 ? 'none' : 'full'}>
-                <IonIcon icon={r.icon} slot="start" />
-                <IonLabel>
-                  {r.label}
-                  {r.note && <p>{r.note}</p>}
-                </IonLabel>
-              </IonItem>
-            ))}
-          </IonList>
+          <div key={g.title}>
+            {rows.length > 0 && (
+              <>
+                <h3 className="eyebrow group-title">{g.title}</h3>
+                <IonList inset className="card-list">
+                  {rows.map((r, i) => (
+                    <IonItem key={r.label} routerLink={r.link} href={r.href} detail={false} lines={i === rows.length - 1 ? 'none' : 'full'}>
+                      <span className="icon-tile" slot="start">
+                        <IonIcon icon={r.icon} />
+                      </span>
+                      <IonLabel>
+                        {r.label}
+                        {r.note && <p>{r.note}</p>}
+                      </IonLabel>
+                      <IonIcon icon={chevronForward} slot="end" className="row-chev" />
+                    </IonItem>
+                  ))}
+                </IonList>
+              </>
+            )}
+            {gi === 0 && showFeatures && (
+              <IonRouterLink routerLink="/tabs/more/invoice-settings?show=features" className="promo-card">
+                <span className="card-in">
+                  <span className="promo-icon">
+                    <IonIcon icon={appsOutline} />
+                  </span>
+                  <span className="promo-text">
+                    <b>{featuresLabel}</b>
+                    <small>{featuresNote}</small>
+                  </span>
+                  <IonIcon icon={chevronForward} />
+                </span>
+              </IonRouterLink>
+            )}
+          </div>
         );
       })}
-      {needle && !groups.some((g) => g.rows.some((r) => r.show !== false && (r.label.toLowerCase().includes(needle) || (r.note ?? '').toLowerCase().includes(needle)))) && (
+      {needle && !showFeatures && !groups.some((g) => g.rows.some((r) => r.show !== false && (r.label.toLowerCase().includes(needle) || (r.note ?? '').toLowerCase().includes(needle)))) && (
         <p className="section-note ion-padding-horizontal">{t('Nothing found. Some features are off: turn them on in Invoice settings → Shop features.')}</p>
       )}
 
       {!needle && (
-        <IonList inset>
+        <IonList inset className="card-list settings-card">
           <IonItem lines="full">
             <IonIcon icon={languageOutline} slot="start" />
             <IonSelect

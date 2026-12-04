@@ -763,6 +763,11 @@ the app side is built anyway and switches on when that arrives.
 - **New invoice:** a blue line when the store is not GST-registered (Change opens Business profile); BILL TO and ITEMS labels; a dashed Select customer card; an empty-items card with Add item and Scan; the folds come before the totals card.
 - **PIN:** the store's badge, "Welcome back", dots and a big keypad (fingerprint key when it is on). A new PIN remembers its length, so the app unlocks on the last digit; a PIN set before this shows an Unlock button.
 - **Everywhere:** a slightly deeper green, flat headers, rounded white cards, and a soft pill behind the open tab's icon. The App lock page's PIN label no longer spreads over the button.
+- **The four main tabs (part 2):** a big bold title with the search box (and tabs or buttons) on the header's white.
+  - **More:** a card with you (Profile opens Business profile) and the current store (switch or add). Each group is a card under a small heading, with green icon tiles. "Turn on more features" is a dark card after Sell.
+  - **Customers:** Import contacts, Reminders and ⋯ under the search. "All customers · n" with a sort switch (A–Z or most due). A card per customer with call and WhatsApp buttons and any amount pending. "Bring in your regulars" (import from the phone) shows while a shop has fewer than 10 customers. An "Add customer" button.
+  - **Invoices:** Invoices / Estimates / Returns as a grey track. Search plus a filter button (dates, customer and kind open under it). Status pills with counts (All, Unpaid, Overdue, Paid, Draft). Collected and Outstanding cards. Bills grouped by day with the day's count and total. An overdue bill shows "Due 3 Dec · 1 day late" with Send reminder (WhatsApp, the shop's reminder text).
+  - **Items:** Tools as a rounded button, search plus a scan button, pills with counts (All, Negative stock, Low on stock, categories). A red card says how many items are below zero, with Fix stock (opens the item's stock, or filters when several). A card per item with its letters or photo, price and a stock pill (red when below zero or low).
 - Labels are in English and Hindi; the other languages show English for the new labels until they are translated.
 
 ## 11. Your action items (can run in parallel with the build)

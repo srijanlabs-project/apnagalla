@@ -18,50 +18,49 @@ interface Props {
   avatar?: ReactNode;
   /** A small grey line under the title (e.g. the date and who is signed in). */
   subtitle?: string;
+  /** A large bold title (the main tabs: More, Customers, Invoices, Items). */
+  big?: boolean;
+  /** Fixed under the title, on the header's white (search box, tabs, buttons). */
+  below?: ReactNode;
 }
 
-export default function PageShell({ title, backHref, children, padded = true, titleLink, headerEnd, footer, avatar, subtitle }: Props) {
+export default function PageShell({ title, backHref, children, padded = true, titleLink, headerEnd, footer, avatar, subtitle, big, below }: Props) {
+  const text = titleLink ? (
+    <IonRouterLink routerLink={titleLink} color="dark" className="title-link">
+      {title}
+      <IonIcon icon={chevronDown} aria-hidden="true" />
+    </IonRouterLink>
+  ) : null;
   return (
     <IonPage>
-      <IonHeader>
+      <IonHeader className={below ? 'header-with-below' : undefined}>
         <IonToolbar>
           {backHref && (
             <IonButtons slot="start">
               <IonBackButton defaultHref={backHref} />
             </IonButtons>
           )}
-          {avatar || subtitle ? (
+          {big ? (
+            <div slot="start" className="page-head big">
+              <h1>{title}</h1>
+            </div>
+          ) : avatar || subtitle ? (
             <div slot="start" className="page-head">
               {avatar && <div className="page-avatar">{avatar}</div>}
               <div className="page-head-text">
-                {titleLink ? (
-              <IonRouterLink routerLink={titleLink} color="dark" className="title-link">
-                {title}
-                <IonIcon icon={chevronDown} aria-hidden="true" />
-              </IonRouterLink>
-            ) : (
-                  <strong>{title}</strong>
-                )}
+                {text ?? <strong>{title}</strong>}
                 {subtitle && <small>{subtitle}</small>}
               </div>
             </div>
           ) : (
-            <IonTitle>
-              {titleLink ? (
-              <IonRouterLink routerLink={titleLink} color="dark" className="title-link">
-                {title}
-                <IonIcon icon={chevronDown} aria-hidden="true" />
-              </IonRouterLink>
-            ) : (
-                title
-              )}
-            </IonTitle>
+            <IonTitle>{text ?? title}</IonTitle>
           )}
           <IonButtons slot="end">
             {headerEnd}
             <SyncBadge />
           </IonButtons>
         </IonToolbar>
+        {below && <div className="header-below">{below}</div>}
       </IonHeader>
       <IonContent className={padded ? 'ion-padding' : undefined}>{children}</IonContent>
       {footer && <IonFooter className="action-footer">{footer}</IonFooter>}

@@ -1,5 +1,5 @@
+import { billReminderText, openWhatsApp } from '../../../lib/contact';
 import { IonButton, IonIcon, IonSpinner, useIonAlert, useIonRouter, useIonToast } from '@ionic/react';
-import { formatDateIN } from '@invoice/shared';
 
 import { ellipsisHorizontal, logoWhatsapp, shareSocialOutline, swapHorizontalOutline, walletOutline } from 'ionicons/icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -163,13 +163,7 @@ export function useBillActions(p: BillData, d: Derived) {
 
   function onReminder() {
     if (!inv) return;
-    const msg = settings.reminderTemplate
-      .replaceAll('{name}', inv.billTo?.name ?? '')
-      .replaceAll('{pending}', (pending / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 }))
-      .replaceAll('{number}', inv.number)
-      .replaceAll('{date}', formatDateIN(inv.date))
-      .replaceAll('{business}', profile.name);
-    window.open(`https://wa.me/${inv.billTo?.phone?.replace('+', '') ?? ''}?text=${encodeURIComponent(msg)}`, '_blank');
+    openWhatsApp(inv.billTo?.phone, billReminderText(settings, profile.name, inv, pending));
   }
 
   const askCancel = (header: string, message: string, label: string, run: (reason?: string) => Promise<unknown>) =>

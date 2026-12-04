@@ -1,11 +1,12 @@
 import { remindersDue } from '../../lib/reminders';
 import { extraOn } from '../../lib/shopExtras';
 import { customerFromContact, pickPhoneContact } from '../../lib/phoneContacts';
-import { IonBadge, IonButton, IonChip, IonFab, IonFabButton, IonIcon, IonItem, IonLabel, IonList, IonNote, IonSearchbar, useIonRouter, useIonToast, useIonActionSheet } from '@ionic/react';
+import { IonBadge, IonButton, IonChip, IonFab, IonIcon, IonItem, IonLabel, IonList, IonSearchbar, useIonRouter, useIonToast, useIonActionSheet } from '@ionic/react';
+import { callPhone, openWhatsApp } from '../../lib/contact';
 import { groupsIn } from '../../components/GroupField';
 import { formatIndianMobile, todayISO } from '@invoice/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { add, notificationsOutline, peopleOutline, ellipsisHorizontal } from 'ionicons/icons';
+import { add, callOutline, chatbubbleOutline, downloadOutline, ellipsisHorizontal, notificationsOutline, peopleOutline, personAddOutline } from 'ionicons/icons';
 import { useMemo, useState } from 'react';
 import EmptyState from '../../components/EmptyState';
 import PageShell from '../../components/PageShell';
@@ -21,6 +22,7 @@ export default function CustomersScreen() {
   const [q, setQ] = useState('');
   const [group, setGroup] = useState<string | null>(null);
   const [leads, setLeads] = useState(false);
+  const [byDue, setByDue] = useState(false);
   const router = useIonRouter();
   const [toastC] = useIonToast();
   /** One contact from the phone's picker becomes a customer; without a picker, the .vcf import screen. */
@@ -66,97 +68,137 @@ export default function CustomersScreen() {
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     const list = customers ?? [];
-    return list.filter((c) => (leads ? c.stage === 'lead' : c.stage !== 'lead' && c.stage !== 'lost') && (!group || c.group === group) && (!s || c.name.toLowerCase().includes(s) || (c.phone ?? '').includes(s)));
-  }, [customers, q, group, leads]);
+    const shown = list.filter((c) => (leads ? c.stage === 'lead' : c.stage !== 'lead' && c.stage !== 'lost') && (!group || c.group === group) && (!s || c.name.toLowerCase().includes(s) || (c.phone ?? '').includes(s)));
+    // A–Z (the list comes sorted by name) or the most money pending first.
+    return byDue ? [...shown].sort((a, b) => (owed?.get(b.id) ?? 0) - (owed?.get(a.id) ?? 0)) : shown;
+  }, [customers, q, group, leads, byDue, owed]);
   const leadCount = (customers ?? []).filter((c) => c.stage === 'lead').length;
   const followDue = (customers ?? []).filter((c) => c.stage === 'lead' && c.followUp && c.followUp <= todayISO()).length;
   const groups = groupsIn(customers);
 
+  // Phone buttons inside a row: act, without opening the customer.
+  const stop = (e: React.MouseEvent, run: () => void) => {
+    e.preventDefault();
+    e.stopPropagation();
+    run();
+  };
+  const moreActions = () =>
+    void moreSheet({
+      buttons: [
+        ...(extraOn(settings, 'visits') ? [{ text: t('Field visits'), handler: () => router.push('/tabs/customers/visits') }] : []),
+        ...(isOwner ? [{ text: t('Import from Excel'), handler: () => router.push('/tabs/items/import?kind=customers') }] : []),
+        { text: t('Cancel'), role: 'cancel' },
+      ],
+    });
+
   return (
-    <PageShell title={t('Customers')} padded={false}>
-      <IonSearchbar value={q} onIonInput={(e) => setQ(String(e.detail.value ?? ''))} placeholder={t('Search name or phone')} />
+    <PageShell
+      title={t('Customers')}
+      padded={false}
+      big
+      below={
+        <>
+          <IonSearchbar className="head-search" value={q} onIonInput={(e) => setQ(String(e.detail.value ?? ''))} placeholder={t('Search name or phone')} />
+          <div className="head-actions">
+            <IonButton fill="outline" className="head-btn" onClick={() => void fromContacts()}>
+              <IonIcon icon={downloadOutline} slot="start" color="primary" />
+              {t('Import contacts')}
+            </IonButton>
+            <IonButton fill="outline" className="head-btn" routerLink="/tabs/customers/reminders">
+              <IonIcon icon={notificationsOutline} slot="start" />
+              {t('Reminders')}
+              {(dueCount ?? 0) > 0 && <IonBadge color="danger">{dueCount}</IonBadge>}
+            </IonButton>
+            <IonButton fill="outline" className="head-btn head-more" onClick={moreActions} aria-label={t('More')}>
+              <IonIcon icon={ellipsisHorizontal} slot="icon-only" />
+            </IonButton>
+          </div>
+        </>
+      }
+    >
       {groups.length > 0 && (
-        <div className="filter-chips">
-          <IonChip outline={!!group} color={!group ? 'primary' : undefined} onClick={() => setGroup(null)}>
+        <div className="filter-chips pill-chips">
+          <IonChip className={!group ? 'on' : undefined} onClick={() => setGroup(null)}>
             {t('All')}
           </IonChip>
           {groups.map((g) => (
-            <IonChip key={g} outline={group !== g} color={group === g ? 'primary' : undefined} onClick={() => setGroup(group === g ? null : g)}>
+            <IonChip key={g} className={group === g ? 'on' : undefined} onClick={() => setGroup(group === g ? null : g)}>
               {g}
             </IonChip>
           ))}
         </div>
       )}
       {(leadCount > 0 || leads) && (
-        <div className="filter-chips">
-          <IonChip outline={leads} color={!leads ? 'primary' : undefined} onClick={() => setLeads(false)}>
+        <div className="filter-chips pill-chips">
+          <IonChip className={!leads ? 'on' : undefined} onClick={() => setLeads(false)}>
             {t('Customers')}
           </IonChip>
-          <IonChip outline={!leads} color={leads ? 'primary' : undefined} onClick={() => setLeads(true)}>
+          <IonChip className={leads ? 'on' : undefined} onClick={() => setLeads(true)}>
             {t('Enquiries')} ({leadCount}){followDue > 0 && <IonBadge color="danger">{followDue}</IonBadge>}
           </IonChip>
         </div>
       )}
-      <div className="filter-chips">
-        <IonButton size="small" fill="clear" onClick={() => void fromContacts()}>
-          <IonIcon icon={peopleOutline} slot="start" /> {t('From phone contacts')}
-        </IonButton>
-        <IonButton size="small" fill="clear" routerLink="/tabs/customers/reminders">
-          <IonIcon icon={notificationsOutline} slot="start" /> {t('Reminders')}
-          {(dueCount ?? 0) > 0 && <IonBadge color="danger">{dueCount}</IonBadge>}
-        </IonButton>
-        <IonButton
-          size="small"
-          fill="clear"
-          onClick={() =>
-            void moreSheet({
-              buttons: [
-                ...(extraOn(settings, 'visits') ? [{ text: t('Field visits'), handler: () => router.push('/tabs/customers/visits') }] : []),
-                ...(isOwner ? [{ text: t('Import from Excel'), handler: () => router.push('/tabs/items/import?kind=customers') }] : []),
-                { text: t('Cancel'), role: 'cancel' },
-              ],
-            })
-          }
-        >
-          <IonIcon icon={ellipsisHorizontal} slot="icon-only" aria-label={t('More')} />
-        </IonButton>
-      </div>
       {customers && customers.length === 0 ? (
         <EmptyState icon={peopleOutline} title={t('No customers yet')} text={t('Add customers here, or directly while creating an invoice.')} />
       ) : (
-        <IonList>
-          {filtered.map((c) => {
-            const pending = owed?.get(c.id) ?? 0;
-            return (
-              <IonItem key={c.id} routerLink={`/tabs/customers/${c.id}`} detail={false}>
-                <div className="avatar" slot="start">
-                  {c.name.slice(0, 1).toUpperCase()}
-                </div>
-                <IonLabel>
-                  <h2>{c.name}</h2>
-                  <p>{c.phone ? formatIndianMobile(c.phone) : c.billingAddress.city ?? ''}</p>
-                  {c.stage === 'lead' && (
-                    <p className={c.followUp && c.followUp <= todayISO() ? 'text-danger' : undefined}>
-                      {[c.enquiry, c.followUp ? t('Follow up {date}', { date: dateIN(c.followUp) }) : ''].filter(Boolean).join(' · ')}
-                    </p>
+        <>
+          <div className="list-head">
+            <h3>
+              {leads ? t('Enquiries') : t('All customers')} · {filtered.length}
+            </h3>
+            <button type="button" onClick={() => setByDue(!byDue)}>
+              {byDue ? t('Sort: most due') : t('Sort: A–Z')}
+            </button>
+          </div>
+          <IonList className="card-list">
+            {filtered.map((c) => {
+              const pending = owed?.get(c.id) ?? 0;
+              return (
+                <IonItem key={c.id} routerLink={`/tabs/customers/${c.id}`} detail={false} lines="none" className="card-row">
+                  <div className="avatar big" slot="start">
+                    {c.name.slice(0, 1).toUpperCase()}
+                  </div>
+                  <IonLabel>
+                    <h2>{c.name}</h2>
+                    <p>{c.phone ? formatIndianMobile(c.phone) : c.billingAddress.city ?? ''}</p>
+                    {pending > 0 && <p className="text-danger row-due">{t('{amount} pending', { amount: rupees(pending) })}</p>}
+                    {c.stage === 'lead' && (
+                      <p className={c.followUp && c.followUp <= todayISO() ? 'text-danger' : undefined}>
+                        {[c.enquiry, c.followUp ? t('Follow up {date}', { date: dateIN(c.followUp) }) : ''].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                  </IonLabel>
+                  {c.phone && (
+                    <div slot="end" className="row-icons">
+                      <button type="button" aria-label={t('Call')} onClick={(e) => stop(e, () => callPhone(c.phone!))}>
+                        <IonIcon icon={callOutline} />
+                      </button>
+                      <button type="button" aria-label={t('WhatsApp')} onClick={(e) => stop(e, () => openWhatsApp(c.phone))}>
+                        <IonIcon icon={chatbubbleOutline} />
+                      </button>
+                    </div>
                   )}
-                </IonLabel>
-                {pending > 0 && (
-                  <IonNote slot="end" color="danger" className="amount-note">
-                    {rupees(pending)}
-                    <br />
-                    <small>{t('pending')}</small>
-                  </IonNote>
-                )}
-              </IonItem>
-            );
-          })}
-        </IonList>
+                </IonItem>
+              );
+            })}
+          </IonList>
+        </>
+      )}
+      {!leads && !q && (customers?.length ?? 0) < 10 && (
+        <button type="button" className="hint-card" onClick={() => void fromContacts()}>
+          <span className="hint-icon">
+            <IonIcon icon={personAddOutline} />
+          </span>
+          <span>
+            <b>{t('Bring in your regulars')}</b>
+            <small>{t('Import from your phone to bill faster, track credit and send payment reminders.')}</small>
+          </span>
+        </button>
       )}
       <IonFab slot="fixed" vertical="bottom" horizontal="end">
-        <IonFabButton routerLink="/tabs/customers/new" aria-label={t('Add customer')}>
-          <IonIcon icon={add} />
-        </IonFabButton>
+        <IonButton routerLink="/tabs/customers/new" className="fab-new">
+          <IonIcon icon={add} slot="start" /> {t('Add customer')}
+        </IonButton>
       </IonFab>
     </PageShell>
   );

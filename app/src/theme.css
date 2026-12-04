@@ -654,3 +654,109 @@ ion-button.quick-chip { margin: 0; min-height: 38px; --background: var(--app-tin
 ion-input.pin-input { letter-spacing: normal; font-size: 1rem; }
 ion-input.pin-input .native-input { letter-spacing: 0.4em; font-size: 1.4rem; text-align: center; }
 ion-input.pin-input .label-text-wrapper { letter-spacing: normal; }
+
+/* ---------- R17 look, part 2: More, Customers, Invoices, Items ---------- */
+/* Big title; search, tabs and buttons on the header's white below it. */
+.page-head.big { padding: 14px 4px 6px 16px; }
+.page-head.big h1 { margin: 0; font-size: 1.85rem; font-weight: 800; letter-spacing: -0.01em; color: var(--ion-text-color); }
+.header-with-below ion-toolbar:first-of-type { --border-width: 0; }
+.header-below { background: var(--ion-toolbar-background); border-bottom: 1px solid var(--app-border); padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+ion-searchbar.head-search { padding: 0; --background: var(--app-surface-2); --border-radius: 16px; --box-shadow: none; border: 1px solid var(--app-border); border-radius: 16px; }
+ion-searchbar.head-search .searchbar-input { min-height: 50px; }
+.head-search-row { display: flex; gap: 10px; align-items: center; }
+.head-search-row ion-searchbar { flex: 1; }
+.head-actions { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; }
+ion-button.head-btn { margin: 0; height: 48px; --background: var(--app-surface); --background-hover: var(--app-surface-2); --color: var(--ion-text-color); --border-color: var(--app-border); --border-width: 1px; --border-radius: 14px; font-weight: 600; }
+ion-button.head-btn ion-icon[slot='start'] { margin-right: 8px; }
+ion-button.head-btn ion-badge { margin-left: 6px; }
+ion-button.head-more, ion-button.head-square { width: 52px; --padding-start: 0; --padding-end: 0; }
+ion-button.head-square { height: 52px; flex: none; }
+ion-button.head-btn.on { --border-color: var(--ion-color-primary); --color: var(--ion-color-primary); }
+ion-toolbar ion-button.head-btn { height: 44px; margin-right: 8px; }
+
+/* Filter pills: white, the chosen one black; a count after the label. */
+.pill-chips { padding: 0; gap: 8px; }
+.pill-chips ion-chip { margin: 0; height: 40px; padding: 0 16px; border-radius: 999px; --background: var(--app-surface); --color: var(--ion-text-color); border: 1px solid var(--app-border); font-weight: 600; font-size: 0.95rem; }
+.pill-chips ion-chip.on { --background: var(--app-ink); --color: var(--ion-background-color); border-color: var(--app-ink); }
+.pill-chips ion-chip.danger { --color: var(--ion-color-danger); border-color: rgba(var(--ion-color-danger-rgb), 0.35); }
+.pill-chips ion-chip.danger.on { --background: var(--ion-color-danger); --color: #fff; border-color: var(--ion-color-danger); }
+.pill-chips ion-chip.warn { --color: #7a5a00; border-color: rgba(var(--ion-color-warning-rgb), 0.6); }
+.chip-count { margin-left: 6px; opacity: 0.6; font-weight: 500; }
+ion-content > .pill-chips { padding: 12px 16px 0; }
+.list-filters { padding: 12px 12px 0; }
+
+/* Tabs as a grey track with a white chosen tab. */
+ion-segment.pill-segment { background: var(--app-surface-2); border-radius: 16px; padding: 4px; --background: transparent; }
+ion-segment.pill-segment ion-segment-button { --indicator-height: 0; --border-radius: 12px; --color: var(--ion-color-medium); --color-checked: var(--ion-text-color); --background-checked: var(--app-surface); min-height: 44px; margin: 0; font-weight: 600; }
+ion-segment.pill-segment ion-segment-button.segment-button-checked { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); border-radius: 12px; }
+ion-segment.pill-segment ion-segment-button ion-label { font-size: 1rem; }
+
+/* "ALL CUSTOMERS · 1" above a list, with its sort or total at the right. */
+.list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 18px 18px 10px; }
+.list-head h3, .list-head button, .list-head > span { margin: 0; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ion-color-medium); }
+.list-head > span { text-transform: none; letter-spacing: 0; font-size: 0.9rem; font-weight: 600; }
+.list-head button { background: none; border: 0; padding: 4px 0 4px 12px; font-family: inherit; cursor: pointer; }
+
+/* Lists of cards: one card per row, or one card for a group (.grouped, .list-inset). */
+ion-list.card-list { background: transparent; padding: 0 16px; }
+ion-list.card-list .card-row { --background: var(--app-surface); --padding-start: 14px; --inner-padding-end: 14px; --min-height: 76px; border: 1px solid var(--app-border); border-radius: 18px; margin-bottom: 10px; }
+ion-list.card-list.grouped { margin: 0 16px; padding: 0; background: var(--app-surface); border: 1px solid var(--app-border); border-radius: 18px; overflow: hidden; }
+ion-list.card-list.grouped .card-row { border: 0; border-radius: 0; margin: 0; border-bottom: 1px solid var(--app-border); }
+ion-list.card-list.grouped .card-row:last-child { border-bottom: 0; }
+ion-list.list-inset.card-list { margin: 0 16px 12px; padding: 0; }
+ion-list.list-inset.card-list ion-item { --padding-start: 16px; --inner-padding-end: 16px; --min-height: 64px; --border-color: var(--app-border); }
+.group-title { margin: 20px 20px 8px; }
+.me-card { margin-top: 16px !important; }
+.avatar.big { width: 48px; height: 48px; font-size: 1.2rem; margin-right: 14px; }
+.avatar.huge { width: 56px; height: 56px; font-size: 1.4rem; background: var(--ion-color-primary); color: #fff; margin: 12px 14px 12px 0; }
+.avatar.grey { background: var(--app-surface-2); color: var(--ion-color-medium); font-size: 1.3rem; flex: none; }
+.icon-tile { width: 44px; height: 44px; border-radius: 12px; background: var(--app-tint); color: var(--ion-color-primary); display: grid; place-items: center; font-size: 1.3rem; margin-right: 14px; flex: none; }
+.icon-tile.grey { background: var(--app-surface-2); color: var(--ion-color-medium); }
+.row-chev { color: var(--ion-color-medium); font-size: 18px; }
+.link-text { color: var(--ion-color-primary); font-weight: 700; }
+.row-icons { display: flex; gap: 4px; }
+.row-icons button { background: none; border: 0; padding: 10px; font-size: 1.4rem; color: var(--ion-color-primary); display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
+.row-icons button:active { background: var(--app-tint); }
+p.row-due { font-size: 0.85rem; font-weight: 600; }
+
+.promo-card { display: block; margin: 4px 16px 12px; padding: 18px; border-radius: var(--app-card-radius); background: #131a15; color: #fff; text-decoration: none; }
+.promo-icon { width: 48px; height: 48px; border-radius: 12px; background: rgba(255, 255, 255, 0.12); display: grid; place-items: center; font-size: 1.4rem; flex: none; }
+.promo-text { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.promo-text b { font-size: 1.1rem; }
+.promo-text small { color: #b9c4bd; font-size: 0.9rem; line-height: 1.35; }
+.promo-card ion-icon { color: #fff; }
+@media (prefers-color-scheme: dark) { .promo-card { background: #233029; } }
+
+.hint-card { display: flex; align-items: flex-start; gap: 14px; width: calc(100% - 32px); margin: 6px 16px 100px; padding: 16px; border: 1.5px dashed #c3cdc6; border-radius: 18px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hint-icon { width: 44px; height: 44px; border-radius: 12px; background: var(--app-surface-2); display: grid; place-items: center; font-size: 1.3rem; flex: none; }
+.hint-card b { display: block; font-size: 1.05rem; margin-bottom: 4px; }
+.hint-card small { display: block; color: var(--ion-color-medium); font-size: 0.9rem; line-height: 1.4; }
+
+/* Items. */
+.alert-card { display: flex; align-items: center; gap: 12px; margin: 16px 16px 0; padding: 14px 16px; border-radius: 18px; background: rgba(var(--ion-color-danger-rgb), 0.07); border: 1px solid rgba(var(--ion-color-danger-rgb), 0.25); color: var(--ion-color-danger-shade); }
+.alert-card > ion-icon { font-size: 1.6rem; flex: none; }
+.alert-card span { flex: 1; line-height: 1.35; }
+.alert-card ion-button { margin: 0; --border-radius: 12px; font-weight: 700; flex: none; }
+.item-tile { width: 52px; height: 52px; border-radius: 14px; background: var(--app-tint); color: var(--ion-color-primary); display: grid; place-items: center; font-weight: 700; font-size: 1.1rem; margin-right: 14px; object-fit: cover; flex: none; }
+.stock-pill { margin-top: 4px; padding: 2px 10px; border-radius: 8px; background: var(--app-surface-2); color: var(--ion-color-medium); font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+.stock-pill.bad { background: rgba(var(--ion-color-danger-rgb), 0.12); color: var(--ion-color-danger-shade); }
+.list-end strong { font-size: 1.1rem; }
+
+/* Invoices. */
+.money-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 16px 0; }
+.money-cards > div { background: var(--app-surface); border: 1px solid var(--app-border); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.money-cards span { color: var(--ion-color-medium); font-size: 0.9rem; }
+.money-cards strong { font-size: 1.45rem; font-weight: 800; }
+.row-wrap { width: 100%; padding: 12px 0; }
+.row-main { display: flex; align-items: center; gap: 14px; }
+.row-main ion-label { flex: 1; min-width: 0; margin: 0; }
+.row-main .avatar { margin: 0; }
+.late-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 8px 8px 8px 14px; border-radius: 12px; background: rgba(var(--ion-color-danger-rgb), 0.07); color: var(--ion-color-danger-shade); font-size: 0.92rem; }
+.late-strip ion-button { margin: 0; --background: var(--app-surface); --border-radius: 10px; font-weight: 700; }
+.date-group:last-of-type { margin-bottom: 100px; }
+ion-badge.status-badge { background: rgba(var(--ion-color-base-rgb), 0.14); color: var(--ion-color-shade); border-radius: 8px; padding: 4px 8px; font-size: 0.78rem; font-weight: 700; }
+ion-fab ion-button.fab-new { height: 56px; --padding-start: 22px; --padding-end: 24px; font-size: 1.05rem; }
+ion-list.list-inset { border-radius: 18px !important; }
+ion-list.card-list ion-item h2 { font-weight: 600; font-size: 1.05rem; }
+.head-actions ion-button.head-btn { --padding-start: 10px; --padding-end: 10px; font-size: 0.92rem; white-space: nowrap; }
+ion-buttons ion-button.head-btn { --border-radius: 14px !important; --border-color: var(--app-border) !important; --border-width: 1px !important; --border-style: solid !important; --padding-start: 14px !important; --padding-end: 12px !important; height: 44px; font-weight: 600; }
