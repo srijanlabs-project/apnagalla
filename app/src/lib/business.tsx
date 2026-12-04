@@ -135,6 +135,9 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         (await db.items.orderBy('updatedAt').last())?.updatedAt ?? '',
         await db.stockMoves.where('businessId').equals(businessId).count(),
         await db.purchases.where('businessId').equals(businessId).count(),
+        // R19 wishes: a new birthday or a changed setting re-plans the morning notifications.
+        (await db.customers.orderBy('updatedAt').last())?.updatedAt ?? '',
+        JSON.stringify((await db.settings.get(businessId))?.wishes ?? null),
       ].join('|'),
     [businessId],
   );

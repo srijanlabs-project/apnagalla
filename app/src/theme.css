@@ -899,3 +899,6 @@ body.desk .doc-c { grid-column: 1; grid-row: 2; }
 .coupon-hint { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
 .personal-coupons { margin: 10px 0; }
 .wishes-card h3 { display: flex; justify-content: space-between; align-items: center; }
+/* Wishes settings: how the customer gets the message. */
+.wish-preview { margin: 4px 16px 14px; padding: 10px 12px; border-radius: 12px; background: #dcf8c6; color: #111; white-space: pre-wrap; font-size: 14px; }
+.wish-preview small { color: #3b5b3b; }

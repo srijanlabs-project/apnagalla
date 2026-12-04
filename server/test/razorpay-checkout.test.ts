@@ -143,5 +143,8 @@ describe('Razorpay Standard Checkout', () => {
     expect((await verify(biz.id, oH, good)).json()).toEqual({ paid: true });
     const [p] = await database.db.select().from(platformPayments).where(eq(platformPayments.linkId, checkout.orderId));
     expect(p).toMatchObject({ status: 'paid', planId: 'credits' });
+    // The seller sees it under Plan and billing → Invoices from ApnaGalla.
+    const inv = (await app.inject({ method: 'GET', url: `/v1/businesses/${biz.id}/billing/invoices`, headers: oH })).json().invoices;
+    expect(inv).toEqual([expect.objectContaining({ planId: 'credits', period: '100', invoiceNo: expect.stringMatching(/^AG\//) })]);
   });
 });

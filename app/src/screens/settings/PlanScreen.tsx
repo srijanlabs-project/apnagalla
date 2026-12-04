@@ -154,6 +154,25 @@ export default function PlanScreen() {
           {!status.enforced && <p className="section-note">{t('Limits are not applied yet.')}</p>}
         </IonCardContent>
       </IonCard>
+      {/* Shown near the top: a seller who just paid comes here for the invoice. */}
+      {isOwner && invoices.length > 0 && (
+        <IonList inset id="invoices">
+          <IonListHeader>
+            <IonLabel>{t('Invoices from ApnaGalla')}</IonLabel>
+          </IonListHeader>
+          {invoices.map((inv) => (
+            <IonItem key={inv.id} button detail={false} onClick={() => void shareTable(actor.businessId, invoiceTable(inv, nameOf(inv.planId)), 'pdf').catch(say)}>
+              <IonLabel>
+                <h3>{inv.invoiceNo}</h3>
+                <p>
+                  {dateIN(inv.date)} · {inv.planId === 'credits' ? t('AI credits: {n}', { n: inv.period }) : `${nameOf(inv.planId)} · ${periodText(inv.period)}`}
+                </p>
+              </IonLabel>
+              <IonNote slot="end">{rupees(inv.total)}</IonNote>
+            </IonItem>
+          ))}
+        </IonList>
+      )}
       <AccountPlan />
 
       {isOwner && paid.length > 0 && (
@@ -238,24 +257,6 @@ export default function PlanScreen() {
         </IonItem>
       </IonList>
 
-      {isOwner && invoices.length > 0 && (
-        <IonList inset>
-          <IonListHeader>
-            <IonLabel>{t('Invoices from ApnaGalla')}</IonLabel>
-          </IonListHeader>
-          {invoices.map((inv) => (
-            <IonItem key={inv.id} button detail={false} onClick={() => void shareTable(actor.businessId, invoiceTable(inv, nameOf(inv.planId)), 'pdf').catch(say)}>
-              <IonLabel>
-                <h3>{inv.invoiceNo}</h3>
-                <p>
-                  {dateIN(inv.date)} · {inv.planId === 'credits' ? t('AI credits: {n}', { n: inv.period }) : `${nameOf(inv.planId)} · ${periodText(inv.period)}`}
-                </p>
-              </IonLabel>
-              <IonNote slot="end">{rupees(inv.total)}</IonNote>
-            </IonItem>
-          ))}
-        </IonList>
-      )}
 
       <IonModal isOpen={!!upiPay} onDidDismiss={() => setUpiPay(null)} initialBreakpoint={0.85} breakpoints={[0, 0.85]}>
         <IonContent className="ion-padding">

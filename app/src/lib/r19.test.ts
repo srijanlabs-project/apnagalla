@@ -20,7 +20,8 @@ import {
 } from './desktopHome';
 import { applyOffers, checkCoupon } from './offers';
 import { ensureBusinessRecords, newEstimateDraft, newInvoiceDraft, putRecord, saveEstimate, saveInvoice, type Actor } from './repo';
-import { sendWish, wishText, wishesToday, wishSettings } from './wishes';
+import { wishAlerts } from './alerts';
+import { fillWish, sendWish, WISH_TEMPLATES, wishText, wishesToday, wishSettings } from './wishes';
 
 const owner: Actor = { businessId: 'b1', userId: 'u-owner', userName: 'Owner', role: 'owner' };
 const staff: Actor = { businessId: 'b1', userId: 'u-staff', userName: 'Ravi', role: 'staff', seriesCode: 'A' };
@@ -277,5 +278,55 @@ describe('Birthday and anniversary wishes', () => {
     const open = vi.fn();
     expect(await sendWish(staff, { wishes: { on: true, mode: 'tap', coupon: { kind: 'amount', value: 5000, days: 7 } } }, 'Test Co', row, TODAY, open)).toBeNull();
     expect(open).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Ready wish messages and the morning notification', () => {
+  it('every ready message uses the name; {name} is the first name, {store} the store', () => {
+    expect(WISH_TEMPLATES.filter((x) => x.kind === 'birthday').length).toBeGreaterThanOrEqual(3);
+    expect(WISH_TEMPLATES.filter((x) => x.kind === 'anniversary').length).toBeGreaterThanOrEqual(3);
+    expect(new Set(WISH_TEMPLATES.map((x) => x.id)).size).toBe(WISH_TEMPLATES.length);
+    for (const x of WISH_TEMPLATES) {
+      expect(x.text).toContain('{name}');
+      expect(fillWish(x.text, 'Priya Sharma', 'Test Co')).not.toMatch(/\{name\}|\{store\}|Sharma/);
+    }
+    expect(fillWish('Hi {name}, {name}! – {store}', '  Priya   Sharma ', 'Test Co')).toBe('Hi Priya, Priya! – Test Co');
+    // A picked ready message becomes the text for every customer.
+    const s = wishSettings({ wishes: { on: true, mode: 'auto', birthdayText: WISH_TEMPLATES.find((x) => x.id === 'b-hinglish')!.text } });
+    expect(s.time).toBe('09:00');
+    expect(wishText(s, 'Test Co', { kind: 'birthday', customer: { name: 'Ravi Kumar' } as Customer })).toBe('Janamdin ki dher saari shubhkamnayein, Ravi ji! 🎂 Aapka saal khushiyon se bhara rahe. – Test Co');
+  });
+
+  it('automatic: the owner gets one notification on each of the next mornings that has wishes to send', async () => {
+    const consent = newConsent(true, false, 'Owner', '2026-01-01T00:00:00Z');
+    await customer('c1', 'Anita Sharma', { phone: '+919800000001', birthday: '1990-12-04', consent });
+    await customer('c2', 'Wed Pair', { phone: '+919800000002', anniversary: '12-04', consent });
+    await customer('c3', 'Later One', { phone: '+919800000003', birthday: '12-07', consent });
+    await customer('c4', 'No Consent', { phone: '+919800000004', birthday: '12-05' });
+    await customer('c5', 'Young One', { phone: '+919800000005', birthday: '2012-12-06', consent });
+    const now = new Date(2026, 11, 4, 7, 0); // 7 am, before the 8:30 notification
+    const set = async (wishes: object) => db.settings.update('b1', { wishes } as never);
+
+    await set({ on: true, mode: 'tap' });
+    expect(await wishAlerts(owner, 'Test Co', now)).toEqual([]);
+    await set({ on: false, mode: 'auto' });
+    expect(await wishAlerts(owner, 'Test Co', now)).toEqual([]);
+
+    await set({ on: true, mode: 'auto', time: '08:30' });
+    expect(await wishAlerts(staff, 'Test Co', now)).toEqual([]);
+    const alerts = await wishAlerts(owner, 'Test Co', now);
+    expect(alerts.map((a) => [a.id, a.at.getDate(), a.at.getHours(), a.at.getMinutes()])).toEqual([
+      [120, 4, 8, 30],
+      [123, 7, 8, 30],
+    ]);
+    expect(alerts[0]!.title).toBe('Test Co: 2 wishes to send today');
+    expect(alerts[0]!.body).toContain('Anita Sharma (birthday), Wed Pair (anniversary)');
+    expect(alerts[1]!.title).toBe('Test Co: 1 wish to send today');
+
+    // Sent today already: no notification for it; after 8:30 the plan starts tomorrow.
+    const row = (await wishesToday('b1', TODAY)).rows[0]!;
+    await sendWish(owner, (await db.settings.get('b1'))!, 'Test Co', row, TODAY, vi.fn());
+    expect((await wishAlerts(owner, 'Test Co', now))[0]!.title).toBe('Test Co: 1 wish to send today');
+    expect((await wishAlerts(owner, 'Test Co', new Date(2026, 11, 4, 10, 0))).map((a) => a.at.getDate())).toEqual([7]);
   });
 });

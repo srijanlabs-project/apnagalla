@@ -11,6 +11,7 @@ import { todaySummary } from './reports';
 import type { Actor } from './repo';
 import { isLow, stockLevels } from './stock';
 import { KEYS, kv } from './storage';
+import { wishSettings, wishesToday } from './wishes';
 
 /**
  * Shop alerts on this phone, made by the phone itself (local notifications: no Google services,
@@ -34,7 +35,41 @@ export const DEFAULT_ALERTS: AlertSettings = { lowStock: true, overdue: true, su
 
 /** Shop alerts use ids below this; delivery alerts are above it. */
 export const SHOP_ALERT_MAX_ID = 0x10000;
-const ID = { lowStock: 101, overdue: 102, summary: 103, supplierDue: 104, reminders: 105, open: 106, morning: 107, expiry: 108, warranty: 109 };
+const ID = { lowStock: 101, overdue: 102, summary: 103, supplierDue: 104, reminders: 105, open: 106, morning: 107, expiry: 108, warranty: 109, wishes: 120 };
+/** Birthday and anniversary wishes are planned this many mornings ahead (ids 120…126), so they ring even if the app isn't opened. */
+export const WISH_ALERT_DAYS = 7;
+
+/**
+ * R19 automatic wishes (until WhatsApp Business messages / DLT SMS): one notification each morning
+ * that has birthdays or anniversaries to wish, for the owner. Tapping it opens the app at Home,
+ * where the Wishes card sends each with one tap.
+ */
+export async function wishAlerts(actor: Actor, storeName: string, now = new Date(), days = WISH_ALERT_DAYS): Promise<ShopAlert[]> {
+  if (actor.role !== 'owner') return [];
+  const st = await db.settings.get(actor.businessId);
+  const s = wishSettings(st ?? {});
+  if (!s.on || s.mode !== 'auto') return [];
+  const prefix = storeName ? `${storeName}: ` : '';
+  const out: ShopAlert[] = [];
+  const first = nextAt(s.time!, now);
+  for (let i = 0; i < days; i++) {
+    const at = new Date(first);
+    at.setDate(first.getDate() + i);
+    const left = (await wishesToday(actor.businessId, todayISO(at))).rows.filter((r) => !r.sent);
+    if (!left.length) continue;
+    const names = left
+      .slice(0, 4)
+      .map((r) => `${r.customer.name} (${r.kind === 'birthday' ? t('birthday') : t('anniversary')})`)
+      .join(', ');
+    out.push({
+      id: ID.wishes + i,
+      title: prefix + (left.length === 1 ? t('1 wish to send today') : t('{n} wishes to send today', { n: left.length })),
+      body: `${names}${left.length > 4 ? '…' : ''}. ${t('Open ApnaGalla and tap Send: WhatsApp opens with the message ready.')}`,
+      at,
+    });
+  }
+  return out;
+}
 
 export async function loadAlertSettings(): Promise<AlertSettings> {
   return { ...DEFAULT_ALERTS, ...((await kv.get<Partial<AlertSettings>>(KEYS.alerts)) ?? {}) };
@@ -147,6 +182,7 @@ export async function shopAlerts(actor: Actor, s: AlertSettings, opts: { canSeeM
       at,
     });
   }
+  out.push(...(await wishAlerts(actor, opts.storeName, now)));
   if (s.summary && opts.canSeeMoney) {
     const at = nextAt(s.closing, now);
     const forToday = todayISO(at) === todayISO(now);

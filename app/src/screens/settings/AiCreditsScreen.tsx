@@ -213,6 +213,9 @@ export default function AiCreditsScreen() {
           </IonItem>
           <IonItem lines="none">
             <IonNote className="ion-text-wrap">{t('Bought credits never expire. Each recharge gets a GST invoice in More → Plan.')}</IonNote>
+            <IonButton slot="end" size="small" fill="outline" routerLink="/tabs/more/plan">
+              {t('See invoices')}
+            </IonButton>
           </IonItem>
         </IonList>
       )}

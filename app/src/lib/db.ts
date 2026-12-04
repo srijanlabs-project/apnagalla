@@ -238,8 +238,14 @@ export interface Customer extends SyncedRecord {
 
 export interface WishSettings {
   on: boolean;
-  /** 'tap': a list each morning, sent one by one on WhatsApp. 'auto': sent by itself (needs WhatsApp Business API or DLT SMS; not available yet). */
+  /**
+   * 'tap': a list on Home, sent one by one on WhatsApp.
+   * 'auto': until WhatsApp Business messages / DLT SMS start, a notification on the owner's phone each
+   * morning with the day's wishes (tap it, then Send on Home); later they go out by themselves.
+   */
   mode: 'tap' | 'auto';
+  /** "HH:MM": when the morning notification rings (automatic mode). */
+  time?: string;
   birthdayText?: string;
   anniversaryText?: string;
   /** A personal coupon with each wish (optional). */
