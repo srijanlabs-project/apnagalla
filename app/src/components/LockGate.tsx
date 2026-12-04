@@ -18,6 +18,7 @@ import {
   validPin,
 } from '../lib/appLock';
 import { db } from '../lib/db';
+import StoreMark from './StoreMark';
 import { t } from '../lib/i18n';
 import { useSession } from '../lib/session';
 import { kv } from '../lib/storage';
@@ -97,6 +98,10 @@ export default function LockGate({ children }: { children: ReactNode }) {
 
 function LockScreen({ onUnlocked, onForgot }: { onUnlocked: () => void; onForgot: () => void }) {
   const { membership } = useSession();
+  const [logo, setLogo] = useState<string | undefined>();
+  useEffect(() => {
+    if (membership?.businessId) void db.profiles.get(membership.businessId).then((p) => setLogo(p?.logo));
+  }, [membership?.businessId]);
   const [pin, setPinText] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [bio, setBio] = useState(false);
@@ -155,7 +160,7 @@ function LockScreen({ onUnlocked, onForgot }: { onUnlocked: () => void; onForgot
     <IonPage>
       <IonContent className="ion-padding lock-screen">
         <div className="lock-wrap">
-          <div className="lock-avatar">{initials(name)}</div>
+          <StoreMark className="lock-avatar" logo={logo} name={name} />
           <h2>{t('Welcome back')}</h2>
           <p className="lock-sub">{t('Enter your {count}-digit PIN for {name}', { count: len ?? '4–6', name })}</p>
           <div className={msg ? 'pin-dots wrong' : 'pin-dots'} aria-label={t('PIN')} role="status">
@@ -198,11 +203,6 @@ function LockScreen({ onUnlocked, onForgot }: { onUnlocked: () => void; onForgot
   );
 }
 
-/** "Srijan Labs" → "SL" (the store's letters in the round badge). */
-export function initials(name: string): string {
-  const w = name.trim().split(/\s+/).filter(Boolean);
-  return ((w[0]?.[0] ?? '') + (w[1]?.[0] ?? w[0]?.[1] ?? '')).toUpperCase() || 'AG';
-}
 
 function SetupLock({ required, onDone }: { required: boolean; onDone: () => void | Promise<void> }) {
   const [first, setFirst] = useState('');

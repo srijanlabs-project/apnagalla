@@ -8,7 +8,7 @@ import { ChooseProductListCard } from '../settings/ProductListScreen';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { billingBlocked, closingDue, dayToClose, openingBlocked, openingDue } from '../../lib/dayEnd';
 import { arrowForward, carOutline, cartOutline, chevronForward, clipboardOutline, documentTextOutline, lockClosedOutline, timeOutline, walletOutline } from 'ionicons/icons';
-import { initials } from '../../components/LockGate';
+import StoreMark from '../../components/StoreMark';
 import { useHomeCards, type HomeCard } from '../../lib/homeCards';
 import PageShell from '../../components/PageShell';
 import StatusBadge from '../../components/StatusBadge';
@@ -79,7 +79,7 @@ export function HomeScreen() {
     <PageShell
       title={profile.name}
       titleLink="/tabs/more/stores"
-      avatar={profile.logo ? <img src={profile.logo} alt="" /> : initials(profile.name)}
+      avatar={<StoreMark className="page-avatar" logo={profile.logo} name={profile.name} />}
       subtitle={[dayLine(todayISO()), first].filter(Boolean).join(' · ')}
     >
       {dayEnd && (

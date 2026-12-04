@@ -46,7 +46,7 @@ export default function PageShell({ title, backHref, children, padded = true, ti
             </div>
           ) : avatar || subtitle ? (
             <div slot="start" className="page-head">
-              {avatar && <div className="page-avatar">{avatar}</div>}
+              {avatar}
               <div className="page-head-text">
                 {text ?? <strong>{title}</strong>}
                 {subtitle && <small>{subtitle}</small>}
