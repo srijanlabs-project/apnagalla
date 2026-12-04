@@ -135,13 +135,13 @@ export default function DesktopHome() {
   const collect = useLiveQuery(() => (on('collect') ? collectCard(bid, today) : null), [bid, today, ledger, on('collect')]);
   const deliveries = useLiveQuery(async () => (on('deliveries') ? deliveryCard(await deliveriesFor(actor, today), today) : null), [actor, today, on('deliveries')]);
   const estimates = useLiveQuery(() => (on('estimates') ? estimateCard(bid, today) : null), [bid, today, on('estimates')]);
-  const gst = useLiveQuery(() => (on('gst') && profile.taxId ? gstCard(bid, today) : null), [bid, today, profile.taxId, ledger, on('gst')]);
+  const gst = useLiveQuery(() => (on('gst') && profile.taxIdValue ? gstCard(bid, today) : null), [bid, today, profile.taxIdValue, ledger, on('gst')]);
   const expiry = useLiveQuery(() => (on('expiry') ? expiryCard(bid, today) : null), [bid, today, on('expiry')]);
   const dead = useLiveQuery(() => (on('dead') ? deadStockCard(bid, today) : null), [bid, today, on('dead')]);
   const lapsed = useLiveQuery(() => (on('lapsed') ? lapsedCard(bid, today) : null), [bid, today, on('lapsed')]);
   const monthly = useLiveQuery(() => (on('monthly') ? monthlyDueCard(bid, today) : null), [bid, today, on('monthly')]);
   const recent = useLiveQuery(
-    () => (on('recent') ? db.invoices.where('[businessId+date]').between([bid, ''], [bid, '￿']).reverse().filter((i) => !i.deleted && i.status !== 'draft').limit(6).toArray() : null),
+    async () => (on('recent') ? await db.invoices.where('[businessId+date]').between([bid, ''], [bid, '￿']).reverse().filter((i) => !i.deleted && i.status !== 'draft').limit(6).toArray() : null),
     [bid, on('recent')],
   );
   const chart = useLiveQuery(() => (on('chart') ? salesByDay(bid, 7, today) : null), [bid, today, ledger, on('chart')]);
@@ -327,7 +327,7 @@ export default function DesktopHome() {
           )
         );
       case 'gst':
-        if (!profile.taxId)
+        if (!profile.taxIdValue)
           return (
             <Card key={k} title={title()}>
               <Empty text={t('Add your GSTIN in More → Business profile to see GST here.')} />
@@ -579,7 +579,7 @@ export default function DesktopHome() {
                       <tr key={d.purchase.id} className="dh-row" onClick={() => go(`/tabs/purchases/${d.purchase.id}`)}>
                         <td>
                           <b>{d.supplierName}</b>
-                          <span className="dh-sub">{t('bill {no} · due {date}', { no: d.purchase.number || '—', date: dateIN(d.dueDate) })}</span>
+                          <span className="dh-sub">{t('bill {no} · due {date}', { no: d.purchase.supplierBillNo || '—', date: dateIN(d.dueDate) })}</span>
                         </td>
                         <td className={d.daysLate > 0 ? 'r text-danger' : 'r'}>{rupeesShort(d.unpaid)}</td>
                       </tr>
@@ -697,7 +697,7 @@ export default function DesktopHome() {
       }
       case 'hours': {
         if (!hours) return null;
-        const open = hours.map((n, h) => ({ n, h })).filter((x, i, all) => i >= all.findIndex((y) => y.n > 0) && i <= all.length - 1 - [...all].reverse().findIndex((y) => y.n > 0));
+        const open = hours.map((n, h) => ({ n, h })).filter((_x, i, all) => i >= all.findIndex((y) => y.n > 0) && i <= all.length - 1 - [...all].reverse().findIndex((y) => y.n > 0));
         const max = Math.max(1, ...hours);
         const busiest = open.length ? open.reduce((a, b) => (b.n > a.n ? b : a)) : null;
         return (

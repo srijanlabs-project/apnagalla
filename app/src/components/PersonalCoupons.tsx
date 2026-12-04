@@ -43,7 +43,7 @@ export default function PersonalCoupons({ c }: { c: Customer }) {
     try {
       const o = await givePersonalCoupon(actor, c, { kind, value: kind === 'amount' ? (amount ?? 0) : (pct ?? 0), minBill, days: days ?? 15 });
       setOpen(false);
-      void toast({ message: t('Coupon {code} made for {name}', { code: o.code, name: c.name }), duration: 2500, color: 'success' });
+      void toast({ message: t('Coupon {code} made for {name}', { code: o.code ?? '', name: c.name }), duration: 2500, color: 'success' });
       if (mayMessage) send(o);
     } catch (e) {
       void toast({ message: (e as Error).message, duration: 3000, color: 'danger' });

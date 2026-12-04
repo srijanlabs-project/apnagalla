@@ -29,7 +29,7 @@ export function PersonalCouponHint({ businessId, customerId, value, date, onPick
       {mine.map((o) => (
         <IonChip key={o.id} color="success" outline onClick={() => onPick(o.code!)}>
           <IonIcon icon={pricetagOutline} />
-          <IonLabel>{t('Their coupon {code}: {value} · Apply', { code: o.code, value: couponValueText(o) })}</IonLabel>
+          <IonLabel>{t('Their coupon {code}: {value} · Apply', { code: o.code ?? '', value: couponValueText(o) })}</IonLabel>
         </IonChip>
       ))}
     </div>
