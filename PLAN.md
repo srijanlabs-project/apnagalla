@@ -770,6 +770,13 @@ the app side is built anyway and switches on when that arrives.
   - **Items:** Tools as a rounded button, search plus a scan button, pills with counts (All, Negative stock, Low on stock, categories). A red card says how many items are below zero, with Fix stock (opens the item's stock, or filters when several). A card per item with its letters or photo, price and a stock pill (red when below zero or low).
 - Labels are in English and Hindi; the other languages show English for the new labels until they are translated.
 
+### Two Android builds
+
+Play Protect in India blocks an app installed from a website if it can read notifications. So `npm.cmd run android:release` (with JAVA_HOME set to Android Studio's jbr) now makes two files:
+
+- **For the Play Store:** `app/android/app/build/outputs/bundle/playRelease/app-play-release.aab`, with UPI auto-match.
+- **For the website download (Admin → App download):** `app/android/app/build/outputs/apk/web/release/app-web-release.apk`. It leaves out the UPI notification listener; the UPI received screen hides "Allow notification access" and shops paste UPI messages instead.
+
 ## 11. Your action items (can run in parallel with the build)
 - [ ] Start **TRAI DLT registration** with an SMS provider (business entity, sender ID, OTP template). Takes days to weeks; until it's done, OTP runs in test mode.
 - [ ] Create a **Google Play developer account**.

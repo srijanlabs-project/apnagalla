@@ -6,7 +6,7 @@ import PageShell from '../../components/PageShell';
 import { useBusiness } from '../../lib/business';
 import { rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
-import { confirmUpi, inboxAvailable, parseUpiText, upiCandidates, upiInbox, type UpiCandidate, type UpiMessage, type UpiParsed } from '../../lib/upiMatch';
+import { confirmUpi, parseUpiText, upiCandidates, upiInbox, type UpiCandidate, type UpiMessage, type UpiParsed } from '../../lib/upiMatch';
 
 interface Row {
   msg: UpiMessage;
@@ -19,11 +19,14 @@ export default function UpiMatchScreen() {
   const { actor } = useBusiness();
   const [toast] = useIonToast();
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [canListen, setCanListen] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
   const [paste, setPaste] = useState('');
 
   const load = useCallback(async () => {
-    setEnabled((await upiInbox.status()).enabled);
+    const st = await upiInbox.status();
+    setEnabled(st.enabled);
+    setCanListen(st.available);
     const list = await upiInbox.list();
     setRows(
       await Promise.all(
@@ -69,7 +72,7 @@ export default function UpiMatchScreen() {
 
   return (
     <PageShell title={t('UPI received')} backHref="/tabs/more">
-      {inboxAvailable() && enabled === false && (
+      {canListen && enabled === false && (
         <IonCard className="demo-card">
           <IonCardContent>
             <h2>{t('Match UPI payments by itself')}</h2>

@@ -29,10 +29,21 @@ public class UpiInboxPlugin extends Plugin {
         return flat != null && flat.contains(me.flattenToString());
     }
 
+    /** False in the website APK, whose manifest leaves the listener out (Play Protect blocks it there). */
+    private boolean available() {
+        try {
+            getContext().getPackageManager().getServiceInfo(new ComponentName(getContext(), UpiListenerService.class), 0);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     @PluginMethod
     public void status(PluginCall call) {
         JSObject r = new JSObject();
-        r.put("enabled", enabled());
+        r.put("available", available());
+        r.put("enabled", available() && enabled());
         call.resolve(r);
     }
 

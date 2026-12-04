@@ -35,6 +35,13 @@ android {
             }
         }
     }
+    // play: the Play Store build (.aab), with UPI auto-match.
+    // web: the APK on apnagalla.srijanlabs.in/download, without the notification listener (Play Protect blocks it there).
+    flavorDimensions = ['store']
+    productFlavors {
+        play { dimension 'store' }
+        web { dimension 'store' }
+    }
     buildTypes {
         release {
             if (signingProps['storeFile']) signingConfig signingConfigs.release

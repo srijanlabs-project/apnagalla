@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The APK on our website: Play Protect blocks installs from a website when the app can read notifications,
+     so this build leaves out the UPI notification listener. Shops paste UPI messages instead. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service android:name="in.apnagalla.app.UpiListenerService" tools:node="remove" />
+    </application>
+</manifest>

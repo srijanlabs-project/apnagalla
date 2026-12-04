@@ -91,7 +91,7 @@ export async function confirmUpi(actor: Actor, c: UpiCandidate, p: UpiParsed, da
 /* ---------- Android notification inbox ---------- */
 
 interface UpiInboxPlugin {
-  status(): Promise<{ enabled: boolean }>;
+  status(): Promise<{ enabled: boolean; available?: boolean }>;
   openSettings(): Promise<void>;
   list(): Promise<{ items: UpiMessage[] }>;
   remove(o: { ids: string[] }): Promise<void>;
@@ -100,7 +100,12 @@ const Inbox = registerPlugin<UpiInboxPlugin>('UpiInbox');
 export const inboxAvailable = () => Capacitor.getPlatform() === 'android';
 
 export const upiInbox = {
-  status: async () => (inboxAvailable() ? Inbox.status().catch(() => ({ enabled: false })) : { enabled: false }),
+  /** available is false off Android and in the website APK, which has no notification listener. */
+  status: async (): Promise<{ enabled: boolean; available: boolean }> => {
+    if (!inboxAvailable()) return { enabled: false, available: false };
+    const r = await Inbox.status().catch(() => ({ enabled: false, available: false }));
+    return { enabled: r.enabled, available: r.available !== false };
+  },
   openSettings: () => Inbox.openSettings(),
   list: async (): Promise<UpiMessage[]> => (inboxAvailable() ? ((await Inbox.list().catch(() => ({ items: [] }))).items ?? []) : []),
   remove: async (ids: string[]) => {
