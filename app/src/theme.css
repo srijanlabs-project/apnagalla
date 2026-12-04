@@ -795,7 +795,8 @@ ion-modal.wide-modal { --width: min(1000px, 100vw); --height: min(92vh, 100%); }
    pages centred with room at the sides. Phones and the Android app never get body.desk. */
 .desk-nav { display: none; }
 body.desk .desk-nav { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: 240px; z-index: 20; background: var(--ion-item-background, #fff); border-right: 1px solid var(--app-border, #e3e8e4); padding: 14px 10px; overflow-y: auto; }
-body.desk ion-tabs { left: 240px; width: calc(100% - 240px); }
+/* The page holding the tabs starts after the menu: Ionic stacks it above the menu (z-index 101), so if it spanned the full width it would swallow the menu's clicks. */
+body.desk .ion-page:has(> ion-tabs) { left: 240px; width: calc(100% - 240px); }
 body.desk ion-tab-bar { display: none; }
 body.desk ion-content { --padding-start: max(24px, calc((100% - var(--desk-max, 1180px)) / 2)); --padding-end: max(24px, calc((100% - var(--desk-max, 1180px)) / 2)); }
 body.desk ion-content.desk-wide { --desk-max: 1400px; }
