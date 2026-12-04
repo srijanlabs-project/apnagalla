@@ -902,3 +902,16 @@ body.desk .doc-c { grid-column: 1; grid-row: 2; }
 /* Wishes settings: how the customer gets the message. */
 .wish-preview { margin: 4px 16px 14px; padding: 10px 12px; border-radius: 12px; background: #dcf8c6; color: #111; white-space: pre-wrap; font-size: 14px; }
 .wish-preview small { color: #3b5b3b; }
+
+/* Barcode labels: one label drawn to scale before printing (A4 cell is 185 × 92 pt, shown at 1.6 px a pt). */
+.label-preview { background: var(--ion-color-light, #f4f5f2); border-radius: 14px; padding: 12px; }
+.label-preview ion-segment { margin-bottom: 10px; }
+.label-stage { display: flex; justify-content: center; padding: 6px 0; overflow-x: auto; }
+.label-a4 { width: 296px; height: 147px; box-sizing: border-box; padding: 6px; background: #fff; color: #000; border: 1px dashed #9aa39d; border-radius: 6px; display: flex; flex-direction: column; overflow: hidden; font-family: Roboto, Arial, sans-serif; }
+.label-a4 small { font-size: 9.6px; color: #555; line-height: 1.2; }
+.label-a4 .name { font-size: 12.8px; line-height: 1.2; max-height: 32px; overflow: hidden; }
+.label-a4 .price { font-size: 14.4px; line-height: 1.25; white-space: pre; }
+.label-a4 .label-bars { width: 240px; height: 42px; margin-top: 3px; }
+.label-a4 .code { font-size: 11px; width: 240px; text-align: center; }
+.label-receipt { background: #fff; border: 1px dashed #9aa39d; border-radius: 4px; image-rendering: pixelated; }
+.label-empty { margin: 4px 0 0; }

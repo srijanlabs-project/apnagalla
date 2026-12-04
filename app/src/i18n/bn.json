@@ -3353,5 +3353,15 @@
   "Returns: exchange or credit only": "ফেরত: শুধু এক্সচেঞ্জ বা ক্রেডিট",
   "Staff can exchange a returned item or keep the money as credit, not give cash back. Add “Exchange only” to your bill terms.": "স্টাফ ফেরত আসা আইটেম এক্সচেঞ্জ করতে পারেন বা টাকা ক্রেডিট হিসেবে রাখতে পারেন, নগদ ফেরত দিতে পারেন না। আপনার বিলের শর্তে “শুধু এক্সচেঞ্জ” যোগ করুন।",
   "Open the cash drawer after each receipt": "প্রতিটি রসিদের পরে ক্যাশ ড্রয়ার খুলুন",
-  "Open the drawer now": "এখনই ড্রয়ার খুলুন"
+  "Open the drawer now": "এখনই ড্রয়ার খুলুন",
+  "Barcode {code}": "বারকোড {code}",
+  "Tick items below to see how their label will look.": "লেবেল কেমন দেখাবে দেখতে নিচে আইটেম বেছে নিন।",
+  "A4 sheet": "A4 শিট",
+  "Receipt printer": "রসিদ প্রিন্টার",
+  "Label preview": "লেবেলের প্রিভিউ",
+  "No barcode yet: a shop code like this is made when you print.": "এখনও বারকোড নেই: প্রিন্ট করার সময় এমন একটি দোকানের কোড বানানো হবে।",
+  "{count} labels on {sheets} A4 sheets (24 a sheet).": "{sheets}টি A4 শিটে {count}টি লেবেল (প্রতি শিটে 24টি)।",
+  "{count} labels on {mm} mm paper.": "{mm} mm কাগজে {count}টি লেবেল।",
+  "No printer set up yet: shown on 58 mm paper. Set one up in More → Printer.": "এখনও প্রিন্টার সেট আপ করা নেই: 58 mm কাগজে দেখানো হয়েছে। আরও → প্রিন্টারে সেট আপ করুন।",
+  "Next item ({n} of {count})": "পরের আইটেম ({n} / {count})"
 }

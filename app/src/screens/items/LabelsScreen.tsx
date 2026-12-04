@@ -11,6 +11,7 @@ import { ensureBarcodes, labelsCanvas, labelsPdf } from '../../lib/labels';
 import { canPrint, loadPrinter, sendToPrinter } from '../../lib/printer';
 import { sellable } from '../../lib/pricing';
 import { canvasToJob, PAPER_DOTS } from '../../lib/receipt/escpos';
+import LabelPreview from './LabelPreview';
 
 /** Barcode labels / price stickers for chosen items. Items without a barcode get a shop code. */
 export default function LabelsScreen() {
@@ -28,13 +29,14 @@ export default function LabelsScreen() {
   }, [items, q]);
   const chosen = (items ?? []).filter((i) => (copies[i.id] ?? 0) > 0);
   const total = chosen.reduce((a, i) => a + (copies[i.id] ?? 0), 0);
+  const opts = useMemo(() => ({ shop: profile.name, showPrice, showMrp }), [profile.name, showPrice, showMrp]);
 
   async function make(as: 'pdf' | 'printer') {
     setBusy(true);
     try {
       const withCodes = await ensureBarcodes(actor, chosen);
       const job = withCodes.map((item) => ({ item, copies: copies[item.id] ?? 1 }));
-      const o = { shop: profile.name, showPrice, showMrp };
+      const o = opts;
       if (as === 'pdf') await shareFile('Labels.pdf', await labelsPdf(job, o));
       else {
         const p = await loadPrinter();
@@ -50,6 +52,9 @@ export default function LabelsScreen() {
 
   return (
     <PageShell title={t('Barcode labels')} backHref="/tabs/items" padded={false}>
+      <div className="ion-padding-horizontal ion-padding-top">
+        <LabelPreview items={chosen} total={total} o={opts} />
+      </div>
       <IonSearchbar value={q} onIonInput={(e) => setQ(String(e.detail.value ?? ''))} placeholder={t('Search name or barcode')} />
       <IonList>
         {list.map((i) => (

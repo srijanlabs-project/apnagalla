@@ -3353,5 +3353,15 @@
   "Returns: exchange or credit only": "రిటర్న్‌లు: ఎక్స్‌ఛేంజ్ లేదా క్రెడిట్ మాత్రమే",
   "Staff can exchange a returned item or keep the money as credit, not give cash back. Add “Exchange only” to your bill terms.": "సిబ్బంది తిరిగి వచ్చిన ఐటెమ్‌ను ఎక్స్‌ఛేంజ్ చేయవచ్చు లేదా డబ్బును క్రెడిట్‌గా ఉంచవచ్చు, నగదు తిరిగి ఇవ్వకూడదు. మీ బిల్ నిబంధనల్లో “ఎక్స్‌ఛేంజ్ మాత్రమే” కలపండి.",
   "Open the cash drawer after each receipt": "ప్రతి రసీదు తర్వాత క్యాష్ డ్రాయర్ తెరవండి",
-  "Open the drawer now": "ఇప్పుడే డ్రాయర్ తెరవండి"
+  "Open the drawer now": "ఇప్పుడే డ్రాయర్ తెరవండి",
+  "Barcode {code}": "బార్‌కోడ్ {code}",
+  "Tick items below to see how their label will look.": "లేబుల్ ఎలా కనిపిస్తుందో చూడటానికి కింద ఐటమ్‌లను ఎంచుకోండి.",
+  "A4 sheet": "A4 షీట్",
+  "Receipt printer": "రసీదు ప్రింటర్",
+  "Label preview": "లేబుల్ ప్రివ్యూ",
+  "No barcode yet: a shop code like this is made when you print.": "ఇంకా బార్‌కోడ్ లేదు: ప్రింట్ చేసేటప్పుడు ఇలాంటి షాప్ కోడ్ తయారవుతుంది.",
+  "{count} labels on {sheets} A4 sheets (24 a sheet).": "{sheets} A4 షీట్లపై {count} లేబుళ్లు (ఒక్కో షీట్‌కు 24).",
+  "{count} labels on {mm} mm paper.": "{mm} mm కాగితంపై {count} లేబుళ్లు.",
+  "No printer set up yet: shown on 58 mm paper. Set one up in More → Printer.": "ఇంకా ప్రింటర్ సెటప్ చేయలేదు: 58 mm కాగితంపై చూపించాం. More → Printer లో సెటప్ చేయండి.",
+  "Next item ({n} of {count})": "తర్వాతి ఐటమ్ ({n} / {count})"
 }

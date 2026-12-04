@@ -3353,5 +3353,15 @@
   "Returns: exchange or credit only": "ರಿಟರ್ನ್: ಬದಲಾವಣೆ ಅಥವಾ ಕ್ರೆಡಿಟ್ ಮಾತ್ರ",
   "Staff can exchange a returned item or keep the money as credit, not give cash back. Add “Exchange only” to your bill terms.": "ಸಿಬ್ಬಂದಿ ವಾಪಸ್ ಬಂದ ಐಟಂ ಬದಲಿಸಿಕೊಡಬಹುದು ಅಥವಾ ಹಣವನ್ನು ಕ್ರೆಡಿಟ್ ಆಗಿ ಇಡಬಹುದು, ನಗದು ವಾಪಸ್ ಕೊಡುವಂತಿಲ್ಲ. ನಿಮ್ಮ ಬಿಲ್ ನಿಯಮಗಳಿಗೆ “ಬದಲಾವಣೆ ಮಾತ್ರ” ಸೇರಿಸಿ.",
   "Open the cash drawer after each receipt": "ಪ್ರತಿ ರಸೀದಿಯ ನಂತರ ಕ್ಯಾಶ್ ಡ್ರಾಯರ್ ತೆರೆಯಿರಿ",
-  "Open the drawer now": "ಈಗ ಡ್ರಾಯರ್ ತೆರೆಯಿರಿ"
+  "Open the drawer now": "ಈಗ ಡ್ರಾಯರ್ ತೆರೆಯಿರಿ",
+  "Barcode {code}": "ಬಾರ್‌ಕೋಡ್ {code}",
+  "Tick items below to see how their label will look.": "ಲೇಬಲ್ ಹೇಗೆ ಕಾಣುತ್ತದೆ ಎಂದು ನೋಡಲು ಕೆಳಗೆ ಐಟಮ್‌ಗಳನ್ನು ಆರಿಸಿ.",
+  "A4 sheet": "A4 ಶೀಟ್",
+  "Receipt printer": "ರಸೀದಿ ಪ್ರಿಂಟರ್",
+  "Label preview": "ಲೇಬಲ್ ಮುನ್ನೋಟ",
+  "No barcode yet: a shop code like this is made when you print.": "ಇನ್ನೂ ಬಾರ್‌ಕೋಡ್ ಇಲ್ಲ: ಪ್ರಿಂಟ್ ಮಾಡುವಾಗ ಇಂತಹ ಅಂಗಡಿಯ ಕೋಡ್ ಮಾಡಲಾಗುತ್ತದೆ.",
+  "{count} labels on {sheets} A4 sheets (24 a sheet).": "{sheets} A4 ಶೀಟ್‌ಗಳಲ್ಲಿ {count} ಲೇಬಲ್‌ಗಳು (ಒಂದು ಶೀಟ್‌ನಲ್ಲಿ 24).",
+  "{count} labels on {mm} mm paper.": "{mm} mm ಕಾಗದದಲ್ಲಿ {count} ಲೇಬಲ್‌ಗಳು.",
+  "No printer set up yet: shown on 58 mm paper. Set one up in More → Printer.": "ಇನ್ನೂ ಪ್ರಿಂಟರ್ ಸೆಟ್ ಮಾಡಿಲ್ಲ: 58 mm ಕಾಗದದಲ್ಲಿ ತೋರಿಸಲಾಗಿದೆ. ಇನ್ನಷ್ಟು → ಪ್ರಿಂಟರ್‌ನಲ್ಲಿ ಸೆಟ್ ಮಾಡಿ.",
+  "Next item ({n} of {count})": "ಮುಂದಿನ ಐಟಮ್ ({n} / {count})"
 }

@@ -3353,5 +3353,15 @@
   "Returns: exchange or credit only": "திருப்பம்: மாற்றம் அல்லது கிரெடிட் மட்டும்",
   "Staff can exchange a returned item or keep the money as credit, not give cash back. Add “Exchange only” to your bill terms.": "ஊழியர் திருப்பிய பொருளை மாற்றித் தரலாம் அல்லது பணத்தைக் கிரெடிட்டாக வைக்கலாம், ரொக்கமாகத் திருப்பித் தர முடியாது. உங்கள் பில் விதிமுறைகளில் “மாற்றம் மட்டும்” என்று சேருங்கள்.",
   "Open the cash drawer after each receipt": "ஒவ்வொரு ரசீதுக்குப் பிறகும் கல்லாவைத் திற",
-  "Open the drawer now": "இப்போது கல்லாவைத் திற"
+  "Open the drawer now": "இப்போது கல்லாவைத் திற",
+  "Barcode {code}": "பார்கோடு {code}",
+  "Tick items below to see how their label will look.": "லேபிள் எப்படி இருக்கும் என்று பார்க்க கீழே பொருட்களைத் தேர்ந்தெடுங்கள்.",
+  "A4 sheet": "A4 தாள்",
+  "Receipt printer": "ரசீது பிரிண்டர்",
+  "Label preview": "லேபிள் முன்னோட்டம்",
+  "No barcode yet: a shop code like this is made when you print.": "இன்னும் பார்கோடு இல்லை: அச்சிடும்போது இதுபோன்ற கடைக் குறியீடு உருவாக்கப்படும்.",
+  "{count} labels on {sheets} A4 sheets (24 a sheet).": "{sheets} A4 தாள்களில் {count} லேபிள்கள் (ஒரு தாளில் 24).",
+  "{count} labels on {mm} mm paper.": "{mm} mm காகிதத்தில் {count} லேபிள்கள்.",
+  "No printer set up yet: shown on 58 mm paper. Set one up in More → Printer.": "இன்னும் பிரிண்டர் அமைக்கவில்லை: 58 mm காகிதத்தில் காட்டப்படுகிறது. மேலும் → பிரிண்டரில் அமையுங்கள்.",
+  "Next item ({n} of {count})": "அடுத்த பொருள் ({n} / {count})"
 }

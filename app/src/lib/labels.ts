@@ -62,6 +62,17 @@ export interface LabelOptions {
 
 const money = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
+/** The price line of a label ("₹45   MRP ₹50"), or '' when neither is shown. */
+export function labelPrice(item: Pick<Item, 'rate' | 'mrp'>, o: Pick<LabelOptions, 'showPrice' | 'showMrp'>): string {
+  return [o.showPrice ? money(item.rate) : '', o.showMrp && item.mrp ? `MRP ${money(item.mrp)}` : ''].filter(Boolean).join('   ');
+}
+
+/** What the preview shows for an item that gets its shop code only when the labels are made. */
+export const SAMPLE_SHOP_CODE = 'AG00000000';
+
+/** A4 labels per sheet (3 × 8). */
+export const LABELS_PER_SHEET = 24;
+
 /** Bars as pdfmake rectangles, scaled to `width` points. */
 function barsCanvas(code: string, width: number, height: number): Content {
   const modules = code128(code);
@@ -84,9 +95,7 @@ export async function labelsPdf(list: { item: Item; copies: number }[], o: Label
       stack: [
         { text: o.shop, fontSize: 6, color: '#555' },
         { text: item.name, fontSize: 8, bold: true, maxHeight: 20 },
-        ...(o.showPrice || o.showMrp
-          ? [{ text: [o.showPrice ? money(item.rate) : '', o.showPrice && o.showMrp && item.mrp ? '   ' : '', o.showMrp && item.mrp ? `MRP ${money(item.mrp)}` : ''].join(''), fontSize: 9, bold: true }]
-          : []),
+        ...(labelPrice(item, o) ? [{ text: labelPrice(item, o), fontSize: 9, bold: true }] : []),
         { stack: [barsCanvas(item.barcode!, 150, 26)], margin: [0, 2, 0, 0] as [number, number, number, number] },
         { text: item.barcode!, fontSize: 7, alignment: 'center' as const },
       ],
@@ -123,7 +132,7 @@ export function labelsCanvas(list: { item: Item; copies: number }[], o: LabelOpt
     ctx.fillText(o.shop, widthDots / 2, y + 22);
     ctx.font = 'bold 24px sans-serif';
     ctx.fillText(item.name.slice(0, 32), widthDots / 2, y + 50);
-    const price = [o.showPrice ? money(item.rate) : '', o.showMrp && item.mrp ? `MRP ${money(item.mrp)}` : ''].filter(Boolean).join('   ');
+    const price = labelPrice(item, o);
     if (price) {
       ctx.font = 'bold 26px sans-serif';
       ctx.fillText(price, widthDots / 2, y + 80);
