@@ -3,8 +3,8 @@
  * Translation tooling for the app (English text is the key; see src/lib/i18n.ts).
  *
  *   node scripts/i18n.mjs check        list phrases in the code and which languages miss them
- *   node scripts/i18n.mjs export FILE  write the review sheet (CSV: English, Hindi, Gujarati, Punjabi)
- *   node scripts/i18n.mjs import FILE  read a reviewed sheet back into src/i18n/{hi,gu,pa}.json
+ *   node scripts/i18n.mjs export FILE  write the review sheet (CSV: English and every app language)
+ *   node scripts/i18n.mjs import FILE  read a reviewed sheet back into src/i18n/*.json (only the language columns it has)
  *
  * The sheet opens in Excel / Google Sheets (UTF-8). Reviewers change only the language columns.
  */
@@ -13,8 +13,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
-const LANGS = ['hi', 'gu', 'pa'];
-const NAMES = { hi: 'Hindi', gu: 'Gujarati', pa: 'Punjabi' };
+const LANGS = ['hi', 'gu', 'pa', 'mr', 'bn', 'ta', 'te', 'kn'];
+const NAMES = { hi: 'Hindi', gu: 'Gujarati', pa: 'Punjabi', mr: 'Marathi', bn: 'Bangla', ta: 'Tamil', te: 'Telugu', kn: 'Kannada' };
 
 function files(dir) {
   return readdirSync(dir).flatMap((f) => {
@@ -94,8 +94,8 @@ if (cmd === 'check') {
   const head = rows.shift().map((h) => h.trim().toLowerCase());
   const col = Object.fromEntries(LANGS.map((l) => [l, head.indexOf(NAMES[l].toLowerCase())]));
   const en = head.indexOf('english');
-  if (en < 0 || LANGS.some((l) => col[l] < 0)) throw new Error('The sheet needs English, Hindi, Gujarati and Punjabi columns');
-  for (const l of LANGS) {
+  if (en < 0 || LANGS.every((l) => col[l] < 0)) throw new Error('The sheet needs an English column and at least one language column');
+  for (const l of LANGS.filter((x) => col[x] >= 0)) {
     const d = dict(l);
     let changed = 0;
     for (const r of rows) {
