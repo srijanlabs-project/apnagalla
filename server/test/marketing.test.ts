@@ -11,7 +11,9 @@ describe('marketing page', () => {
     for (const s of ['AI that saves typing', 'Your shop every morning', 'Wishes, coupons and loyalty', 'Phone and computer']) expect(html).toContain(s);
     expect(html).toContain('Hindi, Gujarati, Punjabi, Marathi, Bangla, Tamil, Telugu, Kannada and English');
     expect(html).toContain('Covers 3 of your shops, more at a special price');
+    for (const q of ['How do I get the Android app?', 'Can my customers pay me by UPI?', 'Can I print barcode labels for my items?']) expect(html).toContain(q);
     expect(html).not.toContain('AI credits');
+    expect(html).toContain('<a class="btn line" href="/download">Download Android app</a>');
   });
 
   it('lists each plan’s monthly AI credits when AI credits are on', () => {

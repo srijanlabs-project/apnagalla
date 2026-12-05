@@ -23,13 +23,13 @@ export function downloadPage(r: ReleaseInfo | null): string {
 @media (prefers-color-scheme:dark){:root{--g:#4fb582;--ink:#e8ede9;--muted:#a3ada7;--bg:#111513;--card:#181d1a;--line:#2c342f}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI","Nirmala UI",sans-serif}
 header{background:var(--g);color:#fff;padding:28px 20px}header div{max-width:620px;margin:0 auto}
-h1{font-size:28px;margin:6px 0 0;line-height:1.2}header b{font-size:15px;opacity:.9}
+h1{font-size:28px;margin:6px 0 0;line-height:1.2}header .home{font-size:15px;font-weight:700;color:#fff;opacity:.9;text-decoration:none}
 main{max-width:620px;margin:0 auto;padding:20px 20px 64px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:16px 0}
 .btn{display:block;text-align:center;font-weight:700;font-size:18px;border-radius:12px;padding:16px;background:var(--g);color:#fff;text-decoration:none}
 .muted{color:var(--muted);font-size:14px}ol{padding-left:22px}a{color:var(--g)}code{font-size:12px;word-break:break-all}
 </style></head><body>
-<header><div><b>ApnaGalla</b><h1>Download for Android</h1></div></header>
+<header><div><a class="home" href="/">← ApnaGalla</a><h1>Download for Android</h1></div></header>
 <main>
 ${
   r

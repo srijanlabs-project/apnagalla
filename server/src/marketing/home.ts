@@ -59,9 +59,12 @@ const FEATURES: { icon: string; title: string; text: string }[] = [
 const SHOPS = ['Kirana and general store', 'Hardware and paints', 'Garments and footwear', 'Bakery and sweets', 'Fruits and vegetables', 'Mobile and electronics', 'Medical and pharmacy', 'Jewellery', 'Stationery and gifts', 'Wholesale and distribution', 'Repairs and service', 'Rentals'];
 
 const FAQ: [string, string][] = [
+  ['How do I get the Android app?', 'Open apnagalla.srijanlabs.in/download on your phone, tap Download and install it. It works on Android 7 and newer, also on phones without Google Play, and updates come from the same page. You can also use ApnaGalla in any browser. Google Play is coming soon.'],
   ['Do I need a computer?', 'No. ApnaGalla runs on an Android phone. Dukan Pro also lets you bill on a computer in the browser.'],
   ['What if the internet goes off?', 'You keep billing. Bills, payments and stock are saved on the phone and sync when the internet is back.'],
   ['Is my data safe if I lose my phone?', 'Yes. Everything is backed up on our server. Log in on a new phone with your number and it all comes back.'],
+  ['Can my customers pay me by UPI?', 'Yes. Bills and payment reminders you send on WhatsApp carry a pay link. Your customer taps it and their UPI app opens with the exact amount filled in, or they scan the QR on that page. The money comes straight to your own UPI ID.'],
+  ['Can I print barcode labels for my items?', 'Yes. Items → Tools → Labels shows how each label will look, with price and MRP, then prints an A4 sheet of 24 stickers or labels on a Bluetooth receipt printer. Scan them at the counter to bill faster.'],
   ['Are the bills GST compliant?', 'Yes: GSTIN, HSN, CGST/SGST or IGST, and GSTR-1 / GSTR-3B summaries for your CA.'],
   ['What happens after the free trial?', 'Your shop moves to the Free plan, with no loss of data. Upgrade to Dukan or Dukan Pro whenever you are ready.'],
   ['Which languages does it speak?', 'Hindi, Gujarati, Punjabi, Marathi, Bangla, Tamil, Telugu, Kannada and English. Each person picks their own language on their phone, and receipts print in the language you choose.'],
@@ -198,7 +201,7 @@ footer nav{display:flex;gap:20px}footer nav a{color:var(--muted)}
 </style></head><body>
 <nav class="top"><div class="wrap">
   <a class="logo" href="/"><img src="/icon-180.png" alt="">ApnaGalla</a>
-  <div class="links"><a href="#features">Features</a><a href="#shops">Shops</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
+  <div class="links"><a href="#features">Features</a><a href="#shops">Shops</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#contact">Contact</a><a href="/download">Android app</a></div>
   <a class="btn line" href="/app">Log in</a>
 </div></nav>
 
@@ -207,8 +210,8 @@ footer nav{display:flex;gap:20px}footer nav a{color:var(--muted)}
     <span class="eyebrow">Made for Indian shops</span>
     <h1>Billing, khata and stock for your shop, <em>on your phone</em>.</h1>
     <p class="lead">Make GST bills, send them on WhatsApp, track udhaar and stock, scan supplier bills with AI, and get your own online store. In your language, and it keeps working when the internet doesn't.</p>
-    <div class="cta"><a class="btn solid" href="/app">Start free trial</a><a class="btn line" href="#pricing">See prices</a></div>
-    <p class="note">${input.trialDays} days free with every feature. No card needed. Android app on Google Play soon.</p>
+    <div class="cta"><a class="btn solid" href="/app">Start free trial</a><a class="btn line" href="/download">Download Android app</a><a class="btn line" href="#pricing">See prices</a></div>
+    <p class="note">${input.trialDays} days free with every feature. No card needed. <a href="/download">Get the Android app (APK)</a> or use it in any browser. On Google Play soon.</p>
   </div>
   <div class="phone" aria-hidden="true"><div class="screen">
     <div class="bar">Sharma Kirana Store<small>Today · 1 Dec</small></div>
