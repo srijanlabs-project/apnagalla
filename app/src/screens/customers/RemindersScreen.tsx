@@ -7,10 +7,9 @@ import PageShell from '../../components/PageShell';
 import { useBusiness } from '../../lib/business';
 import { rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
-import { reminderText } from '../../lib/khata';
+import { reminderText, upiPayLink } from '../../lib/khata';
 import { markReminded, remindersDue, remindersOf, type ReminderRules } from '../../lib/reminders';
 import { putRecord } from '../../lib/repo';
-import { upiLink } from '../../lib/pdf/buildDoc';
 
 /** Today's payment reminders: one tap each opens the customer's WhatsApp with the message. */
 export default function RemindersScreen() {
@@ -39,7 +38,7 @@ export default function RemindersScreen() {
                 slot="end"
                 color="success"
                 onClick={() => {
-                  const text = reminderText(profile.name, d.customer, d.balance, upi ? upiLink(upi, d.balance, profile.name) : undefined);
+                  const text = reminderText(profile.name, d.customer, d.balance, upi ? upiPayLink(upi, d.balance, profile.name) : undefined);
                   window.open(`https://wa.me/${(d.customer.phone ?? '').replace('+', '')}?text=${encodeURIComponent(text)}`, '_blank');
                   void markReminded(actor, d.customer, d.times);
                 }}

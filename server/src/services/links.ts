@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
+import QRCode from 'qrcode';
 import { z } from 'zod';
 import type { DB } from '../db/client';
 import { sharedLinks } from '../db/schema';
@@ -108,6 +109,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;border-bottom:1p
 td.n,th.n{text-align:right;white-space:nowrap}.tot td{font-weight:700;border:0}
 .pay{display:block;text-align:center;background:var(--a);color:#fff;text-decoration:none;font-weight:700;padding:14px;border-radius:10px;margin:12px 0}
 .due{font-size:24px;font-weight:800}footer{text-align:center;color:var(--mut);font-size:12px;margin:24px 0}footer a{color:var(--mut)}
+.qr{width:220px;max-width:70%;margin:8px auto;background:#fff;padding:8px;border-radius:8px}.qr svg{display:block;width:100%;height:auto}
 @media print{.pay{display:none}}`;
 
 function shell(title: string, body: string): string {
@@ -152,6 +154,32 @@ ${b.due > 0 ? `<div class="card">To pay <div class="due">${rs(b.due)}</div></div
 <div class="card"><b>${esc(l.customer)}</b> <span class="mut">· account as on ${esc(l.asOn)} (updated ${esc(updatedAt.toISOString().slice(0, 10))})</span>
 <div class="due">${l.balance > 0 ? `${rs(l.balance)} to pay` : l.balance < 0 ? `${rs(-l.balance)} advance` : 'All clear'}</div></div>${pay}
 <div class="card"><table><thead><tr><th>Date</th><th class="n">Bill</th><th class="n">Paid</th><th class="n">Balance</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+}
+
+/**
+ * /upi?pa=&pn=&am=&tn= : WhatsApp and SMS make only https links clickable, not upi://.
+ * Reminders link here; the button opens the customer's UPI app with the amount filled in, and the
+ * QR (same request) can be scanned from another phone or from a screenshot.
+ * Null when the query isn't a sensible UPI request.
+ */
+export async function upiPage(q: Record<string, unknown>): Promise<string | null> {
+  const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const pa = str(q.pa, 80);
+  const am = Number(str(q.am, 12));
+  if (!/^[\w.-]{2,}@[\w.-]{2,}$/.test(pa) || !Number.isFinite(am) || am <= 0 || am > 10_000_000) return null;
+  const pn = str(q.pn, 120);
+  const tn = str(q.tn, 50) || pn;
+  const amount = Math.round(am * 100);
+  const link = upiLink({ id: pa, name: pn }, amount, tn);
+  const qr = await QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+  return shell(
+    `Pay ${rs(amount)}${pn ? ` · ${pn}` : ''}`,
+    `<h1>${esc(pn || pa)}</h1>
+<div class="card"><span class="mut">Amount to pay</span><div class="due">${rs(amount)}</div>
+<a class="pay" href="${esc(link)}">Pay ${rs(amount)} by UPI</a>
+<div class="qr" role="img" aria-label="UPI QR for ${rs(amount)}">${qr}</div><p class="mut" style="text-align:center;margin:0 0 8px">Or scan this QR with any UPI app</p>
+<small class="mut">Opens Google Pay, PhonePe, Paytm or your bank's UPI app. If nothing opens, pay to UPI ID <b>${esc(pa)}</b>.</small></div>`,
+  );
 }
 
 export function linkGone(): string {

@@ -14,7 +14,7 @@ import fastifyStatic from '@fastify/static';
 import { OnlineStoreService, onlineOrderBody } from './services/store';
 import { eInvoiceProviderFromEnv, type EInvoiceProvider } from './gst/einvoice';
 import { renderStorePage, storeClosed, storeNotFound } from './services/storePage';
-import { LinkService, linkBody, linkGone, renderLink } from './services/links';
+import { LinkService, linkBody, linkGone, renderLink, upiPage } from './services/links';
 import { centralPricesBody, sendPrices } from './services/centralPrices';
 import { OpenApiService, apiKeyBody, webhookBody } from './services/openApi';
 import { NoticeService, money } from './services/notices';
@@ -735,6 +735,11 @@ export async function buildApp({ env, database, otpSender, gstProvider, billScan
     reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8');
     if (!l) return reply.status(404).send(linkGone());
     return reply.send(renderLink(l.kind, l.data, l.updatedAt, req.params.token));
+  });
+  app.get('/upi', async (req, reply) => {
+    const page = await upiPage((req.query ?? {}) as Record<string, unknown>);
+    reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8');
+    return page ? reply.send(page) : reply.status(404).send(linkGone());
   });
   app.post<{ Params: { token: string } }>('/p/:token/accept', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req, reply) => {
     const body = (req.body ?? {}) as { name?: unknown };

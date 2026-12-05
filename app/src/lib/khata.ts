@@ -1,5 +1,6 @@
 import { todayISO } from '@invoice/shared';
-import { db, type Customer, type Invoice, type PaymentEntry } from './db';
+import { API_URL } from '../config';
+import { db, type Customer, type Invoice, type PaymentEntry, type UpiId } from './db';
 import type { ExportTable } from './exportTable';
 import { addressLines } from './format';
 import { t } from './i18n';
@@ -203,6 +204,15 @@ export async function statementTable(businessId: string, customer: Customer, fro
     foot: [['', t('Balance due'), null, null, closing]],
     fileBase: `Statement-${customer.name}-${from}-${to}`,
   };
+}
+
+/**
+ * Pay link for messages. WhatsApp and SMS make only http(s) links clickable, not upi://, so this
+ * points at the server's /upi page, whose button opens the customer's UPI app for the exact amount.
+ */
+export function upiPayLink(upi: UpiId, amountPaise: number, note: string, base = API_URL): string {
+  const q = new URLSearchParams({ pa: upi.upiId, pn: upi.payeeName, am: (amountPaise / 100).toFixed(2), tn: note.slice(0, 50) });
+  return /^https?:\/\//.test(base) ? `${base.replace(/\/$/, '')}/upi?${q.toString()}` : `upi://pay?${q.toString()}&cu=INR`;
 }
 
 /** WhatsApp text asking for the balance, with a UPI link for the exact amount. */

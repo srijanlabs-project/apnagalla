@@ -36,7 +36,7 @@ import {
 import { deliveriesFor } from '../../lib/deliveries';
 import { dateIN, rupeesShort } from '../../lib/format';
 import { appLanguage, t } from '../../lib/i18n';
-import { reminderText } from '../../lib/khata';
+import { reminderText, upiPayLink } from '../../lib/khata';
 import { CAN_CREATE_INVOICES } from '../../lib/platform';
 import { billRation } from '../../lib/ration';
 import { putRecord } from '../../lib/repo';
@@ -113,7 +113,7 @@ const Empty = ({ text }: { text: string }) => <p className="dh-empty">{text}</p>
 /** Home on the desktop website: figures at the top, then cards the owner chooses (Customise Home). */
 export default function DesktopHome() {
   const { me } = useSession();
-  const { profile, actor, perms, isOwner, ledger, settings } = useBusiness();
+  const { profile, actor, perms, isOwner, ledger, settings, upiIds } = useBusiness();
   const router = useIonRouter();
   const [toast] = useIonToast();
   const [alert] = useIonAlert();
@@ -159,7 +159,8 @@ export default function DesktopHome() {
       void toast({ message: t('No mobile number saved for this customer.'), duration: 2000 });
       return;
     }
-    openWhatsApp(c.phone, reminderText(profile.name, c, pending));
+    const upi = upiIds.find((u) => u.isDefault) ?? upiIds[0];
+    openWhatsApp(c.phone, reminderText(profile.name, c, pending, upi ? upiPayLink(upi, pending, profile.name) : undefined));
   }
 
   function hello(c: Customer) {

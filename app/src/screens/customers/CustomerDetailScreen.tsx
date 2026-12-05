@@ -15,8 +15,7 @@ import { shareTable } from '../../lib/exportTable';
 import { addressLines, dateIN, rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { receiptFor, shareReceipt } from '../../lib/pdf/receipt';
-import { khataOf, receiveKhataPayment, reminderText, statementTable } from '../../lib/khata';
-import { upiLink } from '../../lib/pdf/buildDoc';
+import { khataOf, receiveKhataPayment, reminderText, statementTable, upiPayLink } from '../../lib/khata';
 import { CAN_CREATE_INVOICES } from '../../lib/platform';
 import { sync } from '../../lib/sync';
 import CustomerProfileCard from '../../components/CustomerProfileCard';
@@ -61,7 +60,7 @@ export default function CustomerDetailScreen() {
   const upi = upiIds.find((u) => u.isDefault) ?? upiIds[0];
   const overLimit = c.creditLimit != null && c.creditLimit > 0 && khata.balance > c.creditLimit;
   const remind = () => {
-    const text = reminderText(profile.name, c, khata.balance, upi ? upiLink(upi, khata.balance, profile.name) : undefined);
+    const text = reminderText(profile.name, c, khata.balance, upi ? upiPayLink(upi, khata.balance, profile.name) : undefined);
     window.open(`https://wa.me/${(c.phone ?? '').replace('+', '')}?text=${encodeURIComponent(text)}`, '_blank');
   };
 
