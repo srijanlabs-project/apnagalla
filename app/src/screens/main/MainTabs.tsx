@@ -25,6 +25,7 @@ import MoreScreen from './MoreScreen';
 import DeliveriesScreen, { HomeOrDeliveries } from './DeliveriesScreen';
 import ExpensesScreen from '../expenses/ExpensesScreen';
 import CashBookScreen from '../cash/CashBookScreen';
+import DayEndReportsScreen from '../reports/DayEndReportsScreen';
 import { useEffect } from 'react';
 import { lazyScreen, preloadScreens } from '../../components/lazyScreen';
 
@@ -200,6 +201,7 @@ export default function MainTabs() {
           <Route path="jobs/new" element={<JobScreen />} />
           <Route path="jobs/:id" element={<JobScreen />} />
           <Route path="reports" element={<ReportsScreen />} />
+          <Route path="reports/day-end" element={<DayEndReportsScreen />} />
           <Route path="reports/gstr1" element={<Gstr1Screen />} />
           <Route path="reports/gstr2b" element={<FeatureGate feature="proReports" title={t('GSTR-2B')} backHref="/tabs/reports"><Gstr2bScreen /></FeatureGate>} />
           <Route path="reports/tally" element={<FeatureGate feature="proReports" title={t('Tally export')} backHref="/tabs/reports"><TallyScreen /></FeatureGate>} />

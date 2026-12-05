@@ -84,7 +84,7 @@ const periodText = (p: Period) => {
 };
 const sum = (rows: CellValue[][], col: number) => rows.reduce((a, r) => a + (typeof r[col] === 'number' ? (r[col] as number) : 0), 0);
 
-async function salesData(ctx: ReportContext) {
+export async function salesData(ctx: ReportContext) {
   const [invoices, notes, payments, profile] = await Promise.all([
     db.invoices.where('businessId').equals(ctx.businessId).filter((i) => i.status === 'saved' && !i.deleted).toArray(),
     db.creditNotes.where('businessId').equals(ctx.businessId).filter((n) => n.status === 'saved' && !n.deleted).toArray(),
@@ -162,7 +162,7 @@ async function collections(ctx: ReportContext): Promise<ExportTable> {
 }
 
 /** Quantity and amount (before tax) sold per item, less returns. */
-async function itemSales(ctx: ReportContext) {
+export async function itemSales(ctx: ReportContext) {
   const { invoices, notes } = await salesData(ctx);
   const items = new Map((await db.items.where('businessId').equals(ctx.businessId).toArray()).map((i) => [i.id, i]));
   const by = new Map<string, { name: string; unit: string; qty: number; amount: number; cost: number; item?: Item }>();
@@ -386,7 +386,7 @@ async function salesRegister(ctx: ReportContext): Promise<ExportTable> {
   };
 }
 
-async function purchaseData(ctx: ReportContext): Promise<Purchase[]> {
+export async function purchaseData(ctx: ReportContext): Promise<Purchase[]> {
   return db.purchases.where('businessId').equals(ctx.businessId).filter((p) => p.status === 'saved' && !p.deleted && inRange(p.date, ctx)).toArray();
 }
 

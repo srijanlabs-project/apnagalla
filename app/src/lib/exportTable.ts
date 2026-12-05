@@ -43,7 +43,7 @@ const cellText = (v: CellValue, kind: ColumnKind = 'text'): string => {
   return String(v);
 };
 
-const safeName = (s: string) => s.replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'report';
+export const safeName = (s: string) => s.replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'report';
 
 async function storeHeader(businessId: string): Promise<string[]> {
   const p = await db.profiles.get(businessId);
@@ -51,40 +51,80 @@ async function storeHeader(businessId: string): Promise<string[]> {
   return [p.name, ...addressLines(p.address), [p.phone, p.taxIdValue ? `${p.taxIdLabel || 'GSTIN'}: ${p.taxIdValue}` : ''].filter(Boolean).join(' · ')].filter(Boolean);
 }
 
-export async function tableToPdf(businessId: string, tbl: ExportTable): Promise<{ base64: string; blob: Blob }> {
-  const pm = await pdfmake();
-  const head = await storeHeader(businessId);
-  const right = (k?: ColumnKind) => k === 'money' || k === 'qty';
+const right = (k?: ColumnKind) => k === 'money' || k === 'qty';
+
+/** One table in the shared report style; a header row only when some column has a label. */
+function tableBlock(columns: TableColumn[], rows: CellValue[][], foot: CellValue[][] = [], margin: [number, number, number, number] = [0, 10, 0, 0]): Content {
+  const header = columns.some((c) => c.label);
   const body: TableCell[][] = [
-    tbl.columns.map((c) => ({ text: c.label, bold: true, fillColor: '#eef3ef', alignment: right(c.kind) ? 'right' : 'left' })),
-    ...tbl.rows.map((r) => r.map((v, i) => ({ text: cellText(v, tbl.columns[i]?.kind), alignment: right(tbl.columns[i]?.kind) ? 'right' : 'left' }) as TableCell)),
-    ...(tbl.foot ?? []).map((r) => r.map((v, i) => ({ text: cellText(v, tbl.columns[i]?.kind), bold: true, alignment: right(tbl.columns[i]?.kind) ? 'right' : 'left' }) as TableCell)),
+    ...(header ? [columns.map((c) => ({ text: c.label, bold: true, fillColor: '#eef3ef', alignment: right(c.kind) ? 'right' : 'left' }) as TableCell)] : []),
+    ...rows.map((r) => r.map((v, i) => ({ text: cellText(v, columns[i]?.kind), alignment: right(columns[i]?.kind) ? 'right' : 'left' }) as TableCell)),
+    ...foot.map((r) => r.map((v, i) => ({ text: cellText(v, columns[i]?.kind), bold: true, alignment: right(columns[i]?.kind) ? 'right' : 'left' }) as TableCell)),
   ];
-  const content: Content[] = [
-    ...(head.length ? [{ text: head[0]!, bold: true, fontSize: 13 } as Content, ...head.slice(1).map((l) => ({ text: l, fontSize: 8, color: '#555' }) as Content)] : []),
-    { text: tbl.title, bold: true, fontSize: 14, margin: [0, 10, 0, 2] },
-    ...(tbl.subtitle ?? []).map((l) => ({ text: l, fontSize: 9, color: '#444' }) as Content),
-    ...(tbl.party ? [{ text: tbl.party.heading, bold: true, fontSize: 9, margin: [0, 8, 0, 0] } as Content, ...tbl.party.lines.map((l) => ({ text: l, fontSize: 9 }) as Content)] : []),
-    {
-      margin: [0, 10, 0, 0],
-      table: { headerRows: 1, widths: tbl.columns.map((c) => c.width ?? (right(c.kind) ? 'auto' : '*')), body },
-      layout: { hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => '#ccc', paddingTop: () => 3, paddingBottom: () => 3 },
-      fontSize: 8.5,
-    },
-    ...(tbl.after ?? []).map((l) => ({ text: l, fontSize: 9, margin: [0, 6, 0, 0] }) as Content),
-  ];
+  return {
+    margin,
+    table: { headerRows: header ? 1 : 0, widths: columns.map((c) => c.width ?? (right(c.kind) ? 'auto' : '*')), body },
+    layout: { hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => '#ccc', paddingTop: () => 3, paddingBottom: () => 3 },
+    fontSize: 8.5,
+  };
+}
+
+const headerBlock = (head: string[]): Content[] =>
+  head.length ? [{ text: head[0]!, bold: true, fontSize: 13 } as Content, ...head.slice(1).map((l) => ({ text: l, fontSize: 8, color: '#555' }) as Content)] : [];
+
+async function renderPdf(content: Content[], landscape = false): Promise<{ base64: string; blob: Blob }> {
+  const pm = await pdfmake();
   const def: TDocumentDefinitions = {
     pageSize: 'A4',
-    pageOrientation: tbl.landscape ? 'landscape' : 'portrait',
+    pageOrientation: landscape ? 'landscape' : 'portrait',
     pageMargins: [28, 28, 28, 36],
     defaultStyle: { fontSize: 9 },
     footer: (page, pages) => ({ text: `${page} / ${pages}`, alignment: 'center', fontSize: 7, color: '#888' }),
+    // A section heading never sits alone at the foot of a page: it moves over with its table.
+    pageBreakBefore: (node, after) => node.headlineLevel === 1 && after.getFollowingNodesOnPage().length === 0,
     content,
   };
   const pdf = pm.createPdf(def);
   const base64 = await (pdf.getBase64 as unknown as () => Promise<string>)();
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   return { base64, blob: new Blob([bytes], { type: 'application/pdf' }) };
+}
+
+export async function tableToPdf(businessId: string, tbl: ExportTable): Promise<{ base64: string; blob: Blob }> {
+  const head = await storeHeader(businessId);
+  const content: Content[] = [
+    ...headerBlock(head),
+    { text: tbl.title, bold: true, fontSize: 14, margin: [0, 10, 0, 2] },
+    ...(tbl.subtitle ?? []).map((l) => ({ text: l, fontSize: 9, color: '#444' }) as Content),
+    ...(tbl.party ? [{ text: tbl.party.heading, bold: true, fontSize: 9, margin: [0, 8, 0, 0] } as Content, ...tbl.party.lines.map((l) => ({ text: l, fontSize: 9 }) as Content)] : []),
+    tableBlock(tbl.columns, tbl.rows, tbl.foot),
+    ...(tbl.after ?? []).map((l) => ({ text: l, fontSize: 9, margin: [0, 6, 0, 0] }) as Content),
+  ];
+  return renderPdf(content, tbl.landscape);
+}
+
+/** A report made of several titled tables (the day-end report). */
+export interface SectionedReport {
+  title: string;
+  subtitle?: string[];
+  sections: { heading: string; columns: TableColumn[]; rows: CellValue[][]; foot?: CellValue[][]; note?: string }[];
+  notes?: string[];
+}
+
+export async function sectionsToPdf(businessId: string, r: SectionedReport): Promise<{ base64: string; blob: Blob }> {
+  const head = await storeHeader(businessId);
+  const content: Content[] = [
+    ...headerBlock(head),
+    { text: r.title, bold: true, fontSize: 14, margin: [0, 10, 0, 2] },
+    ...(r.subtitle ?? []).map((l) => ({ text: l, fontSize: 9, color: '#444' }) as Content),
+    ...r.sections.flatMap((s) => [
+      { text: s.heading, bold: true, fontSize: 11, margin: [0, 14, 0, 0], color: '#1f5e3d', headlineLevel: 1 } as Content,
+      tableBlock(s.columns, s.rows, s.foot, [0, 4, 0, 0]),
+      ...(s.note ? [{ text: s.note, fontSize: 7.5, color: '#666', margin: [0, 3, 0, 0] } as Content] : []),
+    ]),
+    ...(r.notes ?? []).map((l) => ({ text: l, fontSize: 8, color: '#555', margin: [0, 10, 0, 0] }) as Content),
+  ];
+  return renderPdf(content);
 }
 
 /** Excel keeps numbers as numbers (rupees with decimals), so the shop or CA can add them up. */

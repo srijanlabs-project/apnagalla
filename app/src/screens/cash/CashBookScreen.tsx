@@ -9,6 +9,7 @@ import { FormSection, MoneyField, SelectField, TextField } from '../../component
 import PageShell from '../../components/PageShell';
 import { useBusiness } from '../../lib/business';
 import { cashDay, closeDay, closeDayTakingOut, type CashLine, openDay } from '../../lib/cashbook';
+import { shareDayEndReport } from '../../lib/dayEndReport';
 import { accountName, bankAccountsOf } from '../../lib/money';
 import { dateIN, rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
@@ -61,7 +62,17 @@ export default function CashBookScreen() {
   const [toHome, setToHome] = useState<number | null>(null);
   const [bankId, setBankId] = useState<string | null>(null);
   const banks = useLiveQuery(() => bankAccountsOf(actor.businessId), [actor.businessId]) ?? [];
+  const [sharing, setSharing] = useState(false);
   if (!day) return null;
+  const share = () => {
+    setSharing(true);
+    void shareDayEndReport(actor.businessId, date)
+      .catch((e: Error) => toast({ message: e.message, duration: 3000, position: 'top', color: 'danger' }))
+      .finally(() => setSharing(false));
+  };
+  /** After closing: say so, and offer the day-end report right away. */
+  const closed = () =>
+    void toast({ message: t('Day closed · report ready'), duration: 6000, position: 'top', color: 'success', buttons: [{ text: t('Share report'), handler: share }] });
   const takenOut = (toBank ?? 0) + (toHome ?? 0);
   const left = counted != null ? counted - takenOut : null;
   const canClose = !day.close || isOwner;
@@ -172,6 +183,11 @@ export default function CashBookScreen() {
             {day.close.note ? ` · ${day.close.note}` : ''}
           </p>
         )}
+        {day.close && (
+          <IonButton expand="block" fill="outline" disabled={sharing} onClick={share}>
+            {sharing ? t('Making the report…') : t('Day-end report (PDF)')}
+          </IonButton>
+        )}
         {canClose && (
           <>
             <MoneyField label={t('Cash counted in the drawer')} value={counted} onChange={setCounted} />
@@ -181,9 +197,7 @@ export default function CashBookScreen() {
                 fill="clear"
                 size="small"
                 onClick={() =>
-                  void closeDay(actor, day, day.expected, t('Closed at the expected amount')).then(() =>
-                    toast({ message: t('Day closed'), duration: 1500, position: 'top', color: 'success' }),
-                  )
+                  void closeDay(actor, day, day.expected, t('Closed at the expected amount')).then(closed)
                 }
               >
                 {t('Close with expected amount ({amount})', { amount: rupees(day.expected) })}
@@ -223,7 +237,7 @@ export default function CashBookScreen() {
                     setNote('');
                     setToBank(null);
                     setToHome(null);
-                    void toast({ message: t('Day closed'), duration: 1500, position: 'top', color: 'success' });
+                    closed();
                   })
                   .catch((e: Error) => void toast({ message: e.message, duration: 3000, position: 'top', color: 'danger' }))
               }

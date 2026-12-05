@@ -95,6 +95,11 @@ export function ReportsScreen() {
                 <IonLabel>{r.title()}</IonLabel>
               </IonItem>
             ))}
+            {g.id === 'money' && match(t('Day-end reports')) && (
+              <IonItem routerLink="/tabs/reports/day-end" detail>
+                <IonLabel>{t('Day-end reports')}</IonLabel>
+              </IonItem>
+            )}
             {g.id === 'gst' && (isOwner || perms.access === 'readonly') && match('GSTR-1') && (
               <IonItem routerLink="/tabs/reports/gstr1" detail>
                 <IonLabel>{t('GSTR-1 (JSON for the GST portal)')}</IonLabel>
