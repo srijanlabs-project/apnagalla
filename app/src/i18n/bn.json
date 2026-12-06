@@ -3407,5 +3407,8 @@
   "No day has been closed yet.": "এখনও কোনো দিন বন্ধ হয়নি।",
   "Counted in the morning by {name}": "সকালে {name} গুনেছেন",
   "Item-wise purchases": "আইটেম অনুযায়ী কেনা",
-  "Amounts before tax, returns to suppliers taken off.": "পরিমাণ ট্যাক্সের আগে, সাপ্লায়ারকে ফেরত বাদ দিয়ে।"
+  "Amounts before tax, returns to suppliers taken off.": "পরিমাণ ট্যাক্সের আগে, সাপ্লায়ারকে ফেরত বাদ দিয়ে।",
+  "Look": "চেহারা",
+  "Fresh Light": "ফ্রেশ লাইট",
+  "Fresh Dark": "ফ্রেশ ডার্ক"
 }

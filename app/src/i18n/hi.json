@@ -3407,5 +3407,8 @@
   "No day has been closed yet.": "अभी तक कोई दिन बंद नहीं हुआ है।",
   "Counted in the morning by {name}": "सुबह {name} ने गिना",
   "Item-wise purchases": "आइटम के हिसाब से खरीद",
-  "Amounts before tax, returns to suppliers taken off.": "रकम टैक्स से पहले, सप्लायर को वापसी घटाकर।"
+  "Amounts before tax, returns to suppliers taken off.": "रकम टैक्स से पहले, सप्लायर को वापसी घटाकर।",
+  "Look": "रूप",
+  "Fresh Light": "फ्रेश लाइट",
+  "Fresh Dark": "फ्रेश डार्क"
 }

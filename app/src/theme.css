@@ -27,25 +27,25 @@
   --app-radius: 12px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ion-color-primary: #4fb582;
-    --ion-color-primary-rgb: 79, 181, 130;
-    --ion-color-primary-contrast: #0b1a12;
-    --ion-color-primary-contrast-rgb: 11, 26, 18;
-    --ion-color-primary-shade: #46a072;
-    --ion-color-primary-tint: #61bc8f;
-    --ion-background-color: #111513;
-    --ion-toolbar-background: #181d1a;
-    --ion-item-background: #181d1a;
-    --ion-text-color: #e8ede9;
-    --ion-color-medium: #a3ada7;
-    --ion-color-medium-rgb: 163, 173, 167;
-    --app-surface: #181d1a;
-    --app-surface-2: #121614;
-    --app-border: #2c342f;
-  }
+/* Dark: Classic on a dark-mode phone, or Fresh Dark (see lib/theme.ts). */
+html.ion-palette-dark {
+  --ion-color-primary: #4fb582;
+  --ion-color-primary-rgb: 79, 181, 130;
+  --ion-color-primary-contrast: #0b1a12;
+  --ion-color-primary-contrast-rgb: 11, 26, 18;
+  --ion-color-primary-shade: #46a072;
+  --ion-color-primary-tint: #61bc8f;
+  --ion-background-color: #111513;
+  --ion-toolbar-background: #181d1a;
+  --ion-item-background: #181d1a;
+  --ion-text-color: #e8ede9;
+  --ion-color-medium: #a3ada7;
+  --ion-color-medium-rgb: 163, 173, 167;
+  --app-surface: #181d1a;
+  --app-surface-2: #121614;
+  --app-border: #2c342f;
 }
+
 
 /* One button system: 48 px touch targets, rounded, no shouting capitals. */
 ion-button { --border-radius: var(--app-radius); text-transform: none; letter-spacing: 0; font-weight: 600; min-height: 44px; }
@@ -478,10 +478,10 @@ html.large-text ion-item, html.large-text ion-button, html.large-text ion-input,
 html.high-contrast { --ion-text-color: #000; --ion-background-color: #fff; --ion-color-medium: #2b2b2b; --ion-color-primary: #0b4a33; --ion-border-color: #000; }
 html.high-contrast .section-note, html.high-contrast ion-note { color: #1a1a1a; }
 html.high-contrast ion-button { font-weight: 700; }
-@media (prefers-color-scheme: dark) {
-  html.high-contrast { --ion-text-color: #fff; --ion-background-color: #000; --ion-color-medium: #e6e6e6; --ion-color-primary: #7fe0b5; --ion-border-color: #fff; }
-  html.high-contrast .section-note, html.high-contrast ion-note { color: #f0f0f0; }
-}
+/* Dark: Classic on a dark-mode phone, or Fresh Dark (see lib/theme.ts). */
+html.ion-palette-dark.high-contrast { --ion-text-color: #fff; --ion-background-color: #000; --ion-color-medium: #e6e6e6; --ion-color-primary: #7fe0b5; --ion-border-color: #fff; }
+html.ion-palette-dark.high-contrast .section-note, html.ion-palette-dark.high-contrast ion-note { color: #f0f0f0; }
+
 
 /* R15 customer display */
 .customer-display { --background: #0f3d2e; color: #fff; text-align: center; }
@@ -494,7 +494,8 @@ html.high-contrast ion-button { font-weight: 700; }
 
 /* ---------- R17 look (4 Dec 2026 designs): Home, New sale, New invoice, PIN ---------- */
 :root { --app-ink: #131a15; --app-tint: rgba(var(--ion-color-primary-rgb), 0.1); --app-card-radius: 20px; }
-@media (prefers-color-scheme: dark) { :root { --app-ink: #e8ede9; } }
+html.ion-palette-dark { --app-ink: #e8ede9; }
+
 
 /* Header: flat, one hairline. Home shows the store badge, name and the date. */
 ion-header.header-md { box-shadow: none; }
@@ -538,12 +539,12 @@ ion-list.list-inset { border-radius: 18px; border: 1px solid var(--app-border); 
 .day-card-text strong { font-size: 1.05rem; color: #5a3300; }
 .day-card-text small { font-size: 0.85rem; line-height: 1.3; color: #7a4d00; }
 .day-card-go { flex: none; background: var(--app-ink); color: var(--ion-background-color); padding: 10px 16px; border-radius: 12px; font-weight: 700; white-space: nowrap; }
-@media (prefers-color-scheme: dark) {
-  .day-card, .day-card.block { background: #2a2214; border-color: #5a4520; }
-  .day-card-icon { background: #3d311a; color: #f3c845; }
-  .day-card-text strong { color: #f6deb0; }
-  .day-card-text small { color: #d9c193; }
-}
+/* Dark: Classic on a dark-mode phone, or Fresh Dark (see lib/theme.ts). */
+html.ion-palette-dark .day-card, html.ion-palette-dark .day-card.block { background: #2a2214; border-color: #5a4520; }
+html.ion-palette-dark .day-card-icon { background: #3d311a; color: #f3c845; }
+html.ion-palette-dark .day-card-text strong { color: #f6deb0; }
+html.ion-palette-dark .day-card-text small { color: #d9c193; }
+
 
 .dash-grid { gap: 12px; margin: 0 0 16px; }
 .dash-card { background: var(--app-surface); border: 1px solid var(--app-border); border-radius: 18px; padding: 16px; }
@@ -608,10 +609,10 @@ ion-button.quick-chip { margin: 0; min-height: 38px; --background: var(--app-tin
 .info-banner ion-icon { font-size: 1.4rem; flex: none; }
 .info-banner span { flex: 1; }
 .info-banner ion-router-link { --color: #1f5fd1; font-weight: 700; flex: none; }
-@media (prefers-color-scheme: dark) {
-  .info-banner { background: #1b2638; color: #cfe0ff; }
-  .info-banner ion-router-link { --color: #8fb6ff; }
-}
+/* Dark: Classic on a dark-mode phone, or Fresh Dark (see lib/theme.ts). */
+html.ion-palette-dark .info-banner { background: #1b2638; color: #cfe0ff; }
+html.ion-palette-dark .info-banner ion-router-link { --color: #8fb6ff; }
+
 .eyebrow, .doc-editor .form-section h3 { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ion-color-medium); margin: 18px 0 8px; }
 .doc-editor .party-card { gap: 14px; padding: 16px; border: 1.5px dashed #c3cdc6; border-radius: 18px; }
 .doc-editor .party-card.picked { border-style: solid; border-color: var(--app-border); background: var(--app-surface); }
@@ -727,7 +728,8 @@ p.row-due { font-size: 0.85rem; font-weight: 600; }
 .promo-text b { font-size: 1.1rem; }
 .promo-text small { color: #b9c4bd; font-size: 0.9rem; line-height: 1.35; }
 .promo-card ion-icon { color: #fff; }
-@media (prefers-color-scheme: dark) { .promo-card { background: #233029; } }
+html.ion-palette-dark .promo-card { background: #233029; }
+
 
 .hint-card { display: flex; align-items: flex-start; gap: 14px; width: calc(100% - 32px); margin: 6px 16px 100px; padding: 16px; border: 1.5px dashed #c3cdc6; border-radius: 18px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .hint-icon { width: 44px; height: 44px; border-radius: 12px; background: var(--app-surface-2); display: grid; place-items: center; font-size: 1.3rem; flex: none; }

@@ -64,6 +64,7 @@ import { CLIENT_KIND } from '../../lib/platform';
 import { API_URL } from '../../config';
 import { appLanguage, setAppLanguage, t } from '../../lib/i18n';
 import { loadDisplay, saveDisplay, type DisplaySettings } from '../../lib/display';
+import { currentTheme, setTheme, type Theme } from '../../lib/theme';
 
 export default function MoreScreen() {
   const { me, membership, logout } = useSession();
@@ -71,6 +72,7 @@ export default function MoreScreen() {
   const [alert] = useIonAlert();
   const isOwner = membership?.role === 'owner';
   const [display, setDisplayState] = useState<DisplaySettings | null>(null);
+  const [look, setLook] = useState<Theme>(currentTheme);
   useEffect(() => void loadDisplay().then(setDisplayState), []);
   const setDisplay = (d: DisplaySettings) => {
     setDisplayState(d);
@@ -287,6 +289,23 @@ export default function MoreScreen() {
           </IonItem>
           {display && (
             <>
+              <IonItem lines="full">
+                <IonIcon icon={colorPaletteOutline} slot="start" />
+                <IonSelect
+                  label={t('Look')}
+                  interface="popover"
+                  value={look}
+                  disabled={display.highContrast}
+                  onIonChange={(e) => {
+                    setLook(e.detail.value);
+                    setTheme(e.detail.value);
+                  }}
+                >
+                  <IonSelectOption value="classic">{t('Classic')}</IonSelectOption>
+                  <IonSelectOption value="fresh-light">{t('Fresh Light')}</IonSelectOption>
+                  <IonSelectOption value="fresh-dark">{t('Fresh Dark')}</IonSelectOption>
+                </IonSelect>
+              </IonItem>
               <IonItem lines="full">
                 <IonIcon icon={textOutline} slot="start" />
                 <IonSelect label={t('Text size')} interface="popover" value={display.textScale} onIonChange={(e) => setDisplay({ ...display, textScale: e.detail.value })}>

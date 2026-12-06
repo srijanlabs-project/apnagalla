@@ -1,4 +1,5 @@
 import { kv } from './storage';
+import { applyTheme } from './theme';
 
 /** R14 accessibility, per device: bigger text and high contrast. */
 export interface DisplaySettings {
@@ -14,6 +15,7 @@ export function applyDisplay(s: DisplaySettings): void {
   root.style.fontSize = s.textScale === 1 ? '' : `${Math.round(16 * s.textScale)}px`;
   root.classList.toggle('large-text', s.textScale > 1);
   root.classList.toggle('high-contrast', s.highContrast);
+  applyTheme(); // high contrast always shows the plain Classic look
 }
 
 export async function loadDisplay(): Promise<DisplaySettings> {
