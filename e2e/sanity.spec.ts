@@ -105,9 +105,9 @@ test('4. add a customer', async () => {
   await expect(page.getByText(CUSTOMER)).toBeVisible();
 });
 
-test('5. billing waits for past days to be closed and the store to be opened; then it starts', async () => {
-  const opening = page.getByText(/the store is not opened today/i);
-  const closing = page.getByText(/not closed yet/i);
+test('5. billing waits for Counter Close of past days and today’s Counter Open; then it starts', async () => {
+  const opening = page.getByText(/the counter is not opened today/i);
+  const closing = page.getByText(/counter not closed for/i);
   const counter = page.getByPlaceholder(/search item or type barcode/i);
   for (let round = 0; round < 6; round++) {
     await go('/tabs/sale');
@@ -115,15 +115,15 @@ test('5. billing waits for past days to be closed and the store to be opened; th
     if (await counter.isVisible()) break;
     if (await closing.isVisible()) {
       // A past day with sales is still open (the test store is not closed every night): close it.
-      await tap(/^\s*close \d/i);
+      await tap(/^\s*counter close for \d/i);
       await expect(page).toHaveURL(/cash-book/);
       await tap(/close with expected amount/i);
       await expect(page.getByText(/counted .* by/i)).toBeVisible();
     } else {
-      await tap(/^\s*open the store\s*$/i);
+      await tap(/^\s*counter open\s*$/i);
       await expect(page).toHaveURL(/cash-book/);
       await fill(/cash in the counter now/i, '0');
-      await tap(/open the day/i);
+      await tap(/^\s*counter open\s*$/i);
       await expect(page.getByText(/opened by/i)).toBeVisible();
     }
   }
@@ -206,11 +206,15 @@ test('12. expense from Home opens the form and saves', async () => {
   await expect(page.getByText(/₹25/).first()).toBeVisible();
 });
 
-test('13. cash book: formula help and day-end count', async () => {
+test('13. cash book: formula help; Counter Close opens the count only when tapped', async () => {
   await go('/tabs/cash-book');
   await page.getByText(/how is this worked out/i).click();
   await expect(page.locator('.cash-formula')).toBeVisible();
-  await expect(page.getByText(/day-end count/i)).toBeVisible();
+  // After Counter Open (test 5) the closing count stays hidden behind one Counter Close button.
+  const countBox = page.getByLabel(/cash counted in the drawer/i);
+  await expect(countBox).toHaveCount(0);
+  await tap(/^\s*counter close\s*$/i);
+  await expect(countBox).toBeVisible();
 });
 
 test('14. reports: search and open the sales report', async () => {

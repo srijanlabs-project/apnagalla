@@ -46,22 +46,22 @@ export default function DayEndGate({ children, backHref = '/tabs/home', plan = f
   const opening = blocked === 'open';
   const pending = opening ? todayISO() : blocked.date;
   return (
-    <PageShell title={opening ? t('Open the store first') : t('Close the day first')} backHref={backHref}>
+    <PageShell title={opening ? t('Counter Open first') : t('Counter Close first')} backHref={backHref}>
       <div className="day-end-gate">
         <IonIcon icon={lockClosedOutline} />
         {opening ? (
           <>
-            <h2>{t('The store is not opened today')}</h2>
+            <h2>{t('The counter is not opened today')}</h2>
             <p>{t('Count the cash in the counter before the first sale. It takes a minute.')}</p>
           </>
         ) : (
           <>
-            <h2>{blocked.count > 1 ? t('{n} days are not closed yet', { n: blocked.count }) : t('{date} is not closed yet', { date: dateIN(pending) })}</h2>
-            <p>{t('Count the cash and close that day before starting a new one. It takes a minute.')}</p>
+            <h2>{blocked.count > 1 ? t('Counter not closed for {n} days', { n: blocked.count }) : t('Counter not closed for {date}', { date: dateIN(pending) })}</h2>
+            <p>{t('Count the cash and do Counter Close for that day before starting a new one. It takes a minute.')}</p>
           </>
         )}
         <IonButton expand="block" routerLink={`/tabs/cash-book?date=${pending}`}>
-          {opening ? t('Open the store') : t('Close {date}', { date: dateIN(pending) })}
+          {opening ? t('Counter Open') : t('Counter Close for {date}', { date: dateIN(pending) })}
         </IonButton>
         <IonButton
           expand="block"

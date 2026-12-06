@@ -3,7 +3,7 @@ import { todayISO } from '@invoice/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { chevronBackOutline, chevronForwardOutline } from 'ionicons/icons';
 import { useState } from 'react';
-import { dayOpened } from '../../lib/dayEnd';
+import { DEFAULT_CLOSING, dayEndModeOf, dayEndOn, dayOpened } from '../../lib/dayEnd';
 import { useLocation } from 'react-router-dom';
 import { FormSection, MoneyField, SelectField, TextField } from '../../components/Fields';
 import PageShell from '../../components/PageShell';
@@ -46,9 +46,13 @@ function Lines({ title, lines, sign }: { title: string; lines: CashLine[]; sign:
   );
 }
 
-/** Daily cash book and the day-end cash count. */
+/**
+ * Daily cash book with Counter Open (morning cash count) and Counter Close (day-end cash count).
+ * One step at a time: before Counter Open only the morning count shows; after it, a Counter Close
+ * button opens the closing count; once closed, the result and the day-end report.
+ */
 export default function CashBookScreen() {
-  const { actor, isOwner } = useBusiness();
+  const { actor, isOwner, settings } = useBusiness();
   const [toast] = useIonToast();
   const asked = new URLSearchParams(useLocation().search).get('date');
   const [date, setDate] = useState(asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : todayISO());
@@ -63,7 +67,14 @@ export default function CashBookScreen() {
   const [bankId, setBankId] = useState<string | null>(null);
   const banks = useLiveQuery(() => bankAccountsOf(actor.businessId), [actor.businessId]) ?? [];
   const [sharing, setSharing] = useState(false);
-  if (!day) return null;
+  // The day whose Counter Close count is open (tapped Counter Close or Count again).
+  const [closeFor, setCloseFor] = useState<string | null>(null);
+  if (!day || opened === undefined) return null;
+  /** Open the Counter Close count and bring it into view (it sits below the day's cash lines). */
+  const openClose = () => {
+    setCloseFor(date);
+    setTimeout(() => document.getElementById('counter-close')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  };
   const share = () => {
     setSharing(true);
     void shareDayEndReport(actor.businessId, date)
@@ -72,10 +83,19 @@ export default function CashBookScreen() {
   };
   /** After closing: say so, and offer the day-end report right away. */
   const closed = () =>
-    void toast({ message: t('Day closed · report ready'), duration: 6000, position: 'top', color: 'success', buttons: [{ text: t('Share report'), handler: share }] });
+    void toast({ message: t('Counter closed · report ready'), duration: 6000, position: 'top', color: 'success', buttons: [{ text: t('Share report'), handler: share }] });
   const takenOut = (toBank ?? 0) + (toHome ?? 0);
   const left = counted != null ? counted - takenOut : null;
   const canClose = !day.close || isOwner;
+  const isToday = date === todayISO();
+  // Today's Counter Open is still to do (and the day wasn't already closed without it).
+  const needsOpen = opened === false && isToday && !day.close;
+  // Billing waits for Counter Open (unless the store chose "Only remind"), so closing waits too.
+  const mustOpen = dayEndOn(settings) && dayEndModeOf(settings) !== 'remind';
+  const now = new Date();
+  const late = isToday && `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` >= (settings.closingTime || DEFAULT_CLOSING);
+  // The count form: after tapping Counter Close / Count again, or straight away for an earlier day left open.
+  const showForm = canClose && (closeFor === date || (!isToday && !day.close));
   const others = Object.entries(day.otherModes).filter(([, v]) => v !== 0);
 
   return (
@@ -113,8 +133,8 @@ export default function CashBookScreen() {
           <li>{t('Cash in: bills and khata payments taken in cash, other income and loans received in cash. For change given back, only the bill amount counts.')}</li>
           <li>{t('Cash out: expenses, supplier payments, refunds and withdrawals paid in cash, and cash moved to the bank.')}</li>
           <li>{t('UPI, card, bank and cheque money never enters the drawer; it is shown under “Not in the drawer”.')}</li>
-          <li>{t('Day-end: count the cash. Short or extra = counted − expected. Tomorrow starts from the counted cash.')}</li>
-          <li>{t('Day start: the morning count is only a check against last night’s count; it does not change these figures.')}</li>
+          <li>{t('Counter Close: count the cash. Short or extra = counted − expected. Tomorrow starts from the counted cash.')}</li>
+          <li>{t('Counter Open: the morning count is only a check against last night’s count; it does not change these figures.')}</li>
         </ul>
       </details>
 
@@ -124,9 +144,8 @@ export default function CashBookScreen() {
           {opened.counted !== opened.expected ? ` (${opened.counted < opened.expected ? t('short {amount}', { amount: rupees(opened.expected - opened.counted) }) : t('extra {amount}', { amount: rupees(opened.counted - opened.expected) })})` : ''}
         </p>
       ) : (
-        opened === false &&
-        date === todayISO() && (
-          <FormSection title={t('Day start')} note={t('Count the cash in the counter before the first sale.')}>
+        needsOpen && (
+          <FormSection title={t('Counter Open')} note={t('Count the cash in the counter before the first sale.')}>
             <MoneyField label={t('Cash in the counter now')} value={openCount} onChange={setOpenCount} />
             <NoteCounter onTotal={setOpenCount} />
             {openCount != null && openCount !== day.opening && (
@@ -140,11 +159,11 @@ export default function CashBookScreen() {
               onClick={() =>
                 void openDay(actor, date, day.opening, openCount!).then(() => {
                   setOpenCount(null);
-                  void toast({ message: t('Store opened'), duration: 1500, position: 'top', color: 'success' });
+                  void toast({ message: t('Counter opened'), duration: 1500, position: 'top', color: 'success' });
                 })
               }
             >
-              {t('Open the day')}
+              {t('Counter Open')}
             </IonButton>
           </FormSection>
         )
@@ -173,81 +192,100 @@ export default function CashBookScreen() {
         </IonList>
       )}
 
-      <FormSection title={t('Day-end count')}>
-        {day.close && (
-          <p>
-            {t('Counted {counted} by {name}', { counted: rupees(day.close.counted), name: day.close.closedByName ?? '' })} ·{' '}
-            <strong className={day.close.difference < 0 ? 'text-danger' : day.close.difference > 0 ? 'text-success' : ''}>
-              {day.close.difference === 0 ? t('Matches') : day.close.difference < 0 ? t('Short {amount}', { amount: rupees(-day.close.difference) }) : t('Extra {amount}', { amount: rupees(day.close.difference) })}
-            </strong>
-            {day.close.note ? ` · ${day.close.note}` : ''}
-          </p>
-        )}
-        {day.close && (
-          <IonButton expand="block" fill="outline" disabled={sharing} onClick={share}>
-            {sharing ? t('Making the report…') : t('Day-end report (PDF)')}
-          </IonButton>
-        )}
-        {canClose && (
-          <>
-            <MoneyField label={t('Cash counted in the drawer')} value={counted} onChange={setCounted} />
-            <NoteCounter onTotal={setCounted} />
-            {isOwner && counted == null && (
-              <IonButton
-                fill="clear"
-                size="small"
-                onClick={() =>
-                  void closeDay(actor, day, day.expected, t('Closed at the expected amount')).then(closed)
-                }
-              >
-                {t('Close with expected amount ({amount})', { amount: rupees(day.expected) })}
-              </IonButton>
-            )}
-            {counted != null && counted !== day.expected && (
-              <p className={counted < day.expected ? 'text-danger' : 'text-success'}>
-                {counted < day.expected ? t('Short {amount}', { amount: rupees(day.expected - counted) }) : t('Extra {amount}', { amount: rupees(counted - day.expected) })}
+      {needsOpen && !mustOpen && closeFor !== date && (
+        <IonButton className="ion-margin-horizontal" fill="clear" size="small" onClick={openClose}>
+          {t('Closing without Counter Open? Counter Close')}
+        </IonButton>
+      )}
+      {(!needsOpen || closeFor === date) && (
+        <div id="counter-close">
+          <FormSection title={t('Counter Close')}>
+            {day.close && (
+              <p>
+                {t('Counted {counted} by {name}', { counted: rupees(day.close.counted), name: day.close.closedByName ?? '' })} ·{' '}
+                <strong className={day.close.difference < 0 ? 'text-danger' : day.close.difference > 0 ? 'text-success' : ''}>
+                  {day.close.difference === 0 ? t('Matches') : day.close.difference < 0 ? t('Short {amount}', { amount: rupees(-day.close.difference) }) : t('Extra {amount}', { amount: rupees(day.close.difference) })}
+                </strong>
+                {day.close.note ? ` · ${day.close.note}` : ''}
               </p>
             )}
-            {isOwner && counted != null && !day.close && (
+            {day.close && (
+              <IonButton expand="block" fill="outline" disabled={sharing} onClick={share}>
+                {sharing ? t('Making the report…') : t('Day-end report (PDF)')}
+              </IonButton>
+            )}
+            {showForm ? (
               <>
-                <p className="section-note">{t('Taking cash out of the counter now? Enter it here, so tomorrow’s opening count matches.')}</p>
-                <MoneyField label={t('Put in the bank')} value={toBank} onChange={setToBank} />
-                {!!toBank && banks.length > 1 && (
-                  <SelectField label={t('Bank account')} value={bankId ?? banks[0]!.id} options={banks.map((b) => ({ value: b.id, label: accountName(b) }))} onChange={setBankId} />
+                <MoneyField label={t('Cash counted in the drawer')} value={counted} onChange={setCounted} />
+                <NoteCounter onTotal={setCounted} />
+                {isOwner && counted == null && (
+                  <IonButton
+                    fill="clear"
+                    size="small"
+                    onClick={() =>
+                      void closeDay(actor, day, day.expected, t('Closed at the expected amount')).then(closed)
+                    }
+                  >
+                    {t('Close with expected amount ({amount})', { amount: rupees(day.expected) })}
+                  </IonButton>
                 )}
-                <MoneyField label={t('Owner took home')} value={toHome} onChange={setToHome} />
-                {takenOut > 0 && left != null && (
-                  <p className={left < 0 ? 'text-danger' : ''}>
-                    <strong>{left < 0 ? t('You can’t take out more than the cash counted') : t('Left in the counter for tomorrow: {amount}', { amount: rupees(left) })}</strong>
+                {counted != null && counted !== day.expected && (
+                  <p className={counted < day.expected ? 'text-danger' : 'text-success'}>
+                    {counted < day.expected ? t('Short {amount}', { amount: rupees(day.expected - counted) }) : t('Extra {amount}', { amount: rupees(counted - day.expected) })}
                   </p>
                 )}
+                {isOwner && counted != null && !day.close && (
+                  <>
+                    <p className="section-note">{t('Taking cash out of the counter now? Enter it here, so tomorrow’s opening count matches.')}</p>
+                    <MoneyField label={t('Put in the bank')} value={toBank} onChange={setToBank} />
+                    {!!toBank && banks.length > 1 && (
+                      <SelectField label={t('Bank account')} value={bankId ?? banks[0]!.id} options={banks.map((b) => ({ value: b.id, label: accountName(b) }))} onChange={setBankId} />
+                    )}
+                    <MoneyField label={t('Owner took home')} value={toHome} onChange={setToHome} />
+                    {takenOut > 0 && left != null && (
+                      <p className={left < 0 ? 'text-danger' : ''}>
+                        <strong>{left < 0 ? t('You can’t take out more than the cash counted') : t('Left in the counter for tomorrow: {amount}', { amount: rupees(left) })}</strong>
+                      </p>
+                    )}
+                  </>
+                )}
+                <TextField label={t('Note (optional)')} value={note} onChange={setNote} />
+                <IonButton
+                  expand="block"
+                  disabled={counted == null || (left != null && left < 0)}
+                  onClick={() =>
+                    void (takenOut > 0 && !day.close
+                      ? closeDayTakingOut(actor, day, counted!, { bank: toBank ?? 0, bankAccountId: bankId ?? banks[0]?.id ?? null, home: toHome ?? 0 }, note)
+                      : closeDay(actor, day, counted!, note)
+                    )
+                      .then(() => {
+                        setCounted(null);
+                        setNote('');
+                        setToBank(null);
+                        setToHome(null);
+                        closed();
+                      })
+                      .catch((e: Error) => void toast({ message: e.message, duration: 3000, position: 'top', color: 'danger' }))
+                  }
+                >
+                  {day.close ? t('Count again') : t('Counter Close')}
+                </IonButton>
+                <p className="section-note">{t('Tomorrow starts with the cash left in the counter. Cash moved to the bank or taken out after closing is taken off too.')}</p>
               </>
+            ) : !day.close ? (
+              <IonButton expand="block" fill={late ? 'solid' : 'outline'} onClick={openClose}>
+                {t('Counter Close')}
+              </IonButton>
+            ) : (
+              isOwner && (
+                <IonButton fill="clear" size="small" onClick={openClose}>
+                  {t('Count again')}
+                </IonButton>
+              )
             )}
-            <TextField label={t('Note (optional)')} value={note} onChange={setNote} />
-            <IonButton
-              expand="block"
-              disabled={counted == null || (left != null && left < 0)}
-              onClick={() =>
-                void (takenOut > 0 && !day.close
-                  ? closeDayTakingOut(actor, day, counted!, { bank: toBank ?? 0, bankAccountId: bankId ?? banks[0]?.id ?? null, home: toHome ?? 0 }, note)
-                  : closeDay(actor, day, counted!, note)
-                )
-                  .then(() => {
-                    setCounted(null);
-                    setNote('');
-                    setToBank(null);
-                    setToHome(null);
-                    closed();
-                  })
-                  .catch((e: Error) => void toast({ message: e.message, duration: 3000, position: 'top', color: 'danger' }))
-              }
-            >
-              {day.close ? t('Count again') : t('Close the day')}
-            </IonButton>
-          </>
-        )}
-        <p className="section-note">{t('Tomorrow starts with the cash left in the counter. Cash moved to the bank or taken out after closing is taken off too.')}</p>
-      </FormSection>
+          </FormSection>
+        </div>
+      )}
     </PageShell>
   );
 }

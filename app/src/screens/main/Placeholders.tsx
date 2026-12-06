@@ -99,10 +99,10 @@ export function HomeScreen() {
             <strong>
               {'open' in dayEnd
                 ? dayEnd.block
-                  ? t('Store is closed')
-                  : t('Store not opened yet')
+                  ? t('Counter is closed')
+                  : t('Counter not opened yet')
                 : 'remind' in dayEnd || dayEnd.block
-                  ? t('{date} is not closed', { date: dateIN(dayEnd.date) })
+                  ? t('Counter not closed for {date}', { date: dateIN(dayEnd.date) })
                   : t('Closing time')}
             </strong>
             <small>
@@ -117,7 +117,7 @@ export function HomeScreen() {
                     : t('Count the cash and close today.')}
             </small>
           </span>
-          <span className="day-card-go">{'open' in dayEnd ? t('Open store') : t('Close day')}</span>
+          <span className="day-card-go">{'open' in dayEnd ? t('Counter Open') : t('Counter Close')}</span>
           </span>
         </IonRouterLink>
       )}

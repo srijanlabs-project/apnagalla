@@ -160,7 +160,7 @@ export async function shopAlerts(actor: Actor, s: AlertSettings, opts: { canSeeM
     const st = await db.settings.get(actor.businessId);
     if (st && dayEndOn(st)) {
       const at = nextAt(st.openingTime || DEFAULT_OPENING, now);
-      out.push({ id: ID.open, title: prefix + t('Open the store'), body: t('Count the cash in the counter and enter it in ApnaGalla.'), at });
+      out.push({ id: ID.open, title: prefix + t('Counter Open'), body: t('Count the cash in the counter and enter it in ApnaGalla.'), at });
     }
   }
   if (s.morningSummary !== false && opts.canSeeMoney) {

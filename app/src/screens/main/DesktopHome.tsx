@@ -774,11 +774,11 @@ export default function DesktopHome() {
       {dayEnd && (
         <div className={dayEnd.block ? 'dh-banner block' : 'dh-banner'}>
           <span>
-            <b>{dayEnd.open ? (dayEnd.block ? t('Store is closed') : t('Store not opened yet')) : dayEnd.remind || dayEnd.block ? t('{date} is not closed', { date: dateIN(dayEnd.date) }) : t('Closing time')}</b>{' '}
+            <b>{dayEnd.open ? (dayEnd.block ? t('Counter is closed') : t('Counter not opened yet')) : dayEnd.remind || dayEnd.block ? t('Counter not closed for {date}', { date: dateIN(dayEnd.date) }) : t('Closing time')}</b>{' '}
             {dayEnd.open ? t('Count the cash in the counter.') : t('Count the cash and close it.')}
           </span>
           <IonButton size="small" routerLink={`/tabs/cash-book?date=${dayEnd.date}`}>
-            {dayEnd.open ? t('Open store') : t('Close day')}
+            {dayEnd.open ? t('Counter Open') : t('Counter Close')}
           </IonButton>
         </div>
       )}

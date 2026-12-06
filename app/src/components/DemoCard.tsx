@@ -16,7 +16,7 @@ const STEPS = [
   { key: 'stock', label: () => t('Check items, stock and low stock'), href: '/tabs/items' },
   { key: 'khata', label: () => t('See who owes you (khata) and send a reminder'), href: '/tabs/customers' },
   { key: 'reports', label: () => t('See today’s sales and profit in Reports'), href: '/tabs/reports' },
-  { key: 'close', label: () => t('Close the day: count the cash'), href: '/tabs/cash-book' },
+  { key: 'close', label: () => t('Counter Close: count the cash'), href: '/tabs/cash-book' },
 ] as const;
 
 /**

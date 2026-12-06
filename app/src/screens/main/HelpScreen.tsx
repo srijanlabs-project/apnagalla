@@ -52,8 +52,8 @@ const TOPICS: { id: string; title: () => string; steps: () => string[]; open?: s
   },
   {
     id: 'day-end',
-    title: () => t('Close the day'),
-    steps: () => [t('Open Cash book at closing time.'), t('Count the cash in the counter and enter it.'), t('ApnaGalla shows if it is short or extra and closes the day.')],
+    title: () => t('Counter Open and Counter Close'),
+    steps: () => [t('Morning: open Cash book, count the cash in the counter and tap Counter Open.'), t('Closing time: tap Counter Close, count the cash and enter it.'), t('ApnaGalla shows if it is short or extra and makes the day-end report.')],
     open: '/tabs/cash-book',
   },
   {
