@@ -283,6 +283,33 @@ test('17. Excel / CSV import adds new items, then updates them', async () => {
   await expect(page.getByText(/1 updated/i)).toBeVisible();
 });
 
-test('18. no screen threw an error', async () => {
+test('18. counter keys (fast sale): item key, calculator line, Cash; then switched off again', async () => {
+  const counterKeys = async (on: boolean) => {
+    await go('/tabs/more/invoice-settings');
+    const toggle = page.locator('ion-item').filter({ hasText: 'Counter keys (fast sale)' }).locator('ion-toggle').first();
+    await toggle.scrollIntoViewIfNeeded();
+    if ((await toggle.getAttribute('aria-checked')) !== String(on)) await toggle.click();
+    await tap(/^\s*save\s*$/i);
+    await page.waitForTimeout(800);
+  };
+  await counterKeys(true);
+  try {
+    await go('/tabs/sale');
+    await page.locator('.fk-tabs button').filter({ hasText: /^Top$/ }).click();
+    await page.locator('.fk-key').filter({ hasText: ITEM }).first().click();
+    await page.locator('.fk-tabs button').filter({ hasText: 'Calculator' }).click();
+    for (const k of ['3', '3']) await page.locator('.fk-pad button').filter({ hasText: new RegExp(`^${k}$`) }).click();
+    await page.locator('.fk-pad button.go').click();
+    await expect(page.locator('.fk-bill').getByText('Item 1')).toBeVisible();
+    await page.locator('.fk-cash').click();
+    await page.locator('ion-modal ion-button').filter({ hasText: /received/i }).last().click();
+    await expect(page.getByText(/paid in full/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.fk-name input').first()).toBeVisible();
+  } finally {
+    await counterKeys(false);
+  }
+});
+
+test('19. no screen threw an error', async () => {
   expect(errors, errors.join('\n')).toEqual([]);
 });

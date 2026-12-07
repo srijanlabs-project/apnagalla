@@ -37,7 +37,10 @@ describe('Shop-type presets', () => {
     expect(p.extras).toMatchObject({ jobs: true, orders: true });
     expect(p.areaBilling).toBe(true);
     expect(presetFor({ ...base, extras: { jobs: false } }, ['acrylic']).extras).toMatchObject({ jobs: false, orders: true });
-    expect(presetFor(base, ['kirana']).extras).toEqual({});
+    // A kirana / fruit-and-vegetable counter gets the counter keys (fast sale); garments don't.
+    expect(presetFor(base, ['kirana']).extras).toEqual({ counterKeys: true });
+    expect(presetFor({ ...base, extras: { counterKeys: false } }, ['fruits_veg']).extras).toEqual({ counterKeys: false });
+    expect(presetFor(base, ['garments']).extras).toEqual({});
   });
 });
 

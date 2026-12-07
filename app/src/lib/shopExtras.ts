@@ -19,6 +19,7 @@ export const SHOP_EXTRAS = [
   { key: 'rentals', label: () => t('Rentals'), note: () => t('Things given on rent by the day, with deposit and return.') },
   { key: 'tables', label: () => t('Tables and kitchen tickets (restaurant)'), note: () => t('A running bill per table; new items print as a kitchen ticket (KOT).') },
   { key: 'voice', label: () => t('Voice billing'), note: () => t('A mic on New sale: speak the items and they go on the bill. Uses the phone’s speech service.') },
+  { key: 'counterKeys', label: () => t('Counter keys (fast sale)'), note: () => t('New sale shows big item keys by category: tap to bill, a calculator, and Cash / UPI / Khata buttons. For kirana and quick counters.') },
   { key: 'loyalty', label: () => t('Loyalty points'), note: () => t('Points on every bill, used as payment later.') },
 ] as const;
 export type ShopExtra = (typeof SHOP_EXTRAS)[number]['key'];
@@ -56,8 +57,8 @@ const PRESETS: Partial<Record<CatalogSection, { extras?: ShopExtra[]; areaBillin
   pharmacy: { extras: ['pharmacy'] },
   hardware: { extras: ['orders'] },
   garments: { extras: [] },
-  fruits_veg: { extras: [] },
-  kirana: { extras: [] },
+  fruits_veg: { extras: ['counterKeys'] },
+  kirana: { extras: ['counterKeys'] },
 };
 
 export function presetFor(s: BusinessSettings, sections: CatalogSection[]): Partial<BusinessSettings> {

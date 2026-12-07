@@ -111,6 +111,15 @@ function stable(v: unknown): string {
   return JSON.stringify(v);
 }
 
+/** Only the name / mobile of a walk-in bill changed, and it is still walk-in. */
+export function isWalkInNaming(before: unknown, after: unknown): boolean {
+  const b = (before ?? {}) as Data;
+  const a = (after ?? {}) as Data;
+  if (b.customerId || a.customerId) return false;
+  const rest = (d: Data) => stable({ ...d, name: undefined, phone: undefined, customerId: undefined });
+  return rest(a) === rest(b) && (a.name === undefined || typeof a.name === 'string') && (a.phone === undefined || typeof a.phone === 'string');
+}
+
 function without(d: Data, keys: string[]): Data {
   const copy = { ...d };
   for (const k of keys) delete copy[k];
@@ -305,7 +314,9 @@ export class SyncService {
       if (limited && existing) {
         // Staff the owner allows may cancel a saved bill.
         const cancelling = actor.role === 'staff' && actor.cancelBills === true && existing.status === 'saved' && data.status === 'cancelled';
-        const may = cancelling ? [...PAYMENT_FIELDS, 'status'] : PAYMENT_FIELDS;
+        // Counter keys: a walk-in bill may get the customer's name and mobile afterwards (it stays walk-in).
+        const naming = isWalkInNaming(existing.billTo, data.billTo);
+        const may = [...PAYMENT_FIELDS, ...(cancelling ? ['status'] : []), ...(naming ? ['billTo'] : [])];
         if (stable(without(data, may)) !== stable(without(existing, may))) return 'Only the owner can edit a saved invoice';
         if (actor.role === 'staff' && paid(data) < paid(existing)) return 'Only the owner can reduce a recorded payment';
       }

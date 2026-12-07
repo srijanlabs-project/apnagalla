@@ -1,4 +1,5 @@
 import { IonButton, IonContent, IonIcon, IonSpinner } from '@ionic/react';
+import { useState } from 'react';
 import { addOutline, printOutline, checkmarkCircle, logoWhatsapp, shareSocialOutline } from 'ionicons/icons';
 import { rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
@@ -7,7 +8,12 @@ import type { SaleCtx } from './saleTypes';
 /** After Pay: the change to give back, print, WhatsApp, next sale. */
 export default function SaleDone({ c }: { c: SaleCtx }) {
   const { done, printer, whatsappText, shareBill, startNew, giveBackBefore, giveBackAfter } = c;
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [saving, setSaving] = useState(false);
   if (!done) return null;
+  // Counter keys: a walk-in bill can get the customer's name and mobile now (for the WhatsApp bill).
+  const canName = !!c.keysOn && !done.invoice.billTo?.customerId && !done.invoice.billTo?.phone;
   return (
     <>
         <IonContent className="ion-padding">
@@ -31,6 +37,22 @@ export default function SaleDone({ c }: { c: SaleCtx }) {
               </p>
             )}
           </div>
+          {canName && (
+            <div className="fk-name">
+              <input placeholder={t('Customer name (optional)')} value={name} onChange={(e) => setName(e.target.value)} />
+              <input type="tel" inputMode="numeric" maxLength={10} placeholder={t('Mobile (for WhatsApp)')} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} />
+              <IonButton
+                fill="outline"
+                disabled={saving || (!name.trim() && phone.length !== 10)}
+                onClick={() => {
+                  setSaving(true);
+                  void c.nameBill(name, phone.length === 10 ? `+91${phone}` : '').finally(() => setSaving(false));
+                }}
+              >
+                {t('Add to bill')}
+              </IonButton>
+            </div>
+          )}
           <div className="detail-actions">
             {printer.canPrint && (
               <IonButton onClick={() => void printer.print('invoice', done.invoice, done.change)} disabled={printer.busy}>

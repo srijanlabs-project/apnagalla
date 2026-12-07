@@ -33,3 +33,8 @@ export function useQuickItems(businessId: string, items: Item[] | undefined): It
   const counts = useLiveQuery(() => topSellerCounts(businessId), [businessId]);
   return items ? orderQuick(items, counts ?? new Map()) : [];
 }
+
+/** Bills per item in the last 30 days (for the counter keys' order). */
+export function useTopCounts(businessId: string): Map<string, number> | undefined {
+  return useLiveQuery(() => topSellerCounts(businessId), [businessId]);
+}

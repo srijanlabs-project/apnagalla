@@ -19,6 +19,7 @@ import '@ionic/react/css/display.css';
 import '@ionic/react/css/palettes/dark.class.css';
 import './theme.css';
 import './fresh.css';
+import './counterKeys.css';
 
 setupIonicReact({ mode: 'md' });
 // The look (Classic, Fresh Light, Fresh Dark) goes on before the first screen is drawn, so nothing flashes.

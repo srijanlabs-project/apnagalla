@@ -485,6 +485,17 @@ export async function saveInvoice(actor: Actor, inv: Invoice, opts: { finalize: 
   return putRecord('invoices', actor, next);
 }
 
+/**
+ * Counter keys: a walk-in bill gets the customer's name and mobile after it is saved (for the
+ * WhatsApp bill). It stays a walk-in sale: no customer record, nothing owed, so staff may do it too.
+ */
+export async function nameWalkInBill(actor: Actor, invoiceId: string, name: string, phone: string): Promise<Invoice> {
+  const inv = await db.invoices.get(invoiceId);
+  if (!inv || inv.status !== 'saved' || inv.billTo?.customerId) throw new Error(t('Only a walk-in bill can be named here'));
+  const billTo = { ...(inv.billTo ?? { customerId: null, name: '', address: {} }), customerId: null, name: name.trim() || inv.billTo?.name || '', phone: phone.trim() || undefined };
+  return putRecord('invoices', actor, { ...inv, billTo, history: [...(inv.history ?? []), historyEntry(actor, 'edited', t('Customer name added'))] });
+}
+
 export async function saveEstimate(actor: Actor, est: Estimate, opts: { finalize: boolean }): Promise<Estimate> {
   const existing = await db.estimates.get(est.id);
   if (existing && existing.status !== 'draft' && actor.role !== 'owner' && existing.createdBy !== actor.userId) {

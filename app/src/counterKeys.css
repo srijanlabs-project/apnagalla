@@ -1,0 +1,92 @@
+/* ---------- Counter keys (fast sale): receipt, category tabs, 4 × 4 keys, calculator ---------- */
+.fk-content { --fk-key-h: 66px; }
+.fk-wrap { display: flex; flex-direction: column; height: 100%; }
+.fk-wrap .sale-search { padding-bottom: 4px; }
+.fk { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fk-bill { flex: 1; min-height: 72px; overflow-y: auto; margin: 4px 12px 0; padding: 2px 12px; border-radius: 16px; background: var(--app-surface, #fff); border: 1px solid var(--app-border, #e1e7e1); }
+.fk-empty { margin: 14px 0; text-align: center; color: var(--ion-color-medium); font-size: 0.9rem; }
+.fk-line { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border: 0; border-bottom: 1px solid var(--app-border, #eee); background: none; color: inherit; font: inherit; font-size: 0.95rem; text-align: left; cursor: pointer; }
+.fk-line:last-child { border-bottom: 0; }
+.fk-line small { color: var(--ion-color-medium); }
+.fk-line b { font-weight: 600; white-space: nowrap; }
+.fk-line.fk-return b { color: var(--ion-color-danger); }
+.fk-line.fk-pending { opacity: 0.55; font-style: italic; }
+.fk-opts { flex: none; }
+.fk-opts .sale-opts, .fk-opts .sale-extras { padding: 4px 12px 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.fk-opts .sale-extras ion-chip, .fk-opts .sale-opts ion-chip { flex: none; }
+.fk-tabs { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 8px 12px 6px; }
+.fk-tabs button { flex: none; padding: 7px 13px; border-radius: 18px; border: 1px solid var(--app-border, #dfe5df); background: var(--app-surface-2, #fff); color: inherit; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.fk-tabs button.on { background: var(--ion-color-primary); border-color: transparent; color: var(--ion-color-primary-contrast); font-weight: 600; }
+.fk-keys { --fk-h: 150; position: relative; flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, var(--fk-key-h)); gap: 6px; padding: 0 12px; touch-action: pan-y; }
+.fk-key { position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; min-width: 0; overflow: hidden; padding: 6px 7px 5px; border-radius: 13px; border: 1px solid hsl(var(--fk-h) 30% 82%); background: hsl(var(--fk-h) 60% 93%); color: #0f2017; font: inherit; text-align: left; cursor: pointer; }
+.fk-key:active { transform: scale(0.96); }
+.fk-key b { font-size: 0.75rem; font-weight: 600; line-height: 1.25; padding-right: 16px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.fk-key small { font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.fk-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 2px; min-width: 0; }
+.fk-row img { width: 24px; height: 24px; flex: none; border-radius: 7px; object-fit: cover; margin: -2px -1px -1px 0; box-shadow: 0 1px 3px rgba(15, 32, 23, 0.18); }
+.fk-key small.fk-opt { font-weight: 600; font-size: 0.72rem; overflow: hidden; text-overflow: ellipsis; }
+.fk-key small.fk-loose { color: #8a4b00; }
+.fk-more { flex: none; font-size: 0.65rem; line-height: 15px; padding: 0 4px; border-radius: 7px; background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(15, 32, 23, 0.12); font-weight: 700; }
+.fk-q { position: absolute; top: 3px; right: 3px; z-index: 1; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); font-size: 0.65rem; font-weight: 700; line-height: 16px; text-align: center; }
+.fk-key.fk-amount { background: #fff3d6; border: 1.5px dashed #e0b46a; }
+.fk-key.fk-amount small { color: #8a4b00; font-weight: 600; }
+.fk-key.fk-blank { background: transparent; border: 1px dashed var(--app-border, #dde3dd); cursor: default; }
+.fk-pager { flex: none; display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 26px; }
+.fk-pager i { width: 7px; height: 7px; border-radius: 50%; background: var(--app-border, #c7d0c7); }
+.fk-pager i.on { background: var(--ion-color-primary); }
+.fk-pager button { border: 0; background: none; color: inherit; font-size: 1.4rem; line-height: 1; padding: 0 14px; cursor: pointer; }
+.fk-pager button:disabled { opacity: 0.25; }
+.fk-pop { position: absolute; inset: 0 12px; z-index: 3; display: flex; flex-direction: column; padding: 10px; border-radius: 16px; background: var(--ion-background-color, #fff); border: 1px solid var(--app-border, #ddd); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.2); }
+.fk-pop-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 1rem; }
+.fk-pop-head button { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--app-tint, #eef2ee); color: inherit; cursor: pointer; }
+.fk-vers { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-content: start; overflow-y: auto; }
+.fk-vers button { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; height: 60px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--app-border, #cfd8cf); background: var(--app-surface-2, #f6f8f5); color: inherit; font: inherit; cursor: pointer; }
+.fk-vers button.on { border-color: var(--ion-color-primary); background: var(--app-tint, #eef7f1); }
+.fk-vers img { width: 40px; height: 40px; border-radius: 9px; object-fit: cover; flex: none; }
+.fk-vers span:not(.fk-q) { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.fk-vers b { font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.fk-vers small { color: var(--ion-color-medium); }
+.fk-loose-pop { display: flex; flex-direction: column; gap: 8px; }
+.fk-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.fk-steps button { display: flex; flex-direction: column; align-items: center; padding: 10px 2px; border-radius: 12px; border: 1px solid var(--app-border, #cfd8cf); background: var(--app-surface-2, #fff); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.fk-steps small { font-weight: 400; color: var(--ion-color-medium); }
+.fk-amt-row { display: flex; gap: 6px; }
+.fk-amt-row input, .fk-name input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--app-border, #cfd8cf); background: var(--app-surface-2, #fff); color: inherit; font: inherit; font-size: 1rem; }
+.fk-amt-row button { padding: 0 18px; border-radius: 12px; border: 0; background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); font: inherit; font-weight: 600; cursor: pointer; }
+.fk-amt-row button:disabled { opacity: 0.4; }
+.fk-calc { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 0 12px 6px; }
+.fk-calc-show { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 12px; border-radius: 12px; background: var(--app-surface-2, #fff); border: 1px solid var(--app-border, #e1e7e1); }
+.fk-calc-show small { color: var(--ion-color-medium); }
+.fk-calc-show b { font-size: 1.6rem; font-weight: 600; }
+.fk-pad { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 50px; gap: 6px; }
+.fk-pad button { border-radius: 12px; border: 1px solid var(--app-border, #e1e7e1); background: var(--app-surface-2, #fff); color: inherit; font: inherit; font-size: 1.25rem; cursor: pointer; }
+.fk-pad button.op { background: var(--app-tint, #eef2ee); }
+.fk-pad button.go { background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); font-size: 1rem; font-weight: 700; }
+.fk-pay { flex: 1; display: flex; gap: 6px; min-width: 0; }
+.fk-pay ion-button { flex: 1.2; margin: 0; height: 54px; font-weight: 700; text-transform: none; }
+.fk-pay ion-button.fk-upi { --background: #17211b; --color: #fff; }
+.fk-pay ion-button.fk-khata { flex: 0.9; --color: #8a4b00; --border-color: #e0b46a; }
+.fk-name { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
+
+/* Dark: Classic on a dark-mode phone, or Fresh Dark. */
+html.ion-palette-dark .fk-key { background: hsl(var(--fk-h) 30% 20%); border-color: hsl(var(--fk-h) 25% 30%); color: #eef3ef; }
+html.ion-palette-dark .fk-key.fk-amount { background: #3a2f16; border-color: #8a6a2a; }
+html.ion-palette-dark .fk-key small.fk-loose, html.ion-palette-dark .fk-key.fk-amount small { color: #f3c845; }
+html.ion-palette-dark .fk-more { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.2); }
+html.ion-palette-dark .fk-pay ion-button.fk-upi { --background: #e8ede9; --color: #0f2017; }
+html.ion-palette-dark .fk-pay ion-button.fk-khata { --color: #f3c845; }
+
+/* Fresh looks: glass receipt and keys. */
+html[class*='theme-fresh'] .fk-bill { background: var(--fr-card); border-color: var(--fr-edge); box-shadow: var(--fr-shadow); backdrop-filter: blur(14px); border-radius: 20px; }
+html[class*='theme-fresh'] .fk-tabs button { background: rgba(255, 255, 255, 0.55); border-color: var(--fr-edge); }
+html[class*='theme-fresh'] .fk-tabs button.on { background: var(--fr-pri); color: var(--fr-pri-text); box-shadow: var(--fr-glow); }
+html.theme-fresh-light .fk-key { background: hsl(var(--fk-h) 60% 93% / 0.78); border-color: var(--fr-edge); box-shadow: 0 4px 12px rgba(40, 100, 60, 0.08); backdrop-filter: blur(10px); }
+html.theme-fresh-light .fk-key.fk-amount { background: var(--fr-amber-bg); border: 1px solid var(--fr-amber-edge); }
+html.theme-fresh-light .fk-key.fk-blank { background: rgba(255, 255, 255, 0.12); border: 1px dashed rgba(15, 32, 23, 0.14); box-shadow: none; }
+html.theme-fresh-dark .fk-tabs button { background: rgba(255, 255, 255, 0.06); }
+html.theme-fresh-dark .fk-key { background: hsl(var(--fk-h) 35% 50% / 0.16); border-color: var(--fr-edge); }
+html[class*='theme-fresh'] .fk-pop { backdrop-filter: blur(18px); border-color: var(--fr-edge); border-radius: 20px; }
+html.theme-fresh-light .fk-pop { background: rgba(255, 255, 255, 0.92); }
+html.theme-fresh-dark .fk-pop { background: rgba(20, 30, 22, 0.94); }
+html[class*='theme-fresh'] .fk-pay ion-button.fk-cash { --box-shadow: var(--fr-glow); }
+html.theme-fresh-light .fk-pay ion-button.fk-khata { --background: var(--fr-amber-bg); --border-color: var(--fr-amber-edge); --color: var(--fr-amber-title); }

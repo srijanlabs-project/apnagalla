@@ -29,6 +29,8 @@ interface Props {
   requireFull?: boolean;
   /** Named customer at the counter: may take the goods and pay later. */
   allowPayLater?: boolean;
+  /** Mode it opens on (counter keys: Cash or UPI with its QR). */
+  startMode?: PaymentMode;
   /** `change` = cash to give back to the customer. */
   onConfirm: (parts: NewPayment[], date: string, change: number) => Promise<void> | void;
 }
@@ -47,17 +49,17 @@ const allModes = () => (Object.keys(MODE_LABEL) as PaymentMode[]).filter((m) => 
  * give back; UPI shows a QR for the exact amount for the customer to scan. The cashier confirms
  * once the money is received; nothing is checked with the bank.
  */
-export default function PaySheet({ isOpen, onClose, amount, kind = 'payment', upi, qrNote = '', allowDate, requireFull, allowPayLater, onConfirm }: Props) {
+export default function PaySheet({ isOpen, onClose, amount, kind = 'payment', upi, qrNote = '', allowDate, requireFull, allowPayLater, startMode, onConfirm }: Props) {
   const [rows, setRows] = useState<Row[]>([{ mode: 'cash', amount }]);
   const [date, setDate] = useState(todayISO());
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
-      setRows([{ mode: kind === 'refund' ? 'cash' : 'cash', amount }]);
+      setRows([{ mode: kind === 'refund' ? 'cash' : (startMode ?? 'cash'), amount }]);
       setDate(todayISO());
     }
-  }, [isOpen, amount, kind]);
+  }, [isOpen, amount, kind, startMode]);
 
   // Cash handed over that is less than the amount is what was actually received.
   const paidOf = (r: Row) => (r.mode === 'cash' && kind === 'payment' && r.tendered != null && r.tendered > 0 && r.tendered < r.amount ? r.tendered : r.amount || 0);

@@ -1,5 +1,5 @@
 import { IonBackButton, IonButton, IonButtons, IonChip, IonContent, IonFooter, IonHeader, IonIcon, IonPage, IonSpinner, IonTitle, IonToolbar, useIonAlert, useIonRouter, useIonToast } from '@ionic/react';
-import { isAreaPricing, formatPaise } from '@invoice/shared';
+import { isAreaPricing, formatPaise, type PaymentMode } from '@invoice/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -14,7 +14,9 @@ import { isAreaLine, lineSize, rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { pdfFileName, pdfInputFor, renderPdf, sharePdf } from '../../lib/pdf';
 import { CAN_CREATE_INVOICES, webInvoiceNote } from '../../lib/platform';
-import { computeTotals, deleteDraft, effectiveGstType, newInvoiceDraft, recordPayments, saveInvoice, type NewPayment } from '../../lib/repo';
+import { computeTotals, deleteDraft, effectiveGstType, nameWalkInBill, newInvoiceDraft, recordPayments, saveInvoice, type NewPayment } from '../../lib/repo';
+import { amountLine, parseCalc } from '../../lib/counterKeys';
+import CounterKeys from './CounterKeys';
 import CustomerPicker, { WALK_IN } from '../docs/CustomerPicker';
 import { qtyForAmount } from '../../lib/fresh';
 import { checkVoucherOnline, payWithVoucher } from '../../lib/retailExtras';
@@ -26,7 +28,7 @@ import { repriceLines, sellable } from '../../lib/pricing';
 import { useQuickItems } from '../../lib/quickItems';
 import { splitQty } from './ItemSearch';
 import { CustomerPill } from './SaleTop';
-import { arrowForward, pauseOutline } from 'ionicons/icons';
+import { arrowForward, bookOutline, pauseOutline } from 'ionicons/icons';
 import { QuickGrid, useWide } from './Cart';
 import { useScanToBill } from '../../lib/useScanToBill';
 import { postDisplay } from '../../lib/customerDisplay';
@@ -73,6 +75,10 @@ export default function SaleScreen() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [scanning, setScanning] = useState(false);
+  // Counter keys: the calculator's typed amount, how Pay opens, and Khata waiting for a customer.
+  const [calc, setCalc] = useState('');
+  const [payMode, setPayMode] = useState<PaymentMode>('cash');
+  const [khataPick, setKhataPick] = useState(false);
   const printer = usePrint();
   const regular = effectiveGstType(profile) === 'regular';
 
@@ -286,8 +292,47 @@ export default function SaleScreen() {
     patch((cur) => ({ lines: cur.lines.map((l) => (l.id === lineId ? { ...l, qty: Math.max(0, Math.round((l.qty + by) * 1000) / 1000) } : l)).filter((l) => l.qty > 0) }));
   }
 
+  const keysOn = extraOn(settings, 'counterKeys') && !wide;
+  const pending = parseCalc(calc);
+  const pendingAmount = pending ? pending.rate * pending.qty : 0;
+  /** Calculator: the typed amount goes on the bill as "Item 3". */
+  function flushCalc() {
+    const p = parseCalc(calc);
+    if (!p) return;
+    patch((cur) => ({ lines: [...cur.lines, amountLine(t('Item {n}', { n: cur.lines.filter((l) => !l.itemId).length + 1 }), p.rate, p.qty)] }));
+    setCalc('');
+  }
+  /** Cash / UPI on the counter keys: opens the pay sheet on that mode (QR for UPI). */
+  function payBy(mode: PaymentMode) {
+    if (!bill?.lines.length && !pending) return;
+    flushCalc();
+    setPayMode(mode);
+    setPaying(true);
+  }
+  /** Khata needs a name: pick the customer first, then save unpaid or part paid. */
+  function khata() {
+    if (!bill?.lines.length && !pending) return;
+    flushCalc();
+    setPayMode('cash');
+    if (walkIn) {
+      setKhataPick(true);
+      setPicker(true);
+    } else setPaying(true);
+  }
+  async function nameBill(name: string, phone: string) {
+    if (!done) return;
+    try {
+      const inv = await nameWalkInBill(actor, done.invoice.id, name, phone);
+      setDone({ ...done, invoice: inv });
+      void toast({ message: t('Name added to the bill.'), duration: 1500 });
+    } catch (e) {
+      fail(e);
+    }
+  }
+
   function startNew() {
     setDone(null);
+    setCalc('');
     setQ('');
     if (heldId) router.push('/tabs/sale', 'none', 'replace');
     void newInvoiceDraft(actor).then((d) => setBill({ ...d, billTo: WALK_IN, notes: '' }));
@@ -389,7 +434,7 @@ export default function SaleScreen() {
   const [giveBackBefore, giveBackAfter = ''] = t('Give back {amount}').split('{amount}');
 
   const payable = Math.max(0, totals.grandTotal - (exchange?.credit ?? 0) - Math.min(creditUse?.left ?? 0, Math.max(0, totals.grandTotal - (exchange?.credit ?? 0))) - pointsValue - voucherValue);
-  const c: SaleCtx = { bill, patch, q, setQ, items, quick, matches, byAmount, addItem, addForAmount, byBarcode, setScanning, setEditing, settings, perms, level, custom, totals, step, walkIn, exchange, actor, creditUse, setCreditUse, setCreditPick, pointsLeft, usePoints, setUsePoints, pointsValue, voucherUse, setVoucherUse, voucherValue, askVoucher, couponOpen, setCouponOpen, regular, setPicker, done, printer, whatsappText, shareBill, startNew, giveBackBefore, giveBackAfter };
+  const c: SaleCtx = { bill, patch, q, setQ, items, quick, matches, byAmount, addItem, addForAmount, byBarcode, setScanning, setEditing, settings, perms, level, custom, totals, step, walkIn, exchange, actor, creditUse, setCreditUse, setCreditPick, pointsLeft, usePoints, setUsePoints, pointsValue, voucherUse, setVoucherUse, voucherValue, askVoucher, couponOpen, setCouponOpen, regular, setPicker, done, printer, whatsappText, shareBill, startNew, giveBackBefore, giveBackAfter, keysOn, nameBill };
   return (
     <IonPage>
       <IonHeader>
@@ -429,7 +474,7 @@ export default function SaleScreen() {
           <SaleDone c={c} />
         </IonContent>
       ) : (
-        <IonContent className="sale-content">
+        <IonContent className={keysOn ? 'sale-content fk-content' : 'sale-content'} scrollY={!keysOn || !!q.trim()}>
           {wide ? (
             // R13: a computer at the counter: search and quick buttons on the left, the bill on the right.
             <div className="sale-wide">
@@ -444,11 +489,18 @@ export default function SaleScreen() {
               </div>
             </div>
           ) : (
+            keysOn ? (
+              <div className="fk-wrap">
+                <ItemSearch c={c} />
+                {q.trim() ? <SearchResults c={c} /> : <CounterKeys c={c} calc={calc} setCalc={setCalc} flushCalc={flushCalc} />}
+              </div>
+            ) : (
             <>
               <ItemSearch c={c} />
               {q.trim() ? <SearchResults c={c} /> : <Cart c={c} />}
               {!q.trim() && <SaleTop c={c} />}
             </>
+            )
           )}
         </IonContent>
       )}
@@ -457,7 +509,7 @@ export default function SaleScreen() {
         <IonFooter className="save-bar">
           <IonToolbar>
             <div className="save-bar-row sale-bar">
-              {!bill.lines.length && (
+              {!bill.lines.length && !keysOn && (
                 <div className="save-bar-total">
                   <span>{t('Total')}</span>
                   <strong>{rupees(totals.grandTotal)}</strong>
@@ -474,9 +526,9 @@ export default function SaleScreen() {
                 </IonButton>
               )}
               {bill.lines.length > 0 && (
-                <IonButton fill="outline" className="hold-btn" onClick={() => void hold()}>
-                  <IonIcon icon={pauseOutline} slot="start" />
-                  {t('Hold')}
+                <IonButton fill="outline" className="hold-btn" onClick={() => void hold()} aria-label={t('Hold')}>
+                  <IonIcon icon={pauseOutline} slot={keysOn ? 'icon-only' : 'start'} />
+                  {!keysOn && t('Hold')}
                 </IonButton>
               )}
               {bill.lines.length > 0 && heldId && (
@@ -496,10 +548,25 @@ export default function SaleScreen() {
                   {t('Discard')}
                 </IonButton>
               )}
+              {keysOn ? (
+                <div className="fk-pay">
+                  <IonButton className="fk-cash" disabled={(!bill.lines.length && !pending) || busy} onClick={() => payBy('cash')}>
+                    {busy ? <IonSpinner name="dots" /> : t('Cash {amount}', { amount: rupees(payable + pendingAmount).replace(/\.00$/, '') })}
+                  </IonButton>
+                  <IonButton className="fk-upi" disabled={(!bill.lines.length && !pending) || busy} onClick={() => payBy('upi')}>
+                    {t('UPI {amount}', { amount: rupees(payable + pendingAmount).replace(/\.00$/, '') })}
+                  </IonButton>
+                  <IonButton className="fk-khata" fill="outline" disabled={(!bill.lines.length && !pending) || busy} onClick={khata}>
+                    <IonIcon icon={bookOutline} slot="start" />
+                    {t('Khata')}
+                  </IonButton>
+                </div>
+              ) : (
               <IonButton className="pay-btn" disabled={!bill.lines.length || busy} onClick={() => setPaying(true)}>
                 {busy ? <IonSpinner name="dots" /> : t('Pay {amount}', { amount: rupees(payable) })}
                 {!busy && <IonIcon icon={arrowForward} slot="end" />}
               </IonButton>
+              )}
             </div>
           </IonToolbar>
         </IonFooter>
@@ -511,6 +578,7 @@ export default function SaleScreen() {
         upi={upi}
         qrNote={profile.name}
         requireFull={walkIn}
+        startMode={keysOn ? payMode : undefined}
         allowPayLater={!walkIn}
         onClose={() => setPaying(false)}
         onConfirm={finish}
@@ -528,9 +596,13 @@ export default function SaleScreen() {
       <CreditPaySheet isOpen={creditPick} onClose={() => setCreditPick(false)} businessId={actor.businessId} customerId={bill.billTo?.customerId} onPick={(n, left) => setCreditUse({ noteId: n.id, number: n.number, left })} />
       <CustomerPicker
         isOpen={picker}
-        onClose={() => setPicker(false)}
+        onClose={() => {
+          setPicker(false);
+          setKhataPick(false);
+        }}
         onPick={(party, customer) => {
           patch({ billTo: party, shipTo: null });
+          if (khataPick && party.customerId) setPaying(true);
           void repriceLines(bill.lines, customer?.priceLevel ?? 'retail', customer?.itemPrices).then((lines) => patch({ lines }));
         }}
       />
