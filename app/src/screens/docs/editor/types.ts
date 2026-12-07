@@ -28,6 +28,8 @@ export interface EditorCtx {
   setEditing: (e: { line: DocLine; isNew: boolean } | null) => void;
   scanning: boolean;
   setScanning: (on: boolean) => void;
+  /** Quick add: the counter keys over the document. */
+  setQuick: (on: boolean) => void;
   scanToBill: ReturnType<typeof useScanToBill>;
   askTargetTotal: () => void;
   targetBefore: string;

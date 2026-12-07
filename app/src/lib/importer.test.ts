@@ -128,5 +128,22 @@ describe('switching from Vyapar / Khatabook', () => {
     const s = (await db.suppliers.toArray())[0]!;
     expect(s).toMatchObject({ name: 'Shree Traders', taxId: '27AAPFU0939F1ZV', openingBalance: 1200000 });
   });
-});
 
+  it('makes versions under their product and marks counter keys', async () => {
+    const rows = [
+      ['Name', 'Price', 'Version of', 'Counter key'],
+      ['Amul', '33', 'Milk 500ml', 'Yes'],
+      ['Mother Dairy', '34', 'Milk 500ml', 'Yes'],
+      ['Sugar', '44', '', 'No'],
+    ];
+    const p = buildPreview('items', rows, await db.items.toArray());
+    expect(p.rows.map((r) => r.name)).toEqual(['Milk 500ml · Amul', 'Milk 500ml · Mother Dairy', 'Sugar']);
+    expect(p.rows[0]!.values).toMatchObject({ variantLabel: 'Amul', counterKey: true });
+    expect(p.rows[2]!.values.counterKey).toBe(false);
+    await applyImport(owner, p, 'update', defaults);
+    const all = await db.items.toArray();
+    const group = all.find((i) => i.name === 'Milk 500ml')!;
+    expect(group).toMatchObject({ hasVariants: true, counterKey: true });
+    expect(all.filter((i) => i.variantOf === group.id).map((i) => i.variantLabel).sort()).toEqual(['Amul', 'Mother Dairy']);
+  });
+});

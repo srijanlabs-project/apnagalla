@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Item } from './db';
-import { CALC_TAB, OTHER_TAB, TOP_TAB, amountLine, categoryOfItems, counterTabs, keysForTab, looseSteps, parseCalc, versionLabel } from './counterKeys';
+import { CALC_TAB, OTHER_TAB, TOP_TAB, amountLine, categoryOfItems, counterTabs, keyLabel, keysForTab, looseSteps, onKeys, parseCalc, reorderIds, versionLabel } from './counterKeys';
+import { keysChosen, needsSetup, starterItems } from './keySetup';
+import { starterFor } from './starterKeys';
 
 const item = (id: string, name: string, rate: number, more: Partial<Item> = {}): Item => ({ id, businessId: 'b', name, unit: 'pcs', rate, rateIncludesTax: true, taxPct: 0, ...more }) as Item;
 const cat = (id: string, name: string, parentId: string | null = null): Category => ({ id, businessId: 'b', name, parentId }) as Category;
@@ -58,5 +60,41 @@ describe('Counter keys', () => {
   it('asks how much for loose units only', () => {
     expect(looseSteps('kg')).toEqual([0.25, 0.5, 1, 2]);
     expect(looseSteps('pcs')).toBeNull();
+  });
+
+  it('shows only the marked items once the shop chose its keys', () => {
+    const marked = { ...parent, counterKey: true };
+    const ps = new Map([['p', marked]]);
+    expect(onKeys(items[0]!, ps, true)).toBe(true); // a version follows its group
+    expect(onKeys(items[2]!, ps, true)).toBe(false);
+    expect(onKeys({ ...items[2]!, counterKey: true }, ps, true)).toBe(true);
+    // All items: everything except what was taken off.
+    expect(onKeys(items[2]!, parents, false)).toBe(true);
+    expect(onKeys({ ...items[2]!, counterKey: false }, parents, false)).toBe(false);
+    expect(onKeys(items[0]!, new Map([['p', { ...parent, counterKey: false }]]), false)).toBe(false);
+    // Chosen as soon as anything is marked; setup until then (unless "show all" was picked).
+    expect(keysChosen({}, items, [parent])).toBe(false);
+    expect(keysChosen({}, items, [marked])).toBe(true);
+    expect(keysChosen({ keysChosen: false }, items, [marked])).toBe(false);
+    expect(needsSetup({}, items, [parent])).toBe(true);
+    expect(needsSetup({ keysChosen: false }, items, [parent])).toBe(false);
+    expect(needsSetup({}, [{ ...items[2]!, counterKey: true }], [])).toBe(false);
+  });
+
+  it('keeps the shop’s own order and short names', () => {
+    const own = [item('c', 'Amul curd', 3500, { categoryId: 'dairy', keyOrder: 10 }), ...items.filter((i) => i.id !== 'c')];
+    const keys = keysForTab('dairy', own, parents, categoryOfItems(own, parents, cats), counts);
+    expect(keys[0]).toMatchObject({ kind: 'item', item: { id: 'c' } });
+    expect(reorderIds(['a', 'b', 'c'], 2, 0)).toEqual([{ id: 'c', order: 10 }, { id: 'a', order: 20 }, { id: 'b', order: 30 }]);
+    expect(keyLabel({ name: 'Amul butter 100g', keyName: 'Butter 100' })).toBe('Butter 100');
+    expect(keyLabel({ name: 'Amul butter 100g', keyName: ' ' })).toBe('Amul butter 100g');
+  });
+
+  it('has ready-made keys for the shop type', () => {
+    expect(starterFor(['pharmacy'])?.section).toBe('pharmacy');
+    expect(starterFor(['acrylic', 'bakery'])?.section).toBe('bakery');
+    expect(starterFor(['acrylic'])).toBeNull();
+    expect(starterItems(['Sugar', 44, 'kg'])).toEqual({ name: 'Sugar', unit: 'kg', rate: 44 });
+    expect(starterItems(['Bread', [['White', 45]]])).toEqual({ name: 'Bread', unit: 'pcs', versions: [['White', 45]] });
   });
 });

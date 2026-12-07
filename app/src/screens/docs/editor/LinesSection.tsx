@@ -2,7 +2,7 @@
 
 import { IonButton, IonIcon, IonItem, IonLabel, IonList, IonNote } from '@ionic/react';
 
-import { addOutline, barcodeOutline, cubeOutline } from 'ionicons/icons';
+import { addOutline, barcodeOutline, cubeOutline, flashOutline } from 'ionicons/icons';
 
 import { FormSection } from '../../../components/Fields';
 
@@ -16,7 +16,7 @@ import type { EditorCtx } from './types';
 
 /** The items on the bill: add, scan, tap a line to change it. */
 export default function LinesSection({ c }: { c: EditorCtx }) {
-  const { doc, locked, noTax, credit, totals, settings, setEditing, scanning, setScanning, scanToBill } = c;
+  const { doc, locked, noTax, credit, totals, settings, setEditing, scanning, setScanning, scanToBill, setQuick } = c;
   return (
     <>
         {/* ---------- lines ---------- */}
@@ -54,10 +54,15 @@ export default function LinesSection({ c }: { c: EditorCtx }) {
             })}
           </IonList>
           {!locked && !credit && (
+            <IonButton expand="block" className="qa-open" onClick={() => setQuick(true)}>
+              <IonIcon icon={flashOutline} slot="start" /> {t('Quick add')}
+            </IonButton>
+          )}
+          {!locked && !credit && (
             <div className="field-row">
               <IonButton
                 expand="block"
-                fill={doc.lines.length ? 'outline' : 'solid'}
+                fill="outline"
                 onClick={() => setEditing({ line: { id: newId(), name: '', qty: 1, unit: settings.units[0] ?? 'pcs', rate: 0, rateIncludesTax: false, taxPct: settings.defaultTaxPct }, isNew: true })}
               >
                 <IonIcon icon={addOutline} slot="start" /> {t('Add item')}

@@ -43,6 +43,8 @@ export const COLUMNS: Record<ImportKind, Column[]> = {
     { key: 'stock', label: 'Stock', names: ['stock', 'openingstock', 'qty', 'quantity', 'stockqty', 'closingstock', 'balanceqty', 'currentstockquantity', 'openingstockquantity', 'stockquantity', 'currentstock', 'qtyinstock', 'closingquantity'], example: '24' },
     { key: 'low', label: 'Low stock at', names: ['lowstockat', 'lowstock', 'reorderlevel', 'minstock', 'minimumstock', 'minimumstockquantity', 'minstockqty'], example: '5' },
     { key: 'description', label: 'Description', names: ['description', 'details'], example: '' },
+    { key: 'versionOf', label: 'Version of', names: ['versionof', 'variantof', 'parentitem', 'productgroup'], example: '' },
+    { key: 'counterKey', label: 'Counter key', names: ['counterkey', 'counterkeys', 'fastsale', 'fastselling', 'onkeys', 'onkey'], example: 'Yes' },
   ],
   customers: [
     { key: 'name', label: 'Name', names: ['name', 'customer', 'customername', 'party', 'partyname'], required: true, example: 'Patel Traders' },
@@ -147,6 +149,8 @@ export interface PreviewRow<T> {
   /** The record as it would be saved (fields from the file only). */
   values: Partial<T>;
   categoryPath?: string;
+  /** Items: the product this row is a version of ("Milk 500ml" for the "Amul" row). */
+  versionOf?: string;
   /** Existing record this row matches, if any. */
   match?: T;
   /** Items: stock from the file (opening stock, or a count for an existing item). */
@@ -185,11 +189,18 @@ export function buildPreview(kind: ImportKind, rows: Cell[][], existing: (Item |
   body.forEach((r, i) => {
     const line = i + 2;
     const errors: string[] = [];
-    const name = text(get(r, 'name'));
+    let name = text(get(r, 'name'));
     if (!name) errors.push(t('Name is missing'));
+    // A version ("Amul" of "Milk 500ml") is saved as "Milk 500ml · Amul" under its product.
+    const versionOf = kind === 'items' ? text(get(r, 'versionOf')) || undefined : undefined;
+    const label = name;
+    if (versionOf && name) name = `${versionOf} · ${name}`;
 
     if (kind === 'items') {
       const values: Partial<Item> = { name };
+      if (versionOf) values.variantLabel = label;
+      const key_ = text(get(r, 'counterKey'));
+      if (key_) values.counterKey = yes(get(r, 'counterKey'));
       const price = money(get(r, 'price'));
       if (price === 'bad' || price == null) errors.push(t('Price is missing or not a number'));
       else values.rate = price;
@@ -249,7 +260,7 @@ export function buildPreview(kind: ImportKind, rows: Cell[][], existing: (Item |
       const key = (values.barcode || values.code || name).toLowerCase();
       if (name && seen.has(key)) errors.push(t('Same item appears earlier in the file'));
       seen.add(key);
-      out.push({ line, name, errors, values, categoryPath: text(get(r, 'category')) || undefined, match, stock });
+      out.push({ line, name, errors, values, categoryPath: text(get(r, 'category')) || undefined, versionOf, match, stock });
     } else {
       const values: Partial<Customer> = { name };
       const mobile = text(get(r, 'mobile'));
@@ -319,6 +330,10 @@ export async function applyImport(
   if (actor.role !== 'owner') throw new Error(t('Only the owner can import'));
   const result: ImportResult = { added: 0, updated: 0, skipped: 0, failed: 0 };
   const cats: Category[] = await db.categories.where('businessId').equals(actor.businessId).filter((c) => !c.deleted).toArray();
+  // Products of versions, by name (found, or made by this import).
+  const groups = new Map<string, Item>();
+  if (preview.kind === 'items' && (preview.rows as PreviewRow<Item>[]).some((r) => r.versionOf))
+    for (const it of await db.items.where('businessId').equals(actor.businessId).filter((i) => !i.deleted).toArray()) groups.set(it.name.toLowerCase(), it);
   let n = 0;
   for (const row of preview.rows as PreviewRow<Item | Customer | Supplier>[]) {
     progress?.(++n);
@@ -333,6 +348,30 @@ export async function applyImport(
     if (preview.kind === 'items') {
       const values = { ...(row.values as Partial<Item>) };
       if (row.categoryPath) values.categoryId = await ensureCategoryPath(actor, cats, row.categoryPath);
+      const of = (row as PreviewRow<Item>).versionOf;
+      if (of) {
+        let group = groups.get(of.toLowerCase());
+        // A plain item of that name stays as it is: its versions need a product of their own.
+        if (group && !group.hasVariants) {
+          result.failed++;
+          continue;
+        }
+        if (!group) {
+          group = await putRecord('items', actor, {
+            id: newId(),
+            name: of,
+            unit: values.unit ?? defaults.unit,
+            rate: values.rate ?? 0,
+            rateIncludesTax: values.rateIncludesTax ?? false,
+            taxPct: values.taxPct ?? defaults.taxPct,
+            hasVariants: true,
+            ...(values.categoryId ? { categoryId: values.categoryId } : {}),
+            ...(values.counterKey !== undefined ? { counterKey: values.counterKey } : {}),
+          } as Item);
+          groups.set(of.toLowerCase(), group);
+        }
+        values.variantOf = group.id;
+      }
       const base: Item = (row.match as Item | undefined) ?? {
         id: newId(),
         businessId: actor.businessId,

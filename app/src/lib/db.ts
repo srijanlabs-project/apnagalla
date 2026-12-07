@@ -137,6 +137,8 @@ export interface BusinessSettings extends SyncedRecord {
   manageStock?: boolean;
   /** Features only some shops need, switched on in Shop features (see lib/shopExtras.ts). */
   extras?: Partial<Record<import('./shopExtras').ShopExtra, boolean>>;
+  /** Counter keys: true = only the items put on the keys; false = all items; unset = not set up yet. */
+  keysChosen?: boolean;
   /** Sample shop filled in by "Try with a sample shop" (lib/demo.ts): what to remove later. */
   demo?: import('./demo').DemoState | null;
   /** R9: the store's public order page at /s/<slug>. */
@@ -278,6 +280,12 @@ export interface Item extends SyncedRecord {
   photo?: string | null;
   /** R12: pinned to the front of the tap grid on New sale. */
   pinned?: boolean;
+  /** Counter keys: on the keys (true), taken off (false), or not chosen yet. */
+  counterKey?: boolean;
+  /** Counter keys: short name on the key ("Butter 100"); bills print the full name. */
+  keyName?: string;
+  /** Counter keys: the shop's own order in its tab (lower first). */
+  keyOrder?: number;
   /** Sold as non-returnable (the bill line is marked so). */
   nonReturnable?: boolean;
   /** Keep count of stock (default on; off for services). Area-priced items never do. */

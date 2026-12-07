@@ -297,6 +297,12 @@ export default function ItemEditScreen() {
           <ToggleRow label={t('Show in online store')} note={t('Customers see it with its price on your store page and can order it.')} checked={!!it.online} onChange={(online) => patch({ online })} disabled={priceLocked} />
         </FormSection>
       )}
+      {extraOn(settings, 'counterKeys') && !it.variantOf && (
+        <FormSection>
+          <ToggleRow label={t('On counter keys')} note={t('A big key on New sale (counter keys). A product with versions is one key.')} checked={it.counterKey === true} onChange={(on) => patch({ counterKey: on })} />
+          {it.counterKey === true && <TextField label={t('Short name on key')} value={it.keyName} onChange={(keyName) => patch({ keyName: keyName || undefined })} maxlength={24} />}
+        </FormSection>
+      )}
       <SerialSection it={it} patch={patch} disabled={priceLocked} />
       <BatchSection it={it} patch={patch} disabled={priceLocked} />
       {extraOn(settings, 'jewellery') && settings.jewellery && (it.pricing ?? 'unit') === 'unit' && (

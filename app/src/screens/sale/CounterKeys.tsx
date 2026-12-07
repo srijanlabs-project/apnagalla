@@ -1,13 +1,18 @@
+import { useIonActionSheet, useIonAlert, useIonToast } from '@ionic/react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useRef, useState, type CSSProperties } from 'react';
-import { useCategories } from '../../lib/categories';
-import { CALC_TAB, KEYS_PER_PAGE, TOP_TAB, amountLine, categoryOfItems, counterTabs, keysForTab, looseSteps, pageCount, parseCalc, versionLabel, type CounterKey } from '../../lib/counterKeys';
+import { saveCategory, useCategories } from '../../lib/categories';
+import { CALC_TAB, KEYS_PER_PAGE, OTHER_TAB, TOP_TAB, amountLine, categoryOfItems, counterTabs, keyId, keyLabel, keysForTab, looseSteps, onKeys, pageCount, parseCalc, reorderIds, versionLabel, type CounterKey } from '../../lib/counterKeys';
 import { db, type DocLine, type Item } from '../../lib/db';
+import { keysChosen, keysCsv, moveToTab, needsSetup, saveOrder, setKeyName, setPinned, setPrice, takeOffKeys } from '../../lib/keySetup';
+import { sharePdf } from '../../lib/pdf';
+import { putRecord, settingsOf } from '../../lib/repo';
 import { qtyForAmount } from '../../lib/fresh';
 import { rupees } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { useTopCounts } from '../../lib/quickItems';
 import { lineFromItem } from '../docs/LineEditor';
+import { AddKeys, KeySetup, StarterSheet } from './KeyEdit';
 import SaleTop from './SaleTop';
 import type { SaleCtx } from './saleTypes';
 
@@ -23,7 +28,13 @@ type Pop = { kind: 'family'; name: string; versions: Item[] } | { kind: 'loose';
  * typed amounts into lines ("Item 1 ₹33"). Paying is the Cash / UPI / Khata bar of New sale.
  */
 export default function CounterKeys({ c, calc, setCalc, flushCalc }: { c: SaleCtx; calc: string; setCalc: (v: string) => void; flushCalc: () => void }) {
-  const { bill, totals, items, setEditing, patch, actor, level, custom } = c;
+  const { bill, totals, items, setEditing, patch, actor, level, custom, settings, perms } = c;
+  const [toast] = useIonToast();
+  const [sheet] = useIonActionSheet();
+  const [ask] = useIonAlert();
+  const fail = (e: unknown) => void toast({ message: e instanceof Error ? e.message : t('Something went wrong'), duration: 2500, color: 'danger' });
+  // The owner, or staff who may edit items, set up the keys.
+  const editable = actor.role === 'owner' || !!perms?.editItems;
   const cats = useCategories(actor.businessId);
   const counts = useTopCounts(actor.businessId);
   const groups = useLiveQuery(
@@ -36,10 +47,28 @@ export default function CounterKeys({ c, calc, setCalc, flushCalc }: { c: SaleCt
     [actor.businessId],
   );
   const parents = useMemo(() => new Map((groups ?? []).map((g) => [g.id, g])), [groups]);
-  const list = useMemo(() => (items ?? []) as Item[], [items]);
+  // A version on its own key (Top tab): "Amul Milk 500ml", the version first.
+  const labelOf = (it: Item) => {
+    const p = it.variantOf ? parents.get(it.variantOf) : undefined;
+    return it.keyName?.trim() || (p ? `${versionLabel(it, parents)} ${keyLabel(p)}` : it.name);
+  };
+  const allItems = useMemo(() => (items ?? []) as Item[], [items]);
+  const chosen = keysChosen(settings, allItems, groups ?? []);
+  // Only the items put on the keys (or every item, until the shop chooses).
+  const list = useMemo(() => allItems.filter((it) => onKeys(it, parents, chosen)), [allItems, parents, chosen]);
+  const laterKey = `fk.later.${actor.businessId}`;
+  const [later, setLater] = useState(() => localStorage.getItem(laterKey) === '1');
+  const setup = editable && !later && items !== undefined && groups !== undefined && needsSetup(settings, allItems, groups);
+  const [edit, setEdit] = useState(false);
+  const [moving, setMoving] = useState<string | null>(null);
+  const [adding, setAdding] = useState<null | 'pick' | 'new'>(null);
+  const [starter, setStarter] = useState(false);
   const catOf = useMemo(() => categoryOfItems(list, parents, cats), [list, parents, cats]);
   const sold = useMemo(() => counts ?? new Map<string, number>(), [counts]);
-  const tabs = useMemo(() => counterTabs(list, cats, catOf, sold, { top: t('Top'), calc: t('Calculator'), other: t('Others'), all: t('All items') }), [list, cats, catOf, sold]);
+  const tabs = useMemo(() => {
+    const all = counterTabs(list, cats, catOf, sold, { top: t('Top'), calc: t('Calculator'), other: t('Others'), all: t('All items') }, edit);
+    return edit ? all.filter((x) => x.id !== CALC_TAB) : all;
+  }, [list, cats, catOf, sold, edit]);
   const [tab, setTab] = useState(TOP_TAB);
   const [pages, setPages] = useState<Record<string, number>>({});
   const [pop, setPop] = useState<Pop>(null);
@@ -66,12 +95,104 @@ export default function CounterKeys({ c, calc, setCalc, flushCalc }: { c: SaleCt
   const pickTab = (id: string) => {
     flushCalc();
     setPop(null);
+    setMoving(null);
     setTab(id);
+  };
+
+  // ---- Editing the keys ----
+  const tabCategory = current.id === TOP_TAB || current.id === OTHER_TAB || current.id === CALC_TAB ? null : current.id;
+  const recordsOf = (k: CounterKey): Item[] => (k.kind === 'item' ? [k.item] : k.kind === 'family' ? [...(parents.get(k.id) ? [parents.get(k.id)!] : []), ...k.versions] : []);
+  const mainOf = (k: CounterKey): Item | undefined => (k.kind === 'item' ? k.item : k.kind === 'family' ? parents.get(k.id) : undefined);
+  const run = (p: Promise<unknown>) => void p.catch(fail);
+  const showAllLater = async () => {
+    if (actor.role === 'owner') await putRecord('settings', actor, { ...(await settingsOf(actor.businessId)), keysChosen: false });
+    localStorage.setItem(laterKey, '1');
+    setLater(true);
+  };
+  const showAll = async (all: boolean) => {
+    await putRecord('settings', actor, { ...(await settingsOf(actor.businessId)), keysChosen: !all });
+  };
+  const downloadKeys = async () => {
+    const csv = keysCsv(list, parents, cats);
+    await sharePdf('ApnaGalla-counter-keys.csv', { base64: btoa(unescape(encodeURIComponent(csv))), blob: new Blob([csv], { type: 'text/csv' }) }, t('Counter keys: change prices or add rows, then import it in Items.'));
+  };
+  const moveHere = (target: CounterKey) => {
+    const ids = keys.map(keyId).filter((x): x is string => !!x);
+    const from = ids.indexOf(moving!);
+    const to = ids.indexOf(keyId(target) ?? '');
+    setMoving(null);
+    if (from < 0 || to < 0 || from === to) return;
+    const byId = new Map<string, Item>([...allItems.map((i) => [i.id, i] as const), ...parents]);
+    run(saveOrder(actor, byId, reorderIds(ids, from, to)));
+  };
+  const askText = (header: string, value: string, done: (v: string) => void, type: 'text' | 'number' = 'text') =>
+    void ask({
+      header,
+      inputs: [{ name: 'v', type, value, attributes: type === 'number' ? { inputmode: 'decimal' } : { maxlength: 24 } }],
+      buttons: [
+        { text: t('Cancel'), role: 'cancel' },
+        { text: t('Save'), handler: (d: { v: string }) => done(String(d.v ?? '')) },
+      ],
+    });
+  const changePrice = (k: CounterKey) => {
+    if (k.kind === 'item') return askText(t('Price of {name}', { name: k.item.name }), String(k.item.rate / 100), (v) => void (Number(v) > 0 && run(setPrice(actor, k.item, Number(v) * 100))), 'number');
+    if (k.kind !== 'family') return;
+    void ask({
+      header: t('Prices of {name}', { name: k.name }),
+      inputs: k.versions.map((v) => ({ name: v.id, type: 'number' as const, label: versionLabel(v, parents), placeholder: versionLabel(v, parents), value: String(v.rate / 100), attributes: { inputmode: 'decimal' } })),
+      buttons: [
+        { text: t('Cancel'), role: 'cancel' },
+        {
+          text: t('Save'),
+          handler: (d: Record<string, string>) =>
+            run(
+              (async () => {
+                for (const v of k.versions) if (Number(d[v.id]) > 0 && Math.round(Number(d[v.id]) * 100) !== v.rate) await setPrice(actor, v, Number(d[v.id]) * 100);
+              })(),
+            ),
+        },
+      ],
+    });
+  };
+  const moveTab = (k: CounterKey) => {
+    const targets = tabs.filter((x) => x.id !== TOP_TAB && x.id !== current.id);
+    void sheet({
+      header: t('Move to another tab'),
+      buttons: [...targets.map((x) => ({ text: x.name, handler: () => run(moveToTab(actor, recordsOf(k), x.id === OTHER_TAB ? null : x.id)) })), { text: t('Cancel'), role: 'cancel' }],
+    });
+  };
+  const keyMenu = (k: CounterKey) => {
+    const main = mainOf(k);
+    if (!main) return;
+    const pinned = !!main.pinned;
+    void sheet({
+      header: k.kind === 'family' ? k.name : keyLabel(main),
+      buttons: [
+        { text: k.kind === 'family' ? t('Prices of versions') : t('Change price'), handler: () => changePrice(k) },
+        { text: t('Short name on key'), handler: () => askText(t('Short name on key'), main.keyName ?? '', (v) => run(setKeyName(actor, main, v))) },
+        ...(current.id !== TOP_TAB ? [{ text: t('Move (tap the new place)'), handler: () => setMoving(keyId(k)) }] : []),
+        { text: t('Move to another tab'), handler: () => moveTab(k) },
+        { text: pinned ? t('Unpin from Top tab') : t('Pin to Top tab'), handler: () => run(setPinned(actor, [main], !pinned)) },
+        { text: t('Take off the keys'), role: 'destructive', handler: () => run(takeOffKeys(actor, recordsOf(k))) },
+        { text: t('Cancel'), role: 'cancel' },
+      ],
+    });
+  };
+  const newTab = () => askText(t('New tab'), '', (name) => run(saveCategory(actor, cats, { name, parentId: null }).then((cat) => setTab(cat.id))));
+  const tapKey = (k: CounterKey) => {
+    if (edit) {
+      if (k.kind === 'amount') return;
+      if (moving) return moveHere(k);
+      return keyMenu(k);
+    }
+    if (k.kind === 'item') add(k.item);
+    else if (k.kind === 'family') setPop({ kind: 'family', name: k.name, versions: k.versions });
+    else setPop({ kind: 'amount' });
   };
   const hue = { '--fk-h': current.hue } as CSSProperties;
 
   return (
-    <div className="fk">
+    <div className={setup ? 'fk fk-setting' : 'fk'}>
       <div className="fk-bill">
         {bill.lines.length === 0 && !calc ? (
           <p className="fk-empty">{t('Tap an item below to start the bill.')}</p>
@@ -102,14 +223,61 @@ export default function CounterKeys({ c, calc, setCalc, flushCalc }: { c: SaleCt
             {x.id === CALC_TAB ? `🧮 ${x.name}` : x.name}
           </button>
         ))}
+        {edit && actor.role === 'owner' && (
+          <button type="button" className="fk-tab-add" onClick={newTab}>
+            + {t('Tab')}
+          </button>
+        )}
+        {editable && !setup && !edit && (
+          <button
+            type="button"
+            className="fk-tab-edit"
+            aria-label={t('Edit keys')}
+            onClick={() => {
+              flushCalc();
+              setPop(null);
+              setEdit(true);
+              if (tab === CALC_TAB) setTab(TOP_TAB);
+            }}
+          >
+            ✎
+          </button>
+        )}
       </div>
+      {edit && (
+        <div className="fk-editbar">
+          <span>{moving ? t('Tap where it should go') : t('Tap a key to change it')}</span>
+          {actor.role === 'owner' && (
+            <button type="button" aria-label={t('Download as Excel')} onClick={() => run(downloadKeys())}>
+              ⬇ Excel
+            </button>
+          )}
+          {actor.role === 'owner' && (
+            <button type="button" onClick={() => run(showAll(chosen))}>
+              {chosen ? t('Show all my items') : t('Show only my keys')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="go"
+            onClick={() => {
+              setEdit(false);
+              setMoving(null);
+            }}
+          >
+            {t('Done')}
+          </button>
+        </div>
+      )}
 
-      {current.id === CALC_TAB ? (
+      {setup ? (
+        <KeySetup c={c} onPick={() => setAdding('pick')} onNew={() => setAdding('new')} onStarter={() => setStarter(true)} onLater={() => run(showAllLater())} />
+      ) : current.id === CALC_TAB ? (
         <Calculator calc={calc} setCalc={setCalc} next={nextItemName(bill.lines)} onPlus={flushCalc} />
       ) : (
         <>
           <div
-            className="fk-keys"
+            className={`fk-keys${edit ? ' fk-editing' : ''}`}
             style={hue}
             onPointerDown={(e) => (swipe.current = e.clientX)}
             onPointerUp={(e) => {
@@ -117,10 +285,18 @@ export default function CounterKeys({ c, calc, setCalc, flushCalc }: { c: SaleCt
               swipe.current = null;
             }}
           >
-            {shown.map((k, i) => (
-              <Key key={k.kind === 'item' ? k.item.id : k.kind === 'family' ? k.id : `amount${i}`} k={k} qtyOf={qtyOf} onTap={() => (k.kind === 'item' ? add(k.item) : k.kind === 'family' ? setPop({ kind: 'family', name: k.name, versions: k.versions }) : setPop({ kind: 'amount' }))} />
-            ))}
-            {Array.from({ length: KEYS_PER_PAGE - shown.length }, (_, i) => (
+            {shown
+              .filter((k) => !edit || k.kind !== 'amount')
+              .map((k, i) => (
+                <Key key={k.kind === 'item' ? k.item.id : k.kind === 'family' ? k.id : `amount${i}`} k={k} label={labelOf} qtyOf={qtyOf} edit={edit} moving={!!moving && moving === keyId(k)} onOff={() => run(takeOffKeys(actor, recordsOf(k)))} onTap={() => tapKey(k)} />
+              ))}
+            {edit && (
+              <button type="button" className="fk-key fk-addkey" onClick={() => setAdding('pick')}>
+                <b>+ {t('Add')}</b>
+                <small>{t('items')}</small>
+              </button>
+            )}
+            {Array.from({ length: Math.max(0, KEYS_PER_PAGE - shown.length) }, (_, i) => (
               <span key={`e${i}`} className="fk-key fk-blank" />
             ))}
             {pop && (
@@ -174,11 +350,27 @@ export default function CounterKeys({ c, calc, setCalc, flushCalc }: { c: SaleCt
           </div>
         </>
       )}
+      <AddKeys c={c} open={!!adding} startNew={adding === 'new'} categoryId={tabCategory} tabName={tabCategory ? current.name : null} onClose={() => setAdding(null)} />
+      <StarterSheet c={c} open={starter} onClose={() => setStarter(false)} />
     </div>
   );
 }
 
-function Key({ k, qtyOf, onTap }: { k: CounterKey; qtyOf: (id: string) => number; onTap: () => void }) {
+export function Key({ k, label, qtyOf, onTap, edit, moving, onOff, hint }: { k: CounterKey; label: (it: Item) => string; qtyOf: (id: string) => number; onTap: () => void; edit: boolean; moving: boolean; onOff: () => void; hint?: string }) {
+  const off = edit && k.kind !== 'amount' && (
+    <span
+      className="fk-off"
+      role="button"
+      aria-label={t('Take off the keys')}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOff();
+      }}
+    >
+      ✕
+    </span>
+  );
+  const cls = `fk-key${moving ? ' fk-moving' : ''}`;
   if (k.kind === 'amount')
     return (
       <button type="button" className="fk-key fk-amount" onClick={onTap}>
@@ -189,8 +381,9 @@ function Key({ k, qtyOf, onTap }: { k: CounterKey; qtyOf: (id: string) => number
   if (k.kind === 'family') {
     const q = k.versions.reduce((a, v) => a + qtyOf(v.id), 0);
     return (
-      <button type="button" className="fk-key" onClick={onTap}>
-        {q > 0 && <span className="fk-q">{q}</span>}
+      <button type="button" className={cls} onClick={onTap}>
+        {off}
+        {q > 0 && !edit && <span className="fk-q">{q}</span>}
         <b>{k.name}</b>
         <span className="fk-row">
           <small className="fk-opt">{t('{n} options', { n: k.versions.length })}</small>
@@ -203,22 +396,23 @@ function Key({ k, qtyOf, onTap }: { k: CounterKey; qtyOf: (id: string) => number
   const q = qtyOf(it.id);
   const loose = !!looseSteps(it.unit);
   return (
-    <button type="button" className="fk-key" onClick={onTap}>
-      {q > 0 && <span className="fk-q">{q}</span>}
-      <b>{it.name}</b>
+    <button type="button" className={cls} onClick={onTap}>
+      {off}
+      {q > 0 && !edit && <span className="fk-q">{q}</span>}
+      <b>{label(it)}</b>
       <span className="fk-row">
         <small className={loose ? 'fk-loose' : undefined}>
           {short(it.rate)}
           {loose ? `/${it.unit}` : ''}
         </small>
-        {it.photo && <img src={it.photo} alt="" />}
+        {hint ? <span className="fk-last">{hint}</span> : it.photo && <img src={it.photo} alt="" />}
       </span>
     </button>
   );
 }
 
 /** Loose goods: a quick weight (250 g, ½ kg…) or "₹20 of it". */
-function Loose({ item, onQty, onAmount }: { item: Item; onQty: (q: number) => void; onAmount: (paise: number) => void }) {
+export function Loose({ item, onQty, onAmount }: { item: Item; onQty: (q: number) => void; onAmount: (paise: number) => void }) {
   const [amt, setAmt] = useState('');
   const steps = looseSteps(item.unit) ?? [1];
   return (

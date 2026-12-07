@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 
 import { isAreaPricing } from '@invoice/shared';
 import { IonBackButton, IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonPage, IonSpinner, IonTitle, IonToolbar, useIonAlert, useIonRouter, useIonToast } from '@ionic/react';
-import { addDaysISO, discountForTarget, parseRupees } from '@invoice/shared';
+import { addDaysISO, discountForTarget, parseRupees, todayISO } from '@invoice/shared';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
@@ -22,6 +22,8 @@ import { creditOverLimit } from '../../lib/khata';
 import { repriceLines } from '../../lib/pricing';
 import { useOffers } from '../../lib/useOffers';
 import LineEditor, { lineFromItem } from './LineEditor';
+import QuickAdd from './QuickAdd';
+import { useDesktop } from '../../lib/desktop';
 
 import { scaleOf } from '../../lib/scale';
 import { needsPrescription } from '../../lib/modules';
@@ -72,6 +74,8 @@ export default function DocEditorScreen({ kind }: { kind: DocKind }) {
   const [picker, setPicker] = useState(false);
   const [editing, setEditing] = useState<{ line: DocLine; isNew: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [quick, setQuick] = useState(false);
+  const desk = useDesktop();
 
   // Load existing document or create a new draft (optionally for ?customer=<id>).
   useEffect(() => {
@@ -273,7 +277,25 @@ export default function DocEditorScreen({ kind }: { kind: DocKind }) {
   const bankOptions = [{ value: '', label: t("Don't show") }, ...bankAccounts.map((b) => ({ value: b.id, label: `${b.bankName} ••••${b.accountNumber.slice(-4)}` }))];
   const upiOptions = [{ value: '', label: t("Don't show") }, ...upiIds.map((u) => ({ value: u.id, label: u.upiId }))];
 
-  const c: EditorCtx = { doc, setDoc, patch, locked, view, noTax, credit, totals, settings, actor, byKind, wasDraft, nextNumber, isOwner, gstType, setPicker, setEditing, scanning, setScanning, scanToBill, askTargetTotal, targetBefore, targetAfter, overCredit, room, setTerms, bankOptions, upiOptions, bankAccounts, upiIds, team, rxNeeded, againstBefore, againstAfter, kind };
+  const c: EditorCtx = { doc, setDoc, patch, locked, view, noTax, credit, totals, settings, actor, byKind, wasDraft, nextNumber, isOwner, gstType, setPicker, setEditing, setQuick, scanning, setScanning, scanToBill, askTargetTotal, targetBefore, targetAfter, overCredit, room, setTerms, bankOptions, upiOptions, bankAccounts, upiIds, team, rxNeeded, againstBefore, againstAfter, kind };
+
+  const quickAdd = (panel: boolean) => (
+    <QuickAdd
+      panel={panel}
+      open={quick && !locked}
+      onClose={() => setQuick(false)}
+      lines={doc.lines}
+      setLines={(fn) => setDoc((cur) => (cur ? { ...cur, lines: fn(cur.lines) } : cur))}
+      total={totals.grandTotal}
+      level={level}
+      custom={custom}
+      customerId={doc.billTo?.customerId}
+      customerName={doc.billTo?.name}
+      docId={doc.id}
+      today={todayISO()}
+      onForm={(line) => setEditing({ line, isNew: true })}
+    />
+  );
 
   return (
     <IonPage>
@@ -299,15 +321,21 @@ export default function DocEditorScreen({ kind }: { kind: DocKind }) {
         )}
 
         {/* On the desktop website: items on the left, date and totals in a column on the right. */}
-        <div className="doc-cols">
+        <div className={desk && quick && !locked ? 'doc-cols qa-cols' : 'doc-cols'}>
           <div className="doc-a">
             <PartySection c={c} />
             <LinesSection c={c} />
             <AdjustSection c={c} />
           </div>
           <div className="doc-b">
-            <HeaderSection c={c} />
-            <TotalsSection c={c} />
+            {desk && quick && !locked ? (
+              quickAdd(true)
+            ) : (
+              <>
+                <HeaderSection c={c} />
+                <TotalsSection c={c} />
+              </>
+            )}
           </div>
           <div className="doc-c">
             <ExtrasSection c={c} />
@@ -344,6 +372,7 @@ export default function DocEditorScreen({ kind }: { kind: DocKind }) {
           void repriceLines(doc.lines, customer?.priceLevel ?? 'retail', customer?.itemPrices).then((lines) => patch({ lines }));
         }}
       />
+      {!desk && quickAdd(false)}
       <LineEditor
         level={level}
         custom={custom}

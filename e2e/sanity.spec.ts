@@ -293,9 +293,31 @@ test('18. counter keys (fast sale): item key, calculator line, Cash; then switch
     await page.waitForTimeout(800);
   };
   await counterKeys(true);
+  test.setTimeout(90_000);
+  // A stuck step must not use up the test's time: the switch-off below has to run, or later runs see the keys screen.
+  page.setDefaultTimeout(15_000);
   try {
     await go('/tabs/sale');
+    // First time: set up the keys by picking the test item (later runs find it already on the keys).
+    const setup = page.locator('.fk-setup');
+    await page.waitForTimeout(800);
+    if (await setup.isVisible()) {
+      await setup.getByText('Pick from my items').click();
+      await page.locator('ion-modal ion-searchbar input').fill(ITEM);
+      await page.locator('.fk-pick').filter({ hasText: ITEM }).first().click();
+      await page.locator('.fk-sheet-go').click();
+      await expect(setup).toBeHidden();
+    }
     await page.locator('.fk-tabs button').filter({ hasText: /^Top$/ }).click();
+    // Keys already set up by an earlier run: this run's item is new, so put it on the keys in edit mode.
+    if (!(await page.locator('.fk-key').filter({ hasText: ITEM }).first().isVisible())) {
+      await page.locator('.fk-tab-edit').click();
+      await page.locator('.fk-addkey').click({ force: true });
+      await page.locator('ion-modal ion-searchbar input').fill(ITEM);
+      await page.locator('.fk-pick').filter({ hasText: ITEM }).first().click();
+      await page.locator('.fk-sheet-go').click();
+      await page.locator('.fk-editbar button.go').click();
+    }
     await page.locator('.fk-key').filter({ hasText: ITEM }).first().click();
     await page.locator('.fk-tabs button').filter({ hasText: 'Calculator' }).click();
     for (const k of ['3', '3']) await page.locator('.fk-pad button').filter({ hasText: new RegExp(`^${k}$`) }).click();
@@ -306,10 +328,22 @@ test('18. counter keys (fast sale): item key, calculator line, Cash; then switch
     await expect(page.getByText(/paid in full/i)).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('.fk-name input').first()).toBeVisible();
   } finally {
+    page.setDefaultTimeout(0);
     await counterKeys(false);
   }
 });
 
-test('19. no screen threw an error', async () => {
+test('19. invoice Quick add: quantity first, a key adds the line (not saved)', async () => {
+  await go('/tabs/invoices/new');
+  await page.locator('ion-button.qa-open').click();
+  await page.locator('.qa-qty button').filter({ hasText: /^12$/ }).click();
+  await page.locator('.qa .fk-tabs button').filter({ hasText: /^Top$/ }).click();
+  await page.locator('.qa .fk-key').filter({ hasText: ITEM }).first().click();
+  await expect(page.locator('.qa-sum')).toContainText('1 item');
+  await page.locator('.qa-done').click();
+  await expect(page.locator('.line-list ion-item').filter({ hasText: ITEM }).first()).toContainText('12');
+});
+
+test('20. no screen threw an error', async () => {
   expect(errors, errors.join('\n')).toEqual([]);
 });

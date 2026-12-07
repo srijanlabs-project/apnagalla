@@ -21,8 +21,9 @@ Taps through the critical shop flows on the phone version of the app, on this co
 12. Cash book: formula help, day-end count
 13. Reports: search, open Sales report
 14. More: search; switch to Hindi and back
-15. Counter keys (fast sale): item key, calculator line, Cash (then switched off)
-16. No screen threw an error anywhere above
+15. Counter keys (fast sale): first-time setup (pick the test item), item key, calculator line, Cash (then switched off)
+16. Invoice Quick add: quantity 12, then a key adds the line (the invoice is not saved)
+17. No screen threw an error anywhere above
 
 The test login stays signed in between runs (kept in `e2e/.profile/`), because the server allows only
 a few OTP codes per number per hour. Test number: `9000000001` (change with `E2E_PHONE`).

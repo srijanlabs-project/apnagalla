@@ -45,7 +45,7 @@ export function categoryOfItems(items: Item[], parents: Map<string, Item>, cats:
 }
 
 /** Tabs: Top, Calculator, each category that has items (most sold first), then Others. */
-export function counterTabs(items: Item[], cats: Category[], catOf: Map<string, string | null>, counts: Map<string, number>, labels: { top: string; calc: string; other: string; all: string }): CounterTab[] {
+export function counterTabs(items: Item[], cats: Category[], catOf: Map<string, string | null>, counts: Map<string, number>, labels: { top: string; calc: string; other: string; all: string }, allCats = false): CounterTab[] {
   const sold = new Map<string, number>();
   let other = false;
   for (const it of items) {
@@ -53,6 +53,8 @@ export function counterTabs(items: Item[], cats: Category[], catOf: Map<string, 
     if (!c) other = true;
     else sold.set(c, (sold.get(c) ?? 0) + (counts.get(it.id) ?? 0));
   }
+  // Editing keys: every top-level category is a tab (a new one starts empty).
+  if (allCats) for (const c of cats) if (!c.parentId && !sold.has(c.id)) sold.set(c.id, -1);
   const used = cats.filter((c) => sold.has(c.id)).sort((a, b) => sold.get(b.id)! - sold.get(a.id)! || a.name.localeCompare(b.name));
   const tabs: CounterTab[] = [
     { id: TOP_TAB, name: labels.top, hue: 150 },
@@ -65,6 +67,7 @@ export function counterTabs(items: Item[], cats: Category[], catOf: Map<string, 
 }
 
 const rank = (counts: Map<string, number>) => (a: Item, b: Item) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.name.localeCompare(b.name);
+const byOrder = (a?: number, b?: number) => (a ?? 1e9) - (b ?? 1e9);
 
 /** Keys of one tab: versions of a product folded into one key; the ₹ Amount key last. */
 export function keysForTab(tab: string, items: Item[], parents: Map<string, Item>, catOf: Map<string, string | null>, counts: Map<string, number>): CounterKey[] {
@@ -73,19 +76,21 @@ export function keysForTab(tab: string, items: Item[], parents: Map<string, Item
   const fams = new Map<string, Item[]>();
   for (const it of mine) if (it.variantOf) fams.set(it.variantOf, [...(fams.get(it.variantOf) ?? []), it]);
   const sold = (list: Item[]) => list.reduce((a, it) => a + (counts.get(it.id) ?? 0), 0);
-  const keys: { key: CounterKey; sold: number; pinned: boolean; name: string }[] = [];
+  const keys: { key: CounterKey; sold: number; pinned: boolean; name: string; order?: number }[] = [];
   const done = new Set<string>();
   for (const it of mine) {
     const fam = it.variantOf ? fams.get(it.variantOf)! : null;
     if (fam && fam.length > 1) {
       if (done.has(it.variantOf!)) continue;
       done.add(it.variantOf!);
-      const name = parents.get(it.variantOf!)?.name ?? it.name;
+      const parent = parents.get(it.variantOf!);
+      const name = parent?.keyName || parent?.name || it.name;
       const versions = [...fam].sort((a, b) => a.rate - b.rate || versionLabel(a, parents).localeCompare(versionLabel(b, parents)));
-      keys.push({ key: { kind: 'family', id: it.variantOf!, name, versions }, sold: sold(fam), pinned: fam.some((v) => v.pinned), name });
-    } else keys.push({ key: { kind: 'item', item: it }, sold: counts.get(it.id) ?? 0, pinned: !!it.pinned, name: it.name });
+      keys.push({ key: { kind: 'family', id: it.variantOf!, name, versions }, sold: sold(fam), pinned: !!parent?.pinned || fam.some((v) => v.pinned), name, order: parent?.keyOrder });
+    } else keys.push({ key: { kind: 'item', item: it }, sold: counts.get(it.id) ?? 0, pinned: !!it.pinned, name: it.name, order: it.keyOrder });
   }
-  keys.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.sold - a.sold || a.name.localeCompare(b.name));
+  // The shop's own order first (once a key was moved), then pinned, then most sold.
+  keys.sort((a, b) => byOrder(a.order, b.order) || Number(b.pinned) - Number(a.pinned) || b.sold - a.sold || a.name.localeCompare(b.name));
   return [...keys.map((k) => k.key), { kind: 'amount' }];
 }
 
@@ -133,4 +138,31 @@ export function parseCalc(entry: string): { rate: number; qty: number } | null {
 /** A bill line for an amount with no item ("Item 3", loose goods, a calculator total). */
 export function amountLine(name: string, rate: number, qty = 1): DocLine {
   return { id: newId(), itemId: null, name, qty, unit: 'pcs', rate, rateIncludesTax: true, taxPct: 0, discount: null };
+}
+
+/*
+ * Which items are keys. The shop either shows all its items (keysChosen false / not set up) or only
+ * the ones it put on the keys (keysChosen true).
+ */
+export function onKeys(it: Item, parents: Map<string, Item>, chosen: boolean): boolean {
+  const p = it.variantOf ? parents.get(it.variantOf) : undefined;
+  // A version follows its group's mark once the group has one (the group is one key).
+  const mark = p && p.counterKey !== undefined ? p.counterKey : it.counterKey;
+  return chosen ? mark === true : mark !== false;
+}
+
+/** Shown on the key: the short name when there is one. */
+export const keyLabel = (it: Pick<Item, 'name' | 'keyName'>) => it.keyName?.trim() || it.name;
+
+/** Ids to give a new key order after moving key `from` to position `to` (orders 10, 20, 30…). */
+export function reorderIds(ids: string[], from: number, to: number): { id: string; order: number }[] {
+  const next = [...ids];
+  const [moved] = next.splice(from, 1);
+  next.splice(Math.max(0, Math.min(to, next.length)), 0, moved!);
+  return next.map((id, i) => ({ id, order: (i + 1) * 10 }));
+}
+
+/** Id of the record that carries a key's mark, order and short name (the group for versions). */
+export function keyId(k: CounterKey): string | null {
+  return k.kind === 'item' ? k.item.id : k.kind === 'family' ? k.id : null;
 }
