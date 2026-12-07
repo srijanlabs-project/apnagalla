@@ -12,4 +12,10 @@ if (!url) {
   console.error('The Android build has no server address (it would use localhost). Set VITE_API_URL in app/.env.android.');
   process.exit(1);
 }
+// `uat` builds must talk to the UAT server; release builds must never.
+const uat = process.argv.includes('uat');
+if (uat !== url.includes('-uat.')) {
+  console.error(uat ? `The UAT build would talk to ${url}, not the UAT server. Check app/.env.uat.` : `The release build would talk to the UAT server (${url}). Check app/.env.android.`);
+  process.exit(1);
+}
 console.log(`Android build talks to ${url}`);

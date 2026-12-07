@@ -6,7 +6,9 @@ import { expect, test } from '@playwright/test';
  * The test login needs E2E_PHONE and E2E_OTP in e2e/.env.e2e (not committed). Without them only the
  * public checks run.
  */
-const BASE = process.env.E2E_PROD ?? 'https://invoiceserver-production.up.railway.app';
+// `npm run sanity:uat` runs the same checks against the UAT server.
+const UAT = process.env.npm_lifecycle_event === 'sanity:uat';
+const BASE = process.env.E2E_PROD ?? (UAT ? 'https://invoiceserver-uat.up.railway.app' : 'https://invoiceserver-production.up.railway.app');
 
 test.describe.configure({ mode: 'serial' });
 

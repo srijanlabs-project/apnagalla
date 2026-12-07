@@ -39,3 +39,19 @@ the app with the test number to receive a code, then run with `$env:E2E_PHONE` a
 for that run. Without them, the public checks still run.
 
 Reports: `npx playwright show-report e2e-report` (screenshots and a trace for every failure).
+
+## UAT: test before production
+
+UAT is a second Railway environment (`uat`) with its own server, its own empty database and the address
+https://invoiceserver-uat.up.railway.app. It deploys from the `uat` branch. Production deploys from `main`.
+UAT has its own sign-in secret, real MSG91 OTP like production, and no Razorpay keys (online payment is off).
+
+1. `npm run sanity` locally, then push the work to `uat`: `git push origin HEAD:uat`.
+2. When Railway shows the UAT deploy done: `npm run sanity:uat` (the same checks as `sanity:prod`, on UAT).
+3. UAT phone app: `npm run android:uat -w @invoice/app` builds
+   `app/android/app/build/outputs/apk/uat/release/app-uat-release.apk`. It is "ApnaGalla UAT"
+   (`in.apnagalla.app.uat`), installs next to the real app, and talks only to the UAT server
+   (the build stops if `app/.env.uat` points anywhere else).
+4. Tested on UAT → push the same commit to `main`, then `npm run sanity:prod`.
+
+Gradle needs Java 21: if it cannot find one, set `$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"` first.

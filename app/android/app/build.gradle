@@ -41,6 +41,16 @@ android {
     productFlavors {
         play { dimension 'store' }
         web { dimension 'store' }
+        // uat: a test APK for the UAT server. Installs next to the real app as "ApnaGalla UAT".
+        uat {
+            dimension 'store'
+            applicationIdSuffix '.uat'
+            versionNameSuffix '-uat'
+        }
+    }
+    sourceSets {
+        // Sideloaded like the web APK, so it leaves out the notification listener too.
+        uat { manifest.srcFile 'src/web/AndroidManifest.xml' }
     }
     buildTypes {
         release {

@@ -13,7 +13,8 @@
     "android:open": "cap open android",
     "test": "vitest run",
     "i18n": "node scripts/i18n.mjs",
-    "android:release": "npm run android:sync && cd android && .\\gradlew.bat bundlePlayRelease assembleWebRelease"
+    "android:release": "npm run android:sync && cd android && .\\gradlew.bat bundlePlayRelease assembleWebRelease",
+    "android:uat": "node scripts/stamp-version.mjs && tsc -b && vite build --mode uat && node scripts/check-api-url.mjs uat && cap sync android && cd android && .\\gradlew.bat assembleUatRelease"
   },
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "^10.0.0",
