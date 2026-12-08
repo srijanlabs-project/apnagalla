@@ -166,3 +166,17 @@ export function reorderIds(ids: string[], from: number, to: number): { id: strin
 export function keyId(k: CounterKey): string | null {
   return k.kind === 'item' ? k.item.id : k.kind === 'family' ? k.id : null;
 }
+
+/**
+ * A swipe on the keys: the next or previous page of this tab, and past the last (first) page the next (previous) tab,
+ * so a shopkeeper can flick through the categories. The Calculator has no keys to swipe on, so it is skipped.
+ * `page` of the result is the page to open: 0, or a very big number for "the last page" (it is clamped later).
+ */
+export function swipeTo(tabIds: string[], current: string, page: number, pages: number, dir: 1 | -1): { tab: string; page: number } | null {
+  if (dir > 0 && page < pages - 1) return { tab: current, page: page + 1 };
+  if (dir < 0 && page > 0) return { tab: current, page: page - 1 };
+  const ids = tabIds.filter((id) => id !== CALC_TAB);
+  const i = ids.indexOf(current);
+  const next = i < 0 ? undefined : ids[i + dir];
+  return next ? { tab: next, page: dir > 0 ? 0 : Number.MAX_SAFE_INTEGER } : null;
+}

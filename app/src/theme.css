@@ -917,3 +917,10 @@ body.desk .doc-c { grid-column: 1; grid-row: 2; }
 .label-a4 .code { font-size: 11px; width: 240px; text-align: center; }
 .label-receipt { background: #fff; border: 1px dashed #9aa39d; border-radius: 4px; image-rendering: pixelated; }
 .label-empty { margin: 4px 0 0; }
+
+/* Phones: header and bottom tabs fold away after 5 s still (components/AutoHideBars); scrolling or ⌄ brings them back. */
+body:not(.desk) ion-tabs .ion-page > ion-header { max-height: 400px; transition: max-height 0.3s ease; }
+body.bars-off ion-tabs .ion-page > ion-header { max-height: 0; overflow: hidden; box-shadow: none; }
+body:not(.desk) ion-tab-bar { transition: height 0.3s ease; }
+body.bars-off ion-tab-bar { height: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; overflow: hidden; }
+.bars-handle { position: fixed; z-index: 1000; top: calc(env(safe-area-inset-top) + 6px); right: 10px; display: grid; place-items: center; width: 40px; height: 32px; padding: 0; border: 0; border-radius: 12px; background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); font-size: 22px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); cursor: pointer; }

@@ -5,6 +5,7 @@ import SyncNotices from '../../components/SyncNotices';
 import PlanLimitSheet from '../../components/PlanLimitSheet';
 import AiHost from '../../components/AiHost';
 import DesktopNav from '../../components/DesktopNav';
+import AutoHideBars from '../../components/AutoHideBars';
 import { useDesktop } from '../../lib/desktop';
 import FeatureGate from '../../components/FeatureGate';
 import { IonIcon, IonLabel, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react';
@@ -124,6 +125,7 @@ export default function MainTabs() {
       <PlanLimitSheet />
       <AiHost />
       {desk && <DesktopNav />}
+      <AutoHideBars off={desk} />
       <IonTabs>
         <IonRouterOutlet>
           <Route path="home" element={<HomeOrDeliveries />} />

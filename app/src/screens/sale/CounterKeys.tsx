@@ -1,8 +1,8 @@
 import { useIonActionSheet, useIonAlert, useIonToast } from '@ionic/react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { saveCategory, useCategories } from '../../lib/categories';
-import { CALC_TAB, KEYS_PER_PAGE, OTHER_TAB, TOP_TAB, amountLine, categoryOfItems, counterTabs, keyId, keyLabel, keysForTab, looseSteps, onKeys, pageCount, parseCalc, reorderIds, versionLabel, type CounterKey } from '../../lib/counterKeys';
+import { CALC_TAB, KEYS_PER_PAGE, OTHER_TAB, TOP_TAB, amountLine, categoryOfItems, counterTabs, keyId, keyLabel, keysForTab, looseSteps, onKeys, pageCount, parseCalc, reorderIds, swipeTo, versionLabel, type CounterKey } from '../../lib/counterKeys';
 import { db, type DocLine, type Item } from '../../lib/db';
 import { keysChosen, keysCsv, moveToTab, needsSetup, saveOrder, setKeyName, setPinned, setPrice, takeOffKeys } from '../../lib/keySetup';
 import { sharePdf } from '../../lib/pdf';
@@ -79,6 +79,8 @@ export default function CounterKeys({ c, calc, setCalc, flushCalc }: { c: SaleCt
   const shown = keys.slice(page * KEYS_PER_PAGE, (page + 1) * KEYS_PER_PAGE);
   const goPage = (by: number) => setPages((p) => ({ ...p, [current.id]: Math.max(0, Math.min(pageN - 1, page + by)) }));
   const swipe = useRef<number | null>(null);
+  const swiped = useRef(false);
+  const tabsRow = useRef<HTMLDivElement>(null);
 
   const qtyOf = (id: string) => bill.lines.filter((l: DocLine) => l.itemId === id).reduce((a: number, l: DocLine) => a + l.qty, 0);
   const add = (it: Item) => {
@@ -98,6 +100,18 @@ export default function CounterKeys({ c, calc, setCalc, flushCalc }: { c: SaleCt
     setMoving(null);
     setTab(id);
   };
+  // Swipe left / right on the keys: the next page, then the next category.
+  const onSwipe = (dir: 1 | -1) => {
+    const to = swipeTo(tabs.map((x) => x.id), current.id, page, pageN, dir);
+    if (!to) return;
+    if (to.tab === current.id) return goPage(dir);
+    pickTab(to.tab);
+    setPages((p) => ({ ...p, [to.tab]: to.page }));
+  };
+  // The open tab stays in sight in the tabs row.
+  useEffect(() => {
+    tabsRow.current?.querySelector('button.on')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [current.id]);
 
   // ---- Editing the keys ----
   const tabCategory = current.id === TOP_TAB || current.id === OTHER_TAB || current.id === CALC_TAB ? null : current.id;
@@ -198,13 +212,19 @@ export default function CounterKeys({ c, calc, setCalc, flushCalc }: { c: SaleCt
           <p className="fk-empty">{t('Tap an item below to start the bill.')}</p>
         ) : (
           bill.lines.map((l: DocLine, i: number) => (
-            <button type="button" key={l.id} className={`fk-line${l.qty < 0 ? ' fk-return' : ''}`} onClick={() => setEditing({ line: l, isNew: false })}>
-              <span>
-                {l.name}
-                {l.qty !== 1 && <small> × {l.qty}</small>}
-              </span>
-              <b>{rupees(totals.lines[i]?.amount ?? 0)}</b>
-            </button>
+            <div key={l.id} className={`fk-line${l.qty < 0 ? ' fk-return' : ''}`}>
+              <button type="button" className="fk-line-main" onClick={() => setEditing({ line: l, isNew: false })}>
+                <span>
+                  {l.name}
+                  {l.qty !== 1 && <small> × {l.qty}</small>}
+                </span>
+                <b>{rupees(totals.lines[i]?.amount ?? 0)}</b>
+              </button>
+              {/* − takes one off (whole numbers); the last one, or a weighed amount, goes off the bill. */}
+              <button type="button" className="fk-minus" aria-label={t('Remove')} onClick={() => patch((cur: { lines: DocLine[] }) => ({ lines: cur.lines.flatMap((x) => (x.id !== l.id ? [x] : Number.isInteger(x.qty) && Math.abs(x.qty) > 1 ? [{ ...x, qty: x.qty - Math.sign(x.qty) }] : [])) }))}>
+                −
+              </button>
+            </div>
           ))
         )}
         {tab === CALC_TAB && parseCalc(calc) && (
@@ -217,7 +237,7 @@ export default function CounterKeys({ c, calc, setCalc, flushCalc }: { c: SaleCt
       <div className="fk-opts">
         <SaleTop c={c} />
       </div>
-      <div className="fk-tabs">
+      <div className="fk-tabs" ref={tabsRow}>
         {tabs.map((x) => (
           <button type="button" key={x.id} className={x.id === current.id ? 'on' : ''} onClick={() => pickTab(x.id)}>
             {x.id === CALC_TAB ? `🧮 ${x.name}` : x.name}
@@ -279,10 +299,23 @@ export default function CounterKeys({ c, calc, setCalc, flushCalc }: { c: SaleCt
           <div
             className={`fk-keys${edit ? ' fk-editing' : ''}`}
             style={hue}
-            onPointerDown={(e) => (swipe.current = e.clientX)}
+            onPointerDown={(e) => {
+              swipe.current = e.clientX;
+              swiped.current = false;
+            }}
             onPointerUp={(e) => {
-              if (swipe.current != null && !pop && Math.abs(e.clientX - swipe.current) > 50) goPage(e.clientX < swipe.current ? 1 : -1);
+              if (swipe.current != null && !pop && Math.abs(e.clientX - swipe.current) > 50) {
+                swiped.current = true;
+                onSwipe(e.clientX < swipe.current ? 1 : -1);
+              }
               swipe.current = null;
+            }}
+            onClickCapture={(e) => {
+              // A swipe that ends on a key is not a tap on it.
+              if (swiped.current) {
+                e.stopPropagation();
+                swiped.current = false;
+              }
             }}
           >
             {shown

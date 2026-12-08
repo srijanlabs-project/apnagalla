@@ -28,7 +28,7 @@ import { repriceLines, sellable } from '../../lib/pricing';
 import { useQuickItems } from '../../lib/quickItems';
 import { splitQty } from './ItemSearch';
 import { CustomerPill } from './SaleTop';
-import { arrowForward, bookOutline, pauseOutline } from 'ionicons/icons';
+import { arrowBack, arrowForward, bookOutline, chevronDown, pauseOutline } from 'ionicons/icons';
 import { QuickGrid, useWide } from './Cart';
 import { useScanToBill } from '../../lib/useScanToBill';
 import { postDisplay } from '../../lib/customerDisplay';
@@ -509,9 +509,17 @@ export default function SaleScreen() {
             keysOn ? (
               <div className="fk-wrap">
                 {hidden && (
-                  <button type="button" className="fk-peek" onClick={() => setHidden(false)}>
-                    {t('New sale')} · {bill.billTo?.customerId ? bill.billTo.name : t('Walk-in')} ⌄
-                  </button>
+                  // The folded header: back, the customer (tap to change), and ⌄ to show the full header and the tabs again.
+                  <div className="fk-mini">
+                    <button type="button" className="fk-mini-back" aria-label={t('Back')} onClick={() => (router.canGoBack() ? router.goBack() : router.push('/tabs/home', 'back'))}>
+                      <IonIcon icon={arrowBack} />
+                    </button>
+                    <span className="fk-mini-title">{t('New sale')}</span>
+                    <CustomerPill c={c} />
+                    <button type="button" className="fk-mini-open" aria-label={t('More')} onClick={() => setHidden(false)}>
+                      <IonIcon icon={chevronDown} />
+                    </button>
+                  </div>
                 )}
                 <ItemSearch c={c} />
                 {q.trim() ? <SearchResults c={c} /> : <CounterKeys c={c} calc={calc} setCalc={setCalc} flushCalc={flushCalc} />}

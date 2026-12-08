@@ -261,3 +261,20 @@ html.theme-fresh-light .fk-pay ion-button.fk-khata { --background: rgba(255, 255
 .fk-page .save-bar-row ion-button.hold-btn { flex: none; width: 40px; min-width: 40px; max-width: 40px; }
 .fk-pay ion-button.fk-cash { --padding-start: 6px; --padding-end: 6px; }
 .fk-page .save-bar ion-toolbar { --padding-start: 8px; --padding-end: 8px; }
+
+/* Bill line: tap the name to change it, − to take one off. */
+.fk-line { cursor: default; }
+.fk-line-main { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fk-line-main span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fk-minus { flex: none; width: 30px; height: 26px; border-radius: 8px; border: 1px solid rgba(198, 40, 40, 0.35); background: rgba(198, 40, 40, 0.06); color: #c62828; font: inherit; font-size: 1.1rem; font-weight: 700; line-height: 1; cursor: pointer; }
+html.ion-palette-dark .fk-minus { color: #ff8a80; border-color: rgba(255, 138, 128, 0.4); background: rgba(255, 138, 128, 0.08); }
+
+/* The folded header: back, title, customer and ⌄ in one slim row. */
+.fk-mini { flex: none; display: flex; align-items: center; gap: 6px; height: 40px; padding: 2px 8px 0 4px; }
+.fk-mini button { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; color: inherit; font-size: 20px; cursor: pointer; }
+.fk-mini-open { background: var(--app-tint, rgba(0, 0, 0, 0.05)) !important; }
+.fk-mini-title { flex: 1; min-width: 0; font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fk-mini ion-chip.customer-pill { height: 32px; margin: 0; font-size: 0.82rem; }
+/* With the bottom tabs gone, the pay row keeps clear of the phone's rounded corners and gesture bar. */
+body.fk-tabs-off .fk-page .save-bar ion-toolbar { --padding-start: 14px; --padding-end: 14px; --padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.fk-mini .fk-mini-open { width: 40px; height: 34px; border-radius: 12px; background: var(--ion-color-primary) !important; color: var(--ion-color-primary-contrast); font-size: 22px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); }

@@ -1,9 +1,9 @@
 import { IonContent, IonModal, useIonAlert, useIonToast } from '@ionic/react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useBusiness } from '../../lib/business';
 import { useCategories } from '../../lib/categories';
-import { CALC_TAB, KEYS_PER_PAGE, TOP_KEYS, TOP_TAB, categoryOfItems, counterTabs, keyLabel, keysForTab, looseSteps, onKeys, pageCount, versionLabel, type CounterKey } from '../../lib/counterKeys';
+import { CALC_TAB, KEYS_PER_PAGE, TOP_KEYS, TOP_TAB, categoryOfItems, counterTabs, keyLabel, keysForTab, looseSteps, onKeys, pageCount, swipeTo, versionLabel, type CounterKey } from '../../lib/counterKeys';
 import { db, type DocLine, type Item, type PriceLevel } from '../../lib/db';
 import { qtyForAmount } from '../../lib/fresh';
 import { rupees } from '../../lib/format';
@@ -95,6 +95,20 @@ function QuickBody({ panel, onClose, lines, setLines, total, level, custom, cust
   const shown = keys.slice(page * KEYS_PER_PAGE, (page + 1) * KEYS_PER_PAGE);
   const goPage = (by: number) => setPages((x) => ({ ...x, [current.id]: Math.max(0, Math.min(pageN - 1, page + by)) }));
   const swipe = useRef<number | null>(null);
+  const swiped = useRef(false);
+  const tabsRow = useRef<HTMLDivElement>(null);
+  // Swipe left / right on the keys: the next page, then the next category.
+  const onSwipe = (dir: 1 | -1) => {
+    const to = swipeTo(tabs.map((x) => x.id), current.id, page, pageN, dir);
+    if (!to) return;
+    if (to.tab === current.id) return goPage(dir);
+    setPop(null);
+    setTab(to.tab);
+    setPages((x) => ({ ...x, [to.tab]: to.page }));
+  };
+  useEffect(() => {
+    tabsRow.current?.querySelector('button.on')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [current.id]);
   const [qty, setQty] = useState(1);
   const [pop, setPop] = useState<Pop>(null);
 
@@ -177,7 +191,7 @@ function QuickBody({ panel, onClose, lines, setLines, total, level, custom, cust
           ⌨
         </button>
       </div>
-      <div className="fk-tabs">
+      <div className="fk-tabs" ref={tabsRow}>
         {tabs.map((x) => (
           <button
             type="button"
@@ -199,10 +213,22 @@ function QuickBody({ panel, onClose, lines, setLines, total, level, custom, cust
           <div
             className="fk-keys"
             style={hue}
-            onPointerDown={(e) => (swipe.current = e.clientX)}
+            onPointerDown={(e) => {
+              swipe.current = e.clientX;
+              swiped.current = false;
+            }}
             onPointerUp={(e) => {
-              if (swipe.current != null && !pop && Math.abs(e.clientX - swipe.current) > 50) goPage(e.clientX < swipe.current ? 1 : -1);
+              if (swipe.current != null && !pop && Math.abs(e.clientX - swipe.current) > 50) {
+                swiped.current = true;
+                onSwipe(e.clientX < swipe.current ? 1 : -1);
+              }
               swipe.current = null;
+            }}
+            onClickCapture={(e) => {
+              if (swiped.current) {
+                e.stopPropagation();
+                swiped.current = false;
+              }
             }}
           >
             {shown.map((k) => (

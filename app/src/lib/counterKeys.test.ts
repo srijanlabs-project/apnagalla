@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Item } from './db';
-import { CALC_TAB, OTHER_TAB, TOP_TAB, amountLine, categoryOfItems, counterTabs, keyLabel, keysForTab, looseSteps, onKeys, parseCalc, reorderIds, versionLabel } from './counterKeys';
+import { CALC_TAB, OTHER_TAB, TOP_TAB, amountLine, categoryOfItems, counterTabs, keyLabel, keysForTab, looseSteps, onKeys, parseCalc, reorderIds, swipeTo, versionLabel } from './counterKeys';
 import { keysChosen, needsSetup, starterItems } from './keySetup';
 import { starterFor } from './starterKeys';
 
@@ -96,5 +96,14 @@ describe('Counter keys', () => {
     expect(starterFor(['acrylic'])).toBeNull();
     expect(starterItems(['Sugar', 44, 'kg'])).toEqual({ name: 'Sugar', unit: 'kg', rate: 44 });
     expect(starterItems(['Bread', [['White', 45]]])).toEqual({ name: 'Bread', unit: 'pcs', versions: [['White', 45]] });
+  });
+
+  it('a swipe turns the page, then moves to the next or previous category (not the Calculator)', () => {
+    const tabs = [TOP_TAB, CALC_TAB, 'dal', 'oil'];
+    expect(swipeTo(tabs, 'dal', 0, 2, 1)).toEqual({ tab: 'dal', page: 1 });
+    expect(swipeTo(tabs, 'dal', 1, 2, 1)).toEqual({ tab: 'oil', page: 0 });
+    expect(swipeTo(tabs, 'dal', 0, 2, -1)).toEqual({ tab: TOP_TAB, page: Number.MAX_SAFE_INTEGER });
+    expect(swipeTo(tabs, 'oil', 0, 1, 1)).toBeNull();
+    expect(swipeTo(tabs, TOP_TAB, 0, 1, -1)).toBeNull();
   });
 });

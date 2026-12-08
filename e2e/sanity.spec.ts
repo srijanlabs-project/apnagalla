@@ -38,6 +38,8 @@ test.beforeAll(async ({ viewport, baseURL }) => {
   const profile = resolve(__dirname, '.profile', new URL(baseURL ?? 'http://localhost').host.replace(/[^\w.-]/g, '_'));
   context = await chromium.launchPersistentContext(profile, { channel: 'chrome', headless: true, viewport: viewport ?? { width: 375, height: 812 }, hasTouch: true, baseURL });
   page = context.pages()[0] ?? (await context.newPage());
+  // Keep the header and bottom tabs on screen (they fold away after 5 still seconds, and some steps wait longer).
+  await page.addInitScript(() => localStorage.setItem('apnagalla.bars', 'keep'));
   // Any uncaught error on any screen fails the run at the end.
   page.on('pageerror', (e) => errors.push(e.message));
 });
