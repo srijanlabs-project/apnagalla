@@ -38,7 +38,7 @@ export const sessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     deviceName: text('device_name'),
-    /** App version last seen from this device ("R4-11.26.26.2"). */
+    /** App version last seen from this device ("R11-0.122.6090.1"). */
     appVersion: text('app_version'),
     /** 'mobile' (one active per user) or 'web' (can't create invoices). */
     client: text('client', { enum: ['mobile', 'web'] }).notNull().default('mobile'),

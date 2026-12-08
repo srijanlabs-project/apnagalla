@@ -225,7 +225,7 @@ export interface SessionDto {
   client: ClientKind;
   createdAt: string;
   lastSeenAt: string;
-  /** App version last seen from this device, e.g. "R4-11.26.26.2". */
+  /** App version last seen from this device, e.g. "R11-0.122.6090.1". */
   appVersion?: string | null;
   /** The session making this request. */
   current: boolean;
