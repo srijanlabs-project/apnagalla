@@ -46,15 +46,17 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
   const { me, membership } = useSession();
   const businessId = membership!.businessId;
   setCrashContext({ businessId });
-  const [ready, setReady] = useState(false);
+  // Ready for one store. A fresh copy of the same store's details (the session refreshing after start-up)
+  // must not empty and rebuild every screen: that wiped what was being typed and opened forms twice.
+  const [readyFor, setReadyFor] = useState<string | null>(null);
+  const ready = readyFor === businessId;
 
   useEffect(() => {
-    setReady(false);
     const m = membership!;
     // Match the sign-up state to our list so the State picker shows it.
     const state = INDIAN_STATES.find((s) => s.toLowerCase() === m.businessState?.trim().toLowerCase());
     const address = { city: m.businessCity?.trim() || undefined, state };
-    void ensureBusinessRecords(businessId, m.businessName, address).then(() => setReady(true));
+    void ensureBusinessRecords(businessId, m.businessName, address).then(() => setReadyFor(businessId));
   }, [businessId, membership]);
 
   const activeStores = (me?.memberships ?? []).filter((m) => m.active !== false).map((m) => m.businessId);
