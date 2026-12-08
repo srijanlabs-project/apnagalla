@@ -380,14 +380,18 @@ export function Key({ k, label, qtyOf, onTap, edit, moving, onOff, hint }: { k: 
     );
   if (k.kind === 'family') {
     const q = k.versions.reduce((a, v) => a + qtyOf(v.id), 0);
+    // "Atta (2)": the name with how many versions, and the lowest price ("₹25+" when they differ).
+    const rates = k.versions.map((v) => v.rate);
+    const low = rates.length ? Math.min(...rates) : 0;
     return (
-      <button type="button" className={cls} onClick={onTap}>
+      <button type="button" className={cls} onClick={onTap} aria-label={`${k.name}, ${t('{n} options', { n: k.versions.length })}`}>
         {off}
         {q > 0 && !edit && <span className="fk-q">{q}</span>}
-        <b>{k.name}</b>
+        <b>
+          {k.name} ({k.versions.length})
+        </b>
         <span className="fk-row">
-          <small className="fk-opt">{t('{n} options', { n: k.versions.length })}</small>
-          <span className="fk-more">▾</span>
+          <small className="fk-from">{rates.length ? `${short(low)}${rates.some((r) => r !== low) ? '+' : ''}` : ''}</small>
         </span>
       </button>
     );

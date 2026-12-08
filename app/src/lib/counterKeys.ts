@@ -3,12 +3,12 @@ import { newId } from './repo';
 
 /*
  * Counter keys (fast sale): New sale for a kirana-type counter. The shop's items become big keys,
- * one tab per category, 16 keys a page. Versions of one product (Amul / Mother Dairy milk, Lay's
+ * one tab per category, 12 big keys a page (3 a row). Versions of one product (Amul / Mother Dairy milk, Lay's
  * ₹10 / ₹20) are one key that opens a small popup; the Top tab shows the best sellers directly.
  */
 
-export const KEYS_PER_PAGE = 16;
-export const TOP_KEYS = 15;
+export const KEYS_PER_PAGE = 12;
+export const TOP_KEYS = 11;
 
 /** One key on the grid. */
 export type CounterKey =

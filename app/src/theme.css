@@ -510,11 +510,11 @@ ion-chip.sync-ok { --background: var(--app-tint); --color: var(--ion-color-prima
 ion-chip.sync-ok ion-icon { color: inherit; }
 
 /* Bottom tabs: the open tab's icon sits on a soft green pill. */
-ion-tab-bar { --border: 1px solid var(--app-border); height: 68px; padding-bottom: env(safe-area-inset-bottom); }
+ion-tab-bar { --border: 1px solid var(--app-border); height: calc(58px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
 ion-tab-button { --color: var(--ion-color-medium); --color-selected: var(--ion-color-primary); --padding-start: 2px; --padding-end: 2px; flex: 1 1 0; min-width: 0; }
 /* Five tabs share the width on narrow phones (360px) and with large text: the pill and label shrink, never the bar. */
 ion-tab-button ion-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-ion-tab-button ion-icon { width: 56px; max-width: 100%; height: 32px; padding: 4px 0; border-radius: 16px; transition: background 0.2s; }
+ion-tab-button ion-icon { width: 56px; max-width: 100%; height: 28px; padding: 3px 0; border-radius: 16px; transition: background 0.2s; }
 ion-tab-button.tab-selected ion-icon { background: var(--app-tint); }
 ion-tab-button.tab-selected ion-label { font-weight: 700; }
 

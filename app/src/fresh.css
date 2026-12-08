@@ -326,3 +326,10 @@ html.theme-fresh-dark .dh-banner.block { background: rgba(240, 90, 80, 0.14); }
 html.theme-fresh-dark .dh-pill.due { background: rgba(240, 90, 80, 0.18); }
 html.theme-fresh-dark .dh-pill.grey { background: rgba(255, 255, 255, 0.08); }
 html[class*='theme-fresh'] .desk-newsale { color: var(--fr-pri-text); }
+
+/* Bottom bar: a flat bar fixed at the bottom edge (was a floating pill), so screens keep their height. */
+html[class*='theme-fresh'] ion-tab-bar { margin: 0; padding: 2px 4px env(safe-area-inset-bottom); height: calc(58px + env(safe-area-inset-bottom)); border-radius: 0; border: 0; border-top: 1px solid var(--fr-edge); box-shadow: 0 -4px 16px rgba(15, 32, 23, 0.06); }
+html[class*='theme-fresh'] ion-tab-button { border-radius: 14px; margin: 3px 0; }
+html[class*='theme-fresh'] ion-tab-button.tab-selected { box-shadow: none; }
+html[class*='theme-fresh'] ion-tab-button ion-icon { height: 24px; }
+html[class*='theme-fresh'] ion-tab-button ion-label { font-size: 0.7rem; }

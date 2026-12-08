@@ -1,4 +1,4 @@
-import { IonBackButton, IonButton, IonButtons, IonChip, IonContent, IonFooter, IonHeader, IonIcon, IonPage, IonSpinner, IonTitle, IonToolbar, useIonAlert, useIonRouter, useIonToast } from '@ionic/react';
+import { IonBackButton, IonButton, IonButtons, IonChip, IonContent, IonFooter, IonHeader, IonIcon, IonPage, IonSpinner, IonTitle, IonToolbar, useIonAlert, useIonRouter, useIonToast, useIonViewWillLeave } from '@ionic/react';
 import { isAreaPricing, formatPaise, type PaymentMode } from '@invoice/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
@@ -199,6 +199,22 @@ export default function SaleScreen() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  // Counter keys: while a bill is being made, the header and the bottom tabs slide away after 3 seconds, so the bill and
+  // the keys get the room. The "New sale ⌄" strip brings them back; an empty bill always shows them.
+  const billing = extraOn(settings, 'counterKeys') && !wide && !done && !!bill?.lines.length;
+  const [folded, setHidden] = useState(false);
+  const hidden = billing && folded;
+  useEffect(() => {
+    if (!billing || folded) return;
+    const id = setTimeout(() => setHidden(true), 3000);
+    return () => clearTimeout(id);
+  }, [billing, folded]);
+  useEffect(() => {
+    document.body.classList.toggle('fk-tabs-off', hidden);
+    return () => document.body.classList.remove('fk-tabs-off');
+  }, [hidden]);
+  useIonViewWillLeave(() => setHidden(false));
+
   if (!CAN_CREATE_INVOICES) {
     return (
       <IonPage>
@@ -332,6 +348,7 @@ export default function SaleScreen() {
 
   function startNew() {
     setDone(null);
+    setHidden(false);
     setCalc('');
     setQ('');
     if (heldId) router.push('/tabs/sale', 'none', 'replace');
@@ -436,7 +453,7 @@ export default function SaleScreen() {
   const payable = Math.max(0, totals.grandTotal - (exchange?.credit ?? 0) - Math.min(creditUse?.left ?? 0, Math.max(0, totals.grandTotal - (exchange?.credit ?? 0))) - pointsValue - voucherValue);
   const c: SaleCtx = { bill, patch, q, setQ, items, quick, matches, byAmount, addItem, addForAmount, byBarcode, setScanning, setEditing, settings, perms, level, custom, totals, step, walkIn, exchange, actor, creditUse, setCreditUse, setCreditPick, pointsLeft, usePoints, setUsePoints, pointsValue, voucherUse, setVoucherUse, voucherValue, askVoucher, couponOpen, setCouponOpen, regular, setPicker, done, printer, whatsappText, shareBill, startNew, giveBackBefore, giveBackAfter, keysOn, nameBill };
   return (
-    <IonPage>
+    <IonPage className={keysOn && !done ? `fk-page${hidden ? ' fk-hide' : ''}` : undefined}>
       <IonHeader>
         <IonToolbar>
           <IonButtons slot="start">
@@ -491,6 +508,11 @@ export default function SaleScreen() {
           ) : (
             keysOn ? (
               <div className="fk-wrap">
+                {hidden && (
+                  <button type="button" className="fk-peek" onClick={() => setHidden(false)}>
+                    {t('New sale')} · {bill.billTo?.customerId ? bill.billTo.name : t('Walk-in')} ⌄
+                  </button>
+                )}
                 <ItemSearch c={c} />
                 {q.trim() ? <SearchResults c={c} /> : <CounterKeys c={c} calc={calc} setCalc={setCalc} flushCalc={flushCalc} />}
               </div>
@@ -553,12 +575,12 @@ export default function SaleScreen() {
                   <IonButton className="fk-cash" disabled={(!bill.lines.length && !pending) || busy} onClick={() => payBy('cash')}>
                     {busy ? <IonSpinner name="dots" /> : t('Cash {amount}', { amount: rupees(payable + pendingAmount).replace(/\.00$/, '') })}
                   </IonButton>
-                  <IonButton className="fk-upi" disabled={(!bill.lines.length && !pending) || busy} onClick={() => payBy('upi')}>
-                    {t('UPI {amount}', { amount: rupees(payable + pendingAmount).replace(/\.00$/, '') })}
+                  {/* The UPI QR already carries the exact amount, so the button just says UPI. */}
+                  <IonButton className="fk-upi" fill="outline" disabled={(!bill.lines.length && !pending) || busy} onClick={() => payBy('upi')}>
+                    {t('UPI')}
                   </IonButton>
-                  <IonButton className="fk-khata" fill="outline" disabled={(!bill.lines.length && !pending) || busy} onClick={khata}>
-                    <IonIcon icon={bookOutline} slot="start" />
-                    {t('Khata')}
+                  <IonButton className="fk-khata" fill="outline" disabled={(!bill.lines.length && !pending) || busy} onClick={khata} aria-label={t('Khata')}>
+                    <IonIcon icon={bookOutline} slot="icon-only" />
                   </IonButton>
                 </div>
               ) : (
