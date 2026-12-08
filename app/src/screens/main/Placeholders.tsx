@@ -22,10 +22,10 @@ import { appLanguage, t } from '../../lib/i18n';
 import { CAN_CREATE_INVOICES, webInvoiceNote } from '../../lib/platform';
 import { useSession } from '../../lib/session';
 
-/** "Fri, 4 Dec" in the app's language (the line under the store name). */
-function dayLine(iso: string): string {
+/** "Fri, 4 Dec" in the app's language (the line under the store name); "4 Dec" without the weekday. */
+function dayLine(iso: string, weekday = true): string {
   try {
-    return new Date(`${iso}T12:00:00`).toLocaleDateString(appLanguage() === 'en' ? 'en-IN' : appLanguage(), { weekday: 'short', day: 'numeric', month: 'short' });
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(appLanguage() === 'en' ? 'en-IN' : appLanguage(), { ...(weekday ? { weekday: 'short' as const } : {}), day: 'numeric', month: 'short' });
   } catch {
     return dateIN(iso);
   }
@@ -102,7 +102,7 @@ export function HomeScreen() {
                   ? t('Counter is closed')
                   : t('Counter not opened yet')
                 : 'remind' in dayEnd || dayEnd.block
-                  ? t('Counter not closed for {date}', { date: dateIN(dayEnd.date) })
+                  ? t('Counter not closed for {date}', { date: dayLine(dayEnd.date, false).replace(/ /g, '\u00a0') })
                   : t('Closing time')}
             </strong>
             <small>
@@ -117,8 +117,8 @@ export function HomeScreen() {
                     : t('Count the cash and close today.')}
             </small>
           </span>
-          <span className="day-card-go">{'open' in dayEnd ? t('Counter Open') : t('Counter Close')}</span>
           </span>
+          <span className="day-card-go">{'open' in dayEnd ? t('Counter Open') : t('Counter Close')}</span>
         </IonRouterLink>
       )}
       <div className="quick-actions">

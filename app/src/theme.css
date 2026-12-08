@@ -924,3 +924,11 @@ body.bars-off ion-tabs .ion-page > ion-header { max-height: 0; overflow: hidden;
 body:not(.desk) ion-tab-bar { transition: height 0.3s ease; }
 body.bars-off ion-tab-bar { height: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; overflow: hidden; }
 .bars-handle { position: fixed; z-index: 1000; top: calc(env(safe-area-inset-top) + 6px); right: 10px; display: grid; place-items: center; width: 40px; height: 32px; padding: 0; border: 0; border-radius: 12px; background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); font-size: 22px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); cursor: pointer; }
+
+/* Day-end card on phone Home: icon + message on one row, the Counter Open / Close button full width under them,
+   so the message gets the whole width (with a wide button beside it, large phone text broke words mid-way). */
+.day-card .card-in { align-items: flex-start; gap: 12px; }
+.day-card .day-card-icon { width: 40px; height: 40px; font-size: 1.25rem; border-radius: 12px; }
+.day-card .day-card-text strong, .day-card .day-card-text small { overflow-wrap: normal; word-break: normal; hyphens: none; }
+.day-card .day-card-text strong { line-height: 1.25; }
+.day-card .day-card-go { display: block; margin-top: 12px; text-align: center; white-space: normal; }

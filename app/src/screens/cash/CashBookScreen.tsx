@@ -1,4 +1,4 @@
-import { IonButton, IonIcon, IonItem, IonLabel, IonList, IonListHeader, IonNote, useIonToast } from '@ionic/react';
+import { IonButton, IonIcon, IonItem, IonLabel, IonList, IonListHeader, IonNote, useIonRouter, useIonToast } from '@ionic/react';
 import { todayISO } from '@invoice/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { chevronBackOutline, chevronForwardOutline } from 'ionicons/icons';
@@ -54,6 +54,7 @@ function Lines({ title, lines, sign }: { title: string; lines: CashLine[]; sign:
 export default function CashBookScreen() {
   const { actor, isOwner, settings } = useBusiness();
   const [toast] = useIonToast();
+  const router = useIonRouter();
   const asked = new URLSearchParams(useLocation().search).get('date');
   const [date, setDate] = useState(asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : todayISO());
   const day = useLiveQuery(() => cashDay(actor.businessId, date), [actor.businessId, date]);
@@ -160,6 +161,9 @@ export default function CashBookScreen() {
                 void openDay(actor, date, day.opening, openCount!).then(() => {
                   setOpenCount(null);
                   void toast({ message: t('Counter opened'), duration: 1500, position: 'top', color: 'success' });
+                  // Opened: back to where the seller came from (Home's card, New sale…), so billing can start.
+                  if (router.canGoBack()) router.goBack();
+                  else router.push('/tabs/home', 'back');
                 })
               }
             >

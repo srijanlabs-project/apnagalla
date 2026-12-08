@@ -126,7 +126,8 @@ test('5. billing waits for Counter Close of past days and today’s Counter Open
       await expect(page).toHaveURL(/cash-book/);
       await fill(/cash in the counter now/i, '0');
       await tap(/^\s*counter open\s*$/i);
-      await expect(page.getByText(/opened by/i)).toBeVisible();
+      // Opened: the app goes back to New sale by itself.
+      await expect(page).not.toHaveURL(/cash-book/);
     }
   }
   await expect(counter).toBeVisible();
